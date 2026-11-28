@@ -27,9 +27,11 @@ tags: [smoke]
 - tapOn:
     text: ".*Open workspace guide.*"
     waitToSettleTimeoutMs: 500
+# The README loads through the relay; on a hosted simulator a hierarchy read
+# takes 10-15 s, so give it a minute.
 - extendedWaitUntil:
     visible: ".*One durable conversation.*"
-    timeout: 30000
+    timeout: 60000
 - tapOn:
     text: ".*Read linked guide.*"
     waitToSettleTimeoutMs: 500
@@ -54,7 +56,7 @@ tags: [smoke]
       - extendedWaitUntil:
           visible:
             text: Image canvas
-          timeout: 30000
+          timeout: 60000
 - runFlow:
     when:
       platform: Android
