@@ -8,6 +8,10 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.7.461
+
 ### Added
 
 - **Agent memory finds earlier work by meaning, not only by words.** Asking
