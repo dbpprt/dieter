@@ -8,6 +8,10 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.7.462
+
 ### Changed
 
 - **Much less data while agents work.** An open chat now receives only the
