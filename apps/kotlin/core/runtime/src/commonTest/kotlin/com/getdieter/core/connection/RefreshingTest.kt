@@ -114,4 +114,16 @@ class RefreshingTest {
                 assertEquals(Refreshing.NONE, refreshing(ConnectionPhase.CONNECTING, trust))
             }
     }
+
+    @Test
+    fun aLiveStreamStaysLiveThroughABurstUntilAReplay() {
+        // Before it first catches up, a stream is catching up.
+        assertFalse(MachineSyncs.live(caughtUp = false, wasLive = false, replaying = false))
+        assertTrue(MachineSyncs.live(caughtUp = true, wasLive = false, replaying = false))
+        // A burst of changes that spans frames does not make a live stream catch up again.
+        assertTrue(MachineSyncs.live(caughtUp = false, wasLive = true, replaying = false))
+        // A replay from the beginning does, until it has caught up.
+        assertFalse(MachineSyncs.live(caughtUp = false, wasLive = true, replaying = true))
+        assertFalse(MachineSyncs.live(caughtUp = true, wasLive = true, replaying = true))
+    }
 }

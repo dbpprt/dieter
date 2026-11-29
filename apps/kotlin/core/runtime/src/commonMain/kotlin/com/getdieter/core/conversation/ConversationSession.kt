@@ -37,6 +37,7 @@ import com.getdieter.core.selection.Selections
 import com.getdieter.core.session.MachineSessions
 import com.getdieter.core.store.WorkspaceStore
 import com.getdieter.core.sync.TranscriptFreshness
+import com.getdieter.core.sync.TranscriptLag
 import com.getdieter.core.v1.OutboxPlacement
 import com.getdieter.core.v1.OutboxState
 import kotlin.coroutines.cancellation.CancellationException
@@ -72,6 +73,11 @@ data class ConversationConfig(
     val watchInterval: Duration = 250.milliseconds,
     /** A stream that has not delivered by then is raced by a unary read. */
     val hedgeDelay: Duration = 500.milliseconds,
+    /**
+     * How long the account view may be ahead of an open watch before the watch counts as stalled.
+     * Both stream on their own, so either arrives first for a moment while an agent works.
+     */
+    val lagGrace: Duration = 2.seconds,
     val readTimeout: Duration = 15.seconds,
     val retention: TranscriptRetention = TranscriptRetention.DESKTOP,
     /** Open conversations kept streaming at once; the least recently used closes. */
@@ -160,6 +166,8 @@ internal constructor(
     private var refreshedAt: Instant? = null
     private var latestActivity: Conversation? = null
     private var recovery: Job? = null
+
+    private val lag = TranscriptLag(scope, config.lagGrace) { publish() }
     internal val updatesPaused: Boolean
         get() = paused
 
@@ -241,6 +249,9 @@ internal constructor(
             val gateway = sessions.gateways.filterNotNull().first()
             try {
                 val after = if (requireSnapshot) 0L else transcript.lastSeq
+                // A resumed stream acknowledges the transcript it resumes from; its compact deltas
+                // build on that, then on its own frames.
+                val stream = ConversationStream(if (after > 0) transcript.conversation else null)
                 sessions.call(owner) { client ->
                     coroutineScope {
                         val call = client.WatchConversation()
@@ -252,12 +263,13 @@ internal constructor(
                                     limit = config.watchLimit,
                                     interval_ms = config.watchInterval.inWholeMilliseconds.toInt(),
                                     after_seq = after,
+                                    compact = true,
                                 ),
                             )
                         try {
                             for (update in updates) {
                                 received = true
-                                accept(update)
+                                accept(stream.expand(update))
                                 requireSnapshot = false
                             }
                         } finally {
@@ -295,8 +307,9 @@ internal constructor(
     }
 
     /**
-     * A delayed first frame (cached opens too), or activity ahead of a quiet/stalled transcript,
-     * gets a bounded unary read. Healthy idle watches need no periodic polling or silence timeout.
+     * A delayed first frame (cached opens too), or an account view the watch has not caught up with
+     * within [ConversationConfig.lagGrace], gets a bounded unary read. Healthy idle watches need no
+     * periodic polling or silence timeout.
      */
     private suspend fun recover() {
         delay(config.hedgeDelay)
@@ -800,13 +813,21 @@ internal constructor(
 
     private fun needsRead(): Boolean {
         if (!OutboxPolicy.isServerBacked(cardId)) return false
-        val current = transcript.conversation
-        return !confirmed ||
-            interrupted ||
-            (latestActivity?.let {
-                current == null || TranscriptFreshness.compare(it, current) > 0
-            } == true) ||
-            (store.state.value.card(cardId)?.response_seq ?: 0) > (current?.last_seq ?: 0)
+        return !confirmed || interrupted || lag.stalled
+    }
+
+    /**
+     * Follows how far the account view (owner activity, card response) is ahead of the transcript.
+     */
+    private fun updateLag() {
+        val responseSeq = store.state.value.card(cardId)?.response_seq ?: 0
+        lag.update(
+            transcript.conversation,
+            listOfNotNull(
+                latestActivity,
+                Conversation(last_seq = responseSeq).takeIf { responseSeq > 0 },
+            ),
+        )
     }
 
     private fun publish() {
@@ -832,6 +853,7 @@ internal constructor(
                 SyncState.INCOMPATIBLE -> "The conversation's machine needs an update."
                 else -> null
             }
+        updateLag()
         val needsRead = needsRead()
         settleAwaiting(presented, outboxView)
         mutableView.update {

@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -29,7 +30,16 @@ const (
 	activityMessages  = 24
 	activityTextBytes = 4 << 10
 	activityBytes     = 256 << 10
-	peerSyncKey       = "peer-sync"
+	// Of each message an activity keeps the tool calls still in flight, this
+	// many trailing parts (step boundaries aside) and trailing text up to
+	// activityTextBytes. That is all clients read from it: what the agent does
+	// now, a result preview and which messages arrived. A long turn is one
+	// message with hundreds of parts, resent whenever it changes.
+	activityTailParts = 4
+	// Subagent briefs are shown from the conversation; activities only count
+	// and name them.
+	activityBriefBytes = 512
+	peerSyncKey        = "peer-sync"
 )
 
 // Peer replication diagnostics change without a store write, so the index
@@ -55,10 +65,13 @@ type localChanges struct {
 	advanced chan struct{}
 
 	// Inputs of the last refresh, so unchanged parts are not rebuilt.
-	scanned      bool
-	metadata     home.Revision
-	owned        []model.Card
-	checkouts    []model.Checkout
+	scanned   bool
+	metadata  home.Revision
+	owned     []model.Card
+	checkouts []model.Checkout
+	// The owned cards and checkouts as streamed, rebuilt with the scan, so an
+	// unchanged one keeps its value and apply skips it without encoding it.
+	ownedValues  map[string]proto.Message
 	transcripts  map[string]string
 	mail         []*dieterv1.MailHeader
 	mailScanned  bool
@@ -82,6 +95,47 @@ type localEntry struct {
 	privacy  *dieterv1.MachinePrivacy
 	mail     *dieterv1.MailHeader
 	folder   *dieterv1.FolderHead
+}
+
+// value is the message the entry holds.
+func (e *localEntry) value() proto.Message {
+	switch {
+	case e.card != nil:
+		return e.card
+	case e.checkout != nil:
+		return e.checkout
+	case e.activity != nil:
+		return e.activity
+	case e.peerSync != nil:
+		return e.peerSync
+	case e.privacy != nil:
+		return e.privacy
+	case e.mail != nil:
+		return e.mail
+	case e.folder != nil:
+		return e.folder
+	}
+	return nil
+}
+
+// hold stores value, of the entry's kind, as the message the entry holds.
+func (e *localEntry) hold(value proto.Message) {
+	switch value := value.(type) {
+	case *dieterv1.Card:
+		e.card = value
+	case *dieterv1.Checkout:
+		e.checkout = value
+	case *dieterv1.Conversation:
+		e.activity = value
+	case *dieterv1.PeerSyncStatus:
+		e.peerSync = value
+	case *dieterv1.MachinePrivacy:
+		e.privacy = value
+	case *dieterv1.MailHeader:
+		e.mail = value
+	case *dieterv1.FolderHead:
+		e.folder = value
+	}
 }
 
 type localChange struct {
@@ -135,13 +189,17 @@ func (l *localChanges) refresh(ctx context.Context) error {
 			return err
 		}
 		l.owned, l.checkouts, l.metadata, l.scanned = owned, checkouts, revision, true
+		l.ownedValues = make(map[string]proto.Message, len(owned)+len(checkouts))
+		for _, card := range owned {
+			l.ownedValues["card/"+card.ID] = protoOwnedCard(card)
+		}
+		for _, checkout := range checkouts {
+			l.ownedValues["checkout/"+checkout.ID] = protoCheckout(checkout)
+		}
 	}
-	next := make(map[string]proto.Message, len(l.owned)*2+len(l.checkouts)+1)
-	for _, card := range l.owned {
-		next["card/"+card.ID] = protoOwnedCard(card)
-	}
-	for _, checkout := range l.checkouts {
-		next["checkout/"+checkout.ID] = protoCheckout(checkout)
+	next := make(map[string]proto.Message, len(l.ownedValues)+len(l.owned)+8)
+	for key, value := range l.ownedValues {
+		next[key] = value
 	}
 	// A conversation is reread only when its files change. One that cannot be
 	// read is skipped until it changes again, so it never stalls the others.
@@ -227,10 +285,10 @@ func (l *localChanges) apply(next map[string]proto.Message) error {
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		if header, ok := next[key].(*dieterv1.MailHeader); ok {
-			if entry := l.entries[key]; entry != nil && !entry.removed && entry.mail == header {
-				continue
-			}
+		// A value the index already holds is unchanged; refreshes run for
+		// every stream after every write, so skip encoding it again.
+		if entry := l.entries[key]; entry != nil && !entry.removed && entry.value() == next[key] {
+			continue
 		}
 		raw, err := proto.MarshalOptions{Deterministic: true}.Marshal(next[key])
 		if err != nil {
@@ -238,26 +296,13 @@ func (l *localChanges) apply(next map[string]proto.Message) error {
 		}
 		digest := sha256.Sum256(raw)
 		if entry := l.entries[key]; entry != nil && !entry.removed && entry.digest == digest {
+			// Equal content: hold the new value, so the next refresh skips it.
+			entry.hold(next[key])
 			continue
 		}
 		l.sequence++
 		entry := &localEntry{sequence: l.sequence, digest: digest, size: len(raw)}
-		switch value := next[key].(type) {
-		case *dieterv1.Card:
-			entry.card = value
-		case *dieterv1.Checkout:
-			entry.checkout = value
-		case *dieterv1.Conversation:
-			entry.activity = value
-		case *dieterv1.PeerSyncStatus:
-			entry.peerSync = value
-		case *dieterv1.MachinePrivacy:
-			entry.privacy = value
-		case *dieterv1.MailHeader:
-			entry.mail = value
-		case *dieterv1.FolderHead:
-			entry.folder = value
-		}
+		entry.hold(next[key])
 		l.entries[key] = entry
 		changed = true
 	}
@@ -358,13 +403,23 @@ func protoOwnedCard(card model.Card) *dieterv1.Card {
 	}
 }
 
-// protoActivity is the latest turn without payload bodies: tool calls keep
-// their name, state and preview, text keeps a bounded prefix.
+// protoActivity is a preview of the latest turn, without payload bodies: of
+// each message the tool calls in flight, its last parts and enough trailing
+// text for a result preview (previewParts); pending tools the transcript
+// already finished are left out, since their finished calls are; subagents
+// without their output. The full transcript comes from WatchConversation.
 func protoActivity(conversation model.Conversation, previews *payloadPreviewCache) *dieterv1.Conversation {
 	value := protoConversation(conversation, previews)
 	value.DraftAttachments = nil
 	value.PresentedContent = nil
+	finished := map[string]bool{}
 	for _, message := range value.Messages {
+		for _, part := range message.Parts {
+			if part.GetToolCallId() != "" && isToolPart(part) && toolFinished(part) {
+				finished[part.GetToolCallId()] = true
+			}
+		}
+		message.Parts = previewParts(message.Parts)
 		for _, part := range message.Parts {
 			stripPayload(part)
 		}
@@ -375,8 +430,21 @@ func protoActivity(conversation model.Conversation, previews *payloadPreviewCach
 			stripPayload(part)
 		}
 	}
+	pending := value.PendingTools[:0]
 	for _, tool := range value.PendingTools {
+		if tool.GetToolCallId() != "" && finished[tool.GetToolCallId()] {
+			continue
+		}
 		tool.InputJson = nil
+		pending = append(pending, tool)
+	}
+	value.PendingTools = pending
+	for _, agent := range value.Subagents {
+		agent.RecentOutput = nil
+		agent.Task = boundedPrefix(agent.Task, activityBriefBytes)
+		agent.Assignment = boundedPrefix(agent.Assignment, activityBriefBytes)
+		agent.Description = boundedPrefix(agent.Description, activityBriefBytes)
+		agent.CurrentToolArgs = boundedPrefix(agent.CurrentToolArgs, activityBriefBytes)
 	}
 	plans := value.TaskPlans[:0]
 	for _, plan := range value.TaskPlans {
@@ -391,17 +459,71 @@ func protoActivity(conversation model.Conversation, previews *payloadPreviewCach
 	return value
 }
 
+// previewParts keeps, in order, every tool call still in flight, the last
+// activityTailParts parts that are not step boundaries (with any after them)
+// and trailing text parts until activityTextBytes of text.
+func previewParts(parts []*dieterv1.MessagePart) []*dieterv1.MessagePart {
+	keep := make([]bool, len(parts))
+	tail, text := 0, 0
+	for index := len(parts) - 1; index >= 0; index-- {
+		part := parts[index]
+		if tail < activityTailParts {
+			keep[index] = true
+			if part.GetType() != "step-start" {
+				tail++
+			}
+		}
+		if part.GetType() == "text" && text < activityTextBytes {
+			keep[index] = true
+			text += len(part.GetText())
+		}
+		if isToolPart(part) && !toolFinished(part) {
+			keep[index] = true
+		}
+	}
+	kept := make([]*dieterv1.MessagePart, 0, min(len(parts), activityTailParts+8))
+	for index, part := range parts {
+		if keep[index] {
+			kept = append(kept, part)
+		}
+	}
+	return kept
+}
+
+// isToolPart matches the clients' tool call parts.
+func isToolPart(part *dieterv1.MessagePart) bool {
+	kind := strings.ToLower(part.GetType())
+	return kind == "tool" || kind == "tool_call" || kind == "dynamic-tool" || strings.HasPrefix(kind, "tool-")
+}
+
+// toolFinished is a tool call with a result, an error or a final state.
+func toolFinished(part *dieterv1.MessagePart) bool {
+	if part.GetHasOutput() || part.GetErrorText() != "" {
+		return true
+	}
+	switch strings.ToLower(part.GetState()) {
+	case "output-available", "output-error", "output-denied", "completed", "success", "done", "error", "failed", "denied":
+		return true
+	}
+	return false
+}
+
 func stripPayload(part *dieterv1.MessagePart) {
-	part.InputJson, part.OutputJson, part.Data = nil, nil, nil
+	part.InputJson, part.OutputJson, part.Data, part.DataJson = nil, nil, nil, nil
 	part.Url = ""
 	part.Text = boundedText(part.Text)
 }
 
 func boundedText(text string) string {
-	if len(text) <= activityTextBytes {
+	return boundedPrefix(text, activityTextBytes)
+}
+
+// boundedPrefix cuts text to at most limit bytes on a rune boundary.
+func boundedPrefix(text string, limit int) string {
+	if len(text) <= limit {
 		return text
 	}
-	cut := activityTextBytes
+	cut := limit
 	for cut > 0 && !utf8.RuneStart(text[cut]) {
 		cut--
 	}

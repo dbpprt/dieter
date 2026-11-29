@@ -8,7 +8,25 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- **Much less data while agents work.** An open chat now receives only the
+  steps of the agent's turn that changed, instead of the whole turn several
+  times a second, and unchanged subagent output is no longer resent. The live
+  activity every app receives for each running chat is a short preview instead
+  of the full turn: about 25 times smaller, so first syncs and reconnects after
+  a daemon restart load much less.
+- Apps with many projects and cards spend far less time rebuilding the account
+  view while agents work, and daemons no longer re-encode unchanged cards and
+  activities for every connected app on every change.
+
+### Fixed
+
+- **"Refreshing…" no longer flickers in a chat while the agent works.** The
+  chat's own updates and the account's activity arrive separately, and the chat
+  showed **Refreshing** whenever the activity came first. It now shows it only
+  when the chat falls more than two seconds behind, and Inbox rows no longer
+  flash their refreshing mark during a burst of changes.
 
 ## 0.7.461
 

@@ -1241,6 +1241,11 @@ public nonisolated struct Dieter_V1_UiMessage: Sendable {
 
   public var parts: [Dieter_V1_MessagePart] = []
 
+  /// Only in a compact ConversationUpdate delta: parts are the message's parts
+  /// from this index on; the ones before it are unchanged since the stream's
+  /// previous frame.
+  public var partsOffset: Int32 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -4236,7 +4241,7 @@ nonisolated extension Dieter_V1_TaskPlanItem: SwiftProtobuf.Message, SwiftProtob
 
 nonisolated extension Dieter_V1_UiMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UiMessage"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}role\0\u{3}metadata_json\0\u{1}parts\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}role\0\u{3}metadata_json\0\u{1}parts\0\u{3}parts_offset\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4248,6 +4253,7 @@ nonisolated extension Dieter_V1_UiMessage: SwiftProtobuf.Message, SwiftProtobuf.
       case 2: try { try decoder.decodeSingularStringField(value: &self.role) }()
       case 3: try { try decoder.decodeSingularBytesField(value: &self.metadataJson) }()
       case 4: try { try decoder.decodeRepeatedMessageField(value: &self.parts) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.partsOffset) }()
       default: break
       }
     }
@@ -4266,6 +4272,9 @@ nonisolated extension Dieter_V1_UiMessage: SwiftProtobuf.Message, SwiftProtobuf.
     if !self.parts.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.parts, fieldNumber: 4)
     }
+    if self.partsOffset != 0 {
+      try visitor.visitSingularInt32Field(value: self.partsOffset, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -4274,6 +4283,7 @@ nonisolated extension Dieter_V1_UiMessage: SwiftProtobuf.Message, SwiftProtobuf.
     if lhs.role != rhs.role {return false}
     if lhs.metadataJson != rhs.metadataJson {return false}
     if lhs.parts != rhs.parts {return false}
+    if lhs.partsOffset != rhs.partsOffset {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

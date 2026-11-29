@@ -263,6 +263,62 @@ class AccountViewTest {
     }
 
     @Test
+    fun anActivityOnlyFrameProjectsAsAFullPassWouldAndKeepsEveryOtherCard() {
+        val running = item("c", "p", "co", owner = "studio", boardId = "b", runtime = "running")
+        val idle = item("d", "p", "co", owner = "studio", boardId = "b")
+        val owned = Card(id = "c", summary = "Doing it")
+        val studio =
+            replica(
+                "studio",
+                base + running + idle,
+                owned = listOf(owned),
+                activities = listOf(Conversation(card_id = "c", status = "running", last_seq = 1)),
+            )
+        val records = AccountRecords()
+        records.update(listOf(studio), studio.recordKeys)
+        val projector = AccountProjector()
+        val before = projector.project(records, listOf(studio))
+
+        val activity =
+            Conversation(
+                card_id = "c",
+                status = "running",
+                last_seq = 2,
+                subagents = listOf(Subagent(id = "s1", status = "running")),
+            )
+        studio.apply(
+            ChangesFrame(
+                daemon_id = "studio",
+                account = "account",
+                cursor = studio.cursor!!.copy(local_sequence = 2),
+                caught_up = true,
+                activities = listOf(activity),
+            )
+        )
+        val after = projector.project(records, listOf(studio))
+        assertEquals(TestRecords.project(studio), after, "the same view as a full pass")
+        assertEquals(activity, after.directory.activities["c"])
+        assertEquals(listOf("s1"), after.directory.item("c")!!.active_subagents.map { it.id })
+        assertSame(before.directory.item("d"), after.directory.item("d"))
+        assertSame(before.kv, after.kv)
+        assertSame(before.directory.projects, after.directory.projects)
+
+        // Owner data beyond activities, e.g. an owned card, takes a full pass again.
+        studio.apply(
+            ChangesFrame(
+                daemon_id = "studio",
+                account = "account",
+                cursor = studio.cursor!!.copy(local_sequence = 3),
+                caught_up = true,
+                owned_cards = listOf(owned.copy(summary = "Done")),
+            )
+        )
+        val owner = projector.project(records, listOf(studio))
+        assertEquals("Done", owner.directory.item("c")!!.summary)
+        assertEquals(TestRecords.project(studio), owner)
+    }
+
+    @Test
     fun anUnboundMachinesPeerIdentityRoutesToTheMachineThatStreamsIt() {
         val card = item("c", "p", "co", owner = "local_studio", boardId = "b")
         val view =

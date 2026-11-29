@@ -122,11 +122,16 @@ If a retained projection no longer matches, the client must process an explicit
 reset.
 
 Clients observe every online machine's account changes, including live activity
-for active and recently active conversations. Full transcripts are fetched
-separately. Up to eight recently opened conversations keep their transcript
+for active and recently active conversations. An activity is a preview: what
+the agent does now, the end of its latest reply and which messages arrived, not
+the turn's finished steps. Full transcripts are fetched separately; while an
+agent works, an open conversation receives only the steps that changed, not the
+whole turn again. Up to eight recently opened conversations keep their transcript
 watches while you navigate elsewhere; older entries remain in a bounded cache.
 Reopening a cached conversation shows its messages immediately and marks it
 **Refreshing** until the owner confirms it has caught up with known activity.
+An open conversation whose activity arrives first shows **Refreshing** only if
+its own updates fall more than two seconds behind.
 Inbox rows are marked the same way while their machine's change stream catches
 up, for example after the phone returns from the background. Every new gateway
 session dials fresh connections, so a connection that died silently while the

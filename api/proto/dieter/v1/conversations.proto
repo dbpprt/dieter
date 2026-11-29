@@ -59,6 +59,11 @@ message WatchConversationRequest {
   int32 limit = 2;
   int32 interval_ms = 3;
   int64 after_seq = 4;
+  // Asks for compact deltas (ConversationUpdate.kept): a working agent's turn
+  // is one message with hundreds of parts, and a full delta resends all of
+  // them, and every subagent's output, several times a second. Daemons that
+  // predate it send full deltas.
+  bool compact = 5;
 }
 
 // Browser clients use bounded unary polling instead of holding a server stream
@@ -89,6 +94,25 @@ message ConversationUpdate {
   repeated MessagePart draft_attachments = 13;
   ContentPresentation presented_content = 14;
   ProviderStatus provider_status = 15;
+  // Set on the deltas of a compact watch. Each changed message may carry only
+  // its parts from UiMessage.parts_offset on, and the fields marked here are
+  // left out because they equal the stream's previous frame.
+  ConversationKept kept = 16;
+}
+
+// The fields a compact delta left out; the client keeps what it holds. They,
+// and the messages' parts_offset, are relative to the stream's previous frame,
+// the revision named by base_seq and base_updated_at. A client holding another
+// revision, e.g. from a unary read, needs a new snapshot instead.
+message ConversationKept {
+  bool pending_tools = 1;
+  bool queue = 2;
+  bool subagents = 3;
+  bool task_plans = 4;
+  bool draft_attachments = 5;
+  bool presented_content = 6;
+  int64 base_seq = 7;
+  string base_updated_at = 8;
 }
 
 message GetToolOutputRequest {

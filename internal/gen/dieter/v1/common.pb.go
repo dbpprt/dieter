@@ -2704,11 +2704,15 @@ func (x *TaskPlanItem) GetOrder() int64 {
 }
 
 type UiMessage struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Role          string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
-	MetadataJson  []byte                 `protobuf:"bytes,3,opt,name=metadata_json,json=metadataJson,proto3" json:"metadata_json,omitempty"`
-	Parts         []*MessagePart         `protobuf:"bytes,4,rep,name=parts,proto3" json:"parts,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Id           string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Role         string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
+	MetadataJson []byte                 `protobuf:"bytes,3,opt,name=metadata_json,json=metadataJson,proto3" json:"metadata_json,omitempty"`
+	Parts        []*MessagePart         `protobuf:"bytes,4,rep,name=parts,proto3" json:"parts,omitempty"`
+	// Only in a compact ConversationUpdate delta: parts are the message's parts
+	// from this index on; the ones before it are unchanged since the stream's
+	// previous frame.
+	PartsOffset   int32 `protobuf:"varint,5,opt,name=parts_offset,json=partsOffset,proto3" json:"parts_offset,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2769,6 +2773,13 @@ func (x *UiMessage) GetParts() []*MessagePart {
 		return x.Parts
 	}
 	return nil
+}
+
+func (x *UiMessage) GetPartsOffset() int32 {
+	if x != nil {
+		return x.PartsOffset
+	}
+	return 0
 }
 
 type MessagePart struct {
@@ -5433,12 +5444,13 @@ const file_dieter_v1_common_proto_rawDesc = "" +
 	"\x06status\x18\x04 \x01(\tR\x06status\x12\x18\n" +
 	"\ablocker\x18\x05 \x01(\tR\ablocker\x12\x1a\n" +
 	"\bpriority\x18\x06 \x01(\tR\bpriority\x12\x14\n" +
-	"\x05order\x18\a \x01(\x03R\x05order\"\x82\x01\n" +
+	"\x05order\x18\a \x01(\x03R\x05order\"\xa5\x01\n" +
 	"\tUiMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12#\n" +
 	"\rmetadata_json\x18\x03 \x01(\fR\fmetadataJson\x12,\n" +
-	"\x05parts\x18\x04 \x03(\v2\x16.dieter.v1.MessagePartR\x05parts\"\xda\x04\n" +
+	"\x05parts\x18\x04 \x03(\v2\x16.dieter.v1.MessagePartR\x05parts\x12!\n" +
+	"\fparts_offset\x18\x05 \x01(\x05R\vpartsOffset\"\xda\x04\n" +
 	"\vMessagePart\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1d\n" +
