@@ -105,6 +105,72 @@ func conversationDelta(previous, current *dieterv1.ConversationSnapshot) *dieter
 	return update
 }
 
+// compactConversationDelta is conversationDelta for a compact watch: a
+// changed message keeps only its parts from the first one that differs, and
+// lists equal to the previous frame's are left out and marked kept, with that
+// frame's revision as their base. Messages of either snapshot are never
+// modified.
+func compactConversationDelta(previous, current *dieterv1.ConversationSnapshot) *dieterv1.ConversationUpdate {
+	update := conversationDelta(previous, current)
+	if previous == nil {
+		return update
+	}
+	before, after := previous.GetConversation(), current.GetConversation()
+	kept := &dieterv1.ConversationKept{BaseSeq: before.GetLastSeq(), BaseUpdatedAt: before.GetUpdatedAt()}
+	if equalMessages(before.GetPendingTools(), after.GetPendingTools()) {
+		update.PendingTools, kept.PendingTools = nil, true
+	}
+	if equalMessages(before.GetQueue(), after.GetQueue()) {
+		update.Queue, kept.Queue = nil, true
+	}
+	if equalMessages(before.GetSubagents(), after.GetSubagents()) {
+		update.Subagents, kept.Subagents = nil, true
+	}
+	if equalMessages(before.GetTaskPlans(), after.GetTaskPlans()) {
+		update.TaskPlans, kept.TaskPlans = nil, true
+	}
+	if equalMessages(before.GetDraftAttachments(), after.GetDraftAttachments()) {
+		update.DraftAttachments, kept.DraftAttachments = nil, true
+	}
+	if proto.Equal(before.GetPresentedContent(), after.GetPresentedContent()) {
+		update.PresentedContent, kept.PresentedContent = nil, true
+	}
+	update.Kept = kept
+	old := make(map[string]*dieterv1.UiMessage, len(before.GetMessages()))
+	for _, message := range before.GetMessages() {
+		old[message.GetId()] = message
+	}
+	for index, message := range update.ChangedMessages {
+		base := old[message.GetId()]
+		if base == nil {
+			continue
+		}
+		offset := 0
+		for offset < len(base.GetParts()) && offset < len(message.GetParts()) && proto.Equal(base.GetParts()[offset], message.GetParts()[offset]) {
+			offset++
+		}
+		if offset > 0 {
+			update.ChangedMessages[index] = &dieterv1.UiMessage{
+				Id: message.GetId(), Role: message.GetRole(), MetadataJson: message.GetMetadataJson(),
+				Parts: message.GetParts()[offset:], PartsOffset: int32(offset),
+			}
+		}
+	}
+	return update
+}
+
+func equalMessages[T proto.Message](left, right []T) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for index := range left {
+		if !proto.Equal(left[index], right[index]) {
+			return false
+		}
+	}
+	return true
+}
+
 // SendMessage is an idempotent outbox operation. Admission contention means
 // the same command should be retried after teardown, not marked permanently
 // failed by clients.
@@ -477,6 +543,7 @@ func (s *Server) watchConversation(ctx context.Context, request *dieterv1.WatchC
 			// transcript is idle. Otherwise reconnecting clients cannot tell a
 			// healthy quiet stream from a stalled refresh. Include metadata:
 			// read receipts can change without advancing the transcript sequence.
+			// The lists are always whole: the client's came from another stream.
 			update := conversationDelta(snapshot, snapshot)
 			update.Detail = snapshot.GetDetail()
 			if err := send(update); err != nil {
@@ -489,7 +556,11 @@ func (s *Server) watchConversation(ctx context.Context, request *dieterv1.WatchC
 		if proto.Equal(snapshot, previousSnapshot) {
 			return nil
 		}
-		update := conversationDelta(previousSnapshot, snapshot)
+		delta := conversationDelta
+		if request.GetCompact() {
+			delta = compactConversationDelta
+		}
+		update := delta(previousSnapshot, snapshot)
 		if err := send(update); err != nil {
 			return err
 		}

@@ -18,6 +18,7 @@ import com.getdieter.api.v1.PeerRecord
 import com.getdieter.api.v1.PeerSyncDiagnostic
 import com.getdieter.api.v1.PeerVersion
 import com.getdieter.api.v1.Project
+import com.getdieter.api.v1.Subagent
 import com.getdieter.core.board.Cards
 import com.getdieter.core.folders.FolderGuard
 import kotlinx.serialization.json.Json
@@ -65,6 +66,10 @@ class AccountRecords {
     private val joined = HashMap<String, JoinedRecord>()
     private val byKind = HashMap<String, HashSet<String>>()
 
+    /** Advances whenever a register may have changed. */
+    var version: Long = 0
+        private set
+
     operator fun get(key: String): JoinedRecord? = joined[key]
 
     fun keys(kind: String): Set<String> = byKind[kind].orEmpty()
@@ -74,6 +79,7 @@ class AccountRecords {
 
     /** Recomputes [keys] from [replicas]' current copies. */
     fun update(replicas: Collection<MachineReplica>, keys: Collection<String>) {
+        if (keys.isNotEmpty()) version++
         for (key in keys) {
             val copies = HashMap<String, PeerRecord>()
             for (replica in replicas) replica.record(key)?.let { copies[replica.machineId] = it }
@@ -96,6 +102,7 @@ class AccountRecords {
     fun clear() {
         joined.clear()
         byKind.clear()
+        version++
     }
 }
 
@@ -246,6 +253,11 @@ class AccountProjector {
     private var used = HashSet<String>()
     private var previous = AccountSnapshot()
 
+    /** What the last full pass projected from: records, listed machines and owners. */
+    private var passRecords = -1L
+    private var passListed: Set<String>? = null
+    private var passOwners: Map<String, OwnerData> = emptyMap()
+
     /**
      * [listed] are the machines the account lists, once known. Unlike the daemon's projection, the
      * view leaves out checkouts on other machines: nothing can run there, and only their own
@@ -265,17 +277,30 @@ class AccountProjector {
         val owners = HashMap<String, OwnerData>()
         for (replica in replicas.sortedBy { it.machineId }) if (replica.daemonId.isNotEmpty())
             owners.getOrPut(replica.daemonId) { replica.owner }
-        val pass = Pass(records, owners)
-        val view = Reuse.directory(pass.run(machinesByDaemon, listed), previous.directory)
-        val folders = Reuse.map(pass.folders(), previous.folders)
-        decoded.keys.retainAll(used)
+        val view: DirectoryProjection
+        val folders: Map<String, Folder>
+        val kv: Map<String, Map<String, KVEntry>>
+        if (activitiesOnly(records, listed, machinesByDaemon, owners)) {
+            view = Reuse.directory(withActivities(previous.directory, owners), previous.directory)
+            folders = previous.folders
+            kv = previous.kv
+        } else {
+            val pass = Pass(records, owners)
+            view = Reuse.directory(pass.run(machinesByDaemon, listed), previous.directory)
+            folders = Reuse.map(pass.folders(), previous.folders)
+            decoded.keys.retainAll(used)
+            kv =
+                Reuse.map(kv(records), previous.kv) { namespace, entries ->
+                    Reuse.map(entries, previous.kv[namespace].orEmpty())
+                }
+            passRecords = records.version
+            passListed = listed
+            passOwners = owners
+        }
         val next =
             AccountSnapshot(
                 directory = view,
-                kv =
-                    Reuse.map(kv(records), previous.kv) { namespace, entries ->
-                        Reuse.map(entries, previous.kv[namespace].orEmpty())
-                    },
+                kv = kv,
                 privacy =
                     replicas
                         .mapNotNull { replica ->
@@ -303,6 +328,49 @@ class AccountProjector {
     fun clear() {
         decoded.clear()
         previous = AccountSnapshot()
+        passRecords = -1L
+        passListed = null
+        passOwners = emptyMap()
+    }
+
+    /**
+     * Since the last full pass only the owners' activities changed: the records, the machines and
+     * every owner's cards and checkouts are the same. A working agent streams its activity several
+     * times a second, and a full pass rebuilds every card of the account.
+     */
+    private fun activitiesOnly(
+        records: AccountRecords,
+        listed: Set<String>?,
+        machinesByDaemon: Map<String, String>,
+        owners: Map<String, OwnerData>,
+    ): Boolean =
+        passRecords == records.version &&
+            passListed == listed &&
+            machinesByDaemon == previous.directory.machinesByDaemon &&
+            owners.keys == passOwners.keys &&
+            owners.all { (daemon, owner) ->
+                val before = passOwners.getValue(daemon)
+                owner.cards === before.cards && owner.checkouts === before.checkouts
+            }
+
+    /** [directory] with the owners' current activities and the delegated agents they report. */
+    private fun withActivities(
+        directory: DirectoryProjection,
+        owners: Map<String, OwnerData>,
+    ): DirectoryProjection {
+        val activities = HashMap<String, Conversation>()
+        fun refreshed(card: Card): Card {
+            val owner = owners[card.owner_daemon_id] ?: return card
+            owner.activities[card.id]?.let { activities[card.id] = it }
+            val subagents = activeSubagents(card, owner)
+            return if (subagents == card.active_subagents) card
+            else card.copy(active_subagents = subagents)
+        }
+        return directory.copy(
+            cards = directory.cards.mapValues { (_, list) -> list.map(::refreshed) },
+            chats = directory.chats.map(::refreshed),
+            activities = activities,
+        )
     }
 
     private fun json(version: PeerVersion): JsonElement? {
@@ -798,14 +866,7 @@ class AccountProjector {
          */
         private fun ownerDetails(card: Card): Card {
             val owner = owners[card.owner_daemon_id] ?: return card
-            val activity = owner.activities[card.id]
-            val subagents =
-                activity
-                    ?.subagents
-                    .orEmpty()
-                    .takeIf { card.runtime in TURN_RUNTIMES }
-                    .orEmpty()
-                    .filter { it.status == "running" || it.status == "pending" }
+            val subagents = activeSubagents(card, owner)
             val owned = owner.cards[card.id] ?: return card.copy(active_subagents = subagents)
             return card.copy(
                 initial_prompt = owned.initial_prompt,
@@ -846,6 +907,14 @@ class AccountProjector {
 
         /** Runtimes in which a turn holds the conversation (`model.RuntimeHoldsTurn`). */
         private val TURN_RUNTIMES = setOf("starting", "running", "finishing", "cancelling")
+
+        /** The agents [card] delegated to that are at work, from its owner's activity. */
+        private fun activeSubagents(card: Card, owner: OwnerData): List<Subagent> =
+            if (card.runtime !in TURN_RUNTIMES) emptyList()
+            else
+                owner.activities[card.id]?.subagents.orEmpty().filter {
+                    it.status == "running" || it.status == "pending"
+                }
 
         /** `peerstore.DomainFields`: the registers of each shared kind. */
         val DOMAIN_FIELDS: Map<String, List<String>> =

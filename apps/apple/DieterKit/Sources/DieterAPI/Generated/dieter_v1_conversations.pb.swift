@@ -142,6 +142,12 @@ public nonisolated struct Dieter_V1_WatchConversationRequest: Sendable {
 
   public var afterSeq: Int64 = 0
 
+  /// Asks for compact deltas (ConversationUpdate.kept): a working agent's turn
+  /// is one message with hundreds of parts, and a full delta resends all of
+  /// them, and every subagent's output, several times a second. Daemons that
+  /// predate it send full deltas.
+  public var compact: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -278,11 +284,53 @@ public nonisolated struct Dieter_V1_ConversationUpdate: @unchecked Sendable {
   /// Clears the value of `providerStatus`. Subsequent reads from it will return its default value.
   public mutating func clearProviderStatus() {_uniqueStorage()._providerStatus = nil}
 
+  /// Set on the deltas of a compact watch. Each changed message may carry only
+  /// its parts from UiMessage.parts_offset on, and the fields marked here are
+  /// left out because they equal the stream's previous frame.
+  public var kept: Dieter_V1_ConversationKept {
+    get {_storage._kept ?? Dieter_V1_ConversationKept()}
+    set {_uniqueStorage()._kept = newValue}
+  }
+  /// Returns true if `kept` has been explicitly set.
+  public var hasKept: Bool {_storage._kept != nil}
+  /// Clears the value of `kept`. Subsequent reads from it will return its default value.
+  public mutating func clearKept() {_uniqueStorage()._kept = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+/// The fields a compact delta left out; the client keeps what it holds. They,
+/// and the messages' parts_offset, are relative to the stream's previous frame,
+/// the revision named by base_seq and base_updated_at. A client holding another
+/// revision, e.g. from a unary read, needs a new snapshot instead.
+public nonisolated struct Dieter_V1_ConversationKept: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var pendingTools: Bool = false
+
+  public var queue: Bool = false
+
+  public var subagents: Bool = false
+
+  public var taskPlans: Bool = false
+
+  public var draftAttachments: Bool = false
+
+  public var presentedContent: Bool = false
+
+  public var baseSeq: Int64 = 0
+
+  public var baseUpdatedAt: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 public nonisolated struct Dieter_V1_GetToolOutputRequest: Sendable {
@@ -619,7 +667,7 @@ nonisolated extension Dieter_V1_GetConversationRequest: SwiftProtobuf.Message, S
 
 nonisolated extension Dieter_V1_WatchConversationRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WatchConversationRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}card_id\0\u{1}limit\0\u{3}interval_ms\0\u{3}after_seq\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}card_id\0\u{1}limit\0\u{3}interval_ms\0\u{3}after_seq\0\u{1}compact\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -631,6 +679,7 @@ nonisolated extension Dieter_V1_WatchConversationRequest: SwiftProtobuf.Message,
       case 2: try { try decoder.decodeSingularInt32Field(value: &self.limit) }()
       case 3: try { try decoder.decodeSingularInt32Field(value: &self.intervalMs) }()
       case 4: try { try decoder.decodeSingularInt64Field(value: &self.afterSeq) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.compact) }()
       default: break
       }
     }
@@ -649,6 +698,9 @@ nonisolated extension Dieter_V1_WatchConversationRequest: SwiftProtobuf.Message,
     if self.afterSeq != 0 {
       try visitor.visitSingularInt64Field(value: self.afterSeq, fieldNumber: 4)
     }
+    if self.compact != false {
+      try visitor.visitSingularBoolField(value: self.compact, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -657,6 +709,7 @@ nonisolated extension Dieter_V1_WatchConversationRequest: SwiftProtobuf.Message,
     if lhs.limit != rhs.limit {return false}
     if lhs.intervalMs != rhs.intervalMs {return false}
     if lhs.afterSeq != rhs.afterSeq {return false}
+    if lhs.compact != rhs.compact {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -708,7 +761,7 @@ nonisolated extension Dieter_V1_PollConversationRequest: SwiftProtobuf.Message, 
 
 nonisolated extension Dieter_V1_ConversationUpdate: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ConversationUpdate"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}snapshot\0\u{3}changed_messages\0\u{3}removed_message_ids\0\u{1}status\0\u{3}pending_tools\0\u{1}queue\0\u{3}last_seq\0\u{3}updated_at\0\u{1}detail\0\u{1}page\0\u{1}subagents\0\u{3}task_plans\0\u{3}draft_attachments\0\u{3}presented_content\0\u{3}provider_status\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}snapshot\0\u{3}changed_messages\0\u{3}removed_message_ids\0\u{1}status\0\u{3}pending_tools\0\u{1}queue\0\u{3}last_seq\0\u{3}updated_at\0\u{1}detail\0\u{1}page\0\u{1}subagents\0\u{3}task_plans\0\u{3}draft_attachments\0\u{3}presented_content\0\u{3}provider_status\0\u{1}kept\0")
 
   fileprivate class _StorageClass {
     var _snapshot: Dieter_V1_ConversationSnapshot? = nil
@@ -726,6 +779,7 @@ nonisolated extension Dieter_V1_ConversationUpdate: SwiftProtobuf.Message, Swift
     var _draftAttachments: [Dieter_V1_MessagePart] = []
     var _presentedContent: Dieter_V1_ContentPresentation? = nil
     var _providerStatus: Dieter_V1_ProviderStatus? = nil
+    var _kept: Dieter_V1_ConversationKept? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -751,6 +805,7 @@ nonisolated extension Dieter_V1_ConversationUpdate: SwiftProtobuf.Message, Swift
       _draftAttachments = source._draftAttachments
       _presentedContent = source._presentedContent
       _providerStatus = source._providerStatus
+      _kept = source._kept
     }
   }
 
@@ -784,6 +839,7 @@ nonisolated extension Dieter_V1_ConversationUpdate: SwiftProtobuf.Message, Swift
         case 13: try { try decoder.decodeRepeatedMessageField(value: &_storage._draftAttachments) }()
         case 14: try { try decoder.decodeSingularMessageField(value: &_storage._presentedContent) }()
         case 15: try { try decoder.decodeSingularMessageField(value: &_storage._providerStatus) }()
+        case 16: try { try decoder.decodeSingularMessageField(value: &_storage._kept) }()
         default: break
         }
       }
@@ -841,6 +897,9 @@ nonisolated extension Dieter_V1_ConversationUpdate: SwiftProtobuf.Message, Swift
       try { if let v = _storage._providerStatus {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 15)
       } }()
+      try { if let v = _storage._kept {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 16)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -865,10 +924,76 @@ nonisolated extension Dieter_V1_ConversationUpdate: SwiftProtobuf.Message, Swift
         if _storage._draftAttachments != rhs_storage._draftAttachments {return false}
         if _storage._presentedContent != rhs_storage._presentedContent {return false}
         if _storage._providerStatus != rhs_storage._providerStatus {return false}
+        if _storage._kept != rhs_storage._kept {return false}
         return true
       }
       if !storagesAreEqual {return false}
     }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Dieter_V1_ConversationKept: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ConversationKept"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}pending_tools\0\u{1}queue\0\u{1}subagents\0\u{3}task_plans\0\u{3}draft_attachments\0\u{3}presented_content\0\u{3}base_seq\0\u{3}base_updated_at\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.pendingTools) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.queue) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.subagents) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.taskPlans) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.draftAttachments) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.presentedContent) }()
+      case 7: try { try decoder.decodeSingularInt64Field(value: &self.baseSeq) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.baseUpdatedAt) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.pendingTools != false {
+      try visitor.visitSingularBoolField(value: self.pendingTools, fieldNumber: 1)
+    }
+    if self.queue != false {
+      try visitor.visitSingularBoolField(value: self.queue, fieldNumber: 2)
+    }
+    if self.subagents != false {
+      try visitor.visitSingularBoolField(value: self.subagents, fieldNumber: 3)
+    }
+    if self.taskPlans != false {
+      try visitor.visitSingularBoolField(value: self.taskPlans, fieldNumber: 4)
+    }
+    if self.draftAttachments != false {
+      try visitor.visitSingularBoolField(value: self.draftAttachments, fieldNumber: 5)
+    }
+    if self.presentedContent != false {
+      try visitor.visitSingularBoolField(value: self.presentedContent, fieldNumber: 6)
+    }
+    if self.baseSeq != 0 {
+      try visitor.visitSingularInt64Field(value: self.baseSeq, fieldNumber: 7)
+    }
+    if !self.baseUpdatedAt.isEmpty {
+      try visitor.visitSingularStringField(value: self.baseUpdatedAt, fieldNumber: 8)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Dieter_V1_ConversationKept, rhs: Dieter_V1_ConversationKept) -> Bool {
+    if lhs.pendingTools != rhs.pendingTools {return false}
+    if lhs.queue != rhs.queue {return false}
+    if lhs.subagents != rhs.subagents {return false}
+    if lhs.taskPlans != rhs.taskPlans {return false}
+    if lhs.draftAttachments != rhs.draftAttachments {return false}
+    if lhs.presentedContent != rhs.presentedContent {return false}
+    if lhs.baseSeq != rhs.baseSeq {return false}
+    if lhs.baseUpdatedAt != rhs.baseUpdatedAt {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

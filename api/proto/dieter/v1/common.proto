@@ -346,6 +346,10 @@ message UiMessage {
   string role = 2;
   bytes metadata_json = 3;
   repeated MessagePart parts = 4;
+  // Only in a compact ConversationUpdate delta: parts are the message's parts
+  // from this index on; the ones before it are unchanged since the stream's
+  // previous frame.
+  int32 parts_offset = 5;
 }
 
 message MessagePart {

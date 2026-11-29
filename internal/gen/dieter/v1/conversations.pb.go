@@ -286,11 +286,16 @@ func (x *GetConversationRequest) GetBefore() int32 {
 }
 
 type WatchConversationRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CardId        string                 `protobuf:"bytes,1,opt,name=card_id,json=cardId,proto3" json:"card_id,omitempty"`
-	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
-	IntervalMs    int32                  `protobuf:"varint,3,opt,name=interval_ms,json=intervalMs,proto3" json:"interval_ms,omitempty"`
-	AfterSeq      int64                  `protobuf:"varint,4,opt,name=after_seq,json=afterSeq,proto3" json:"after_seq,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	CardId     string                 `protobuf:"bytes,1,opt,name=card_id,json=cardId,proto3" json:"card_id,omitempty"`
+	Limit      int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	IntervalMs int32                  `protobuf:"varint,3,opt,name=interval_ms,json=intervalMs,proto3" json:"interval_ms,omitempty"`
+	AfterSeq   int64                  `protobuf:"varint,4,opt,name=after_seq,json=afterSeq,proto3" json:"after_seq,omitempty"`
+	// Asks for compact deltas (ConversationUpdate.kept): a working agent's turn
+	// is one message with hundreds of parts, and a full delta resends all of
+	// them, and every subagent's output, several times a second. Daemons that
+	// predate it send full deltas.
+	Compact       bool `protobuf:"varint,5,opt,name=compact,proto3" json:"compact,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -351,6 +356,13 @@ func (x *WatchConversationRequest) GetAfterSeq() int64 {
 		return x.AfterSeq
 	}
 	return 0
+}
+
+func (x *WatchConversationRequest) GetCompact() bool {
+	if x != nil {
+		return x.Compact
+	}
+	return false
 }
 
 // Browser clients use bounded unary polling instead of holding a server stream
@@ -436,8 +448,12 @@ type ConversationUpdate struct {
 	DraftAttachments  []*MessagePart         `protobuf:"bytes,13,rep,name=draft_attachments,json=draftAttachments,proto3" json:"draft_attachments,omitempty"`
 	PresentedContent  *ContentPresentation   `protobuf:"bytes,14,opt,name=presented_content,json=presentedContent,proto3" json:"presented_content,omitempty"`
 	ProviderStatus    *ProviderStatus        `protobuf:"bytes,15,opt,name=provider_status,json=providerStatus,proto3" json:"provider_status,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Set on the deltas of a compact watch. Each changed message may carry only
+	// its parts from UiMessage.parts_offset on, and the fields marked here are
+	// left out because they equal the stream's previous frame.
+	Kept          *ConversationKept `protobuf:"bytes,16,opt,name=kept,proto3" json:"kept,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConversationUpdate) Reset() {
@@ -575,6 +591,117 @@ func (x *ConversationUpdate) GetProviderStatus() *ProviderStatus {
 	return nil
 }
 
+func (x *ConversationUpdate) GetKept() *ConversationKept {
+	if x != nil {
+		return x.Kept
+	}
+	return nil
+}
+
+// The fields a compact delta left out; the client keeps what it holds. They,
+// and the messages' parts_offset, are relative to the stream's previous frame,
+// the revision named by base_seq and base_updated_at. A client holding another
+// revision, e.g. from a unary read, needs a new snapshot instead.
+type ConversationKept struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	PendingTools     bool                   `protobuf:"varint,1,opt,name=pending_tools,json=pendingTools,proto3" json:"pending_tools,omitempty"`
+	Queue            bool                   `protobuf:"varint,2,opt,name=queue,proto3" json:"queue,omitempty"`
+	Subagents        bool                   `protobuf:"varint,3,opt,name=subagents,proto3" json:"subagents,omitempty"`
+	TaskPlans        bool                   `protobuf:"varint,4,opt,name=task_plans,json=taskPlans,proto3" json:"task_plans,omitempty"`
+	DraftAttachments bool                   `protobuf:"varint,5,opt,name=draft_attachments,json=draftAttachments,proto3" json:"draft_attachments,omitempty"`
+	PresentedContent bool                   `protobuf:"varint,6,opt,name=presented_content,json=presentedContent,proto3" json:"presented_content,omitempty"`
+	BaseSeq          int64                  `protobuf:"varint,7,opt,name=base_seq,json=baseSeq,proto3" json:"base_seq,omitempty"`
+	BaseUpdatedAt    string                 `protobuf:"bytes,8,opt,name=base_updated_at,json=baseUpdatedAt,proto3" json:"base_updated_at,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ConversationKept) Reset() {
+	*x = ConversationKept{}
+	mi := &file_dieter_v1_conversations_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConversationKept) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConversationKept) ProtoMessage() {}
+
+func (x *ConversationKept) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_v1_conversations_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConversationKept.ProtoReflect.Descriptor instead.
+func (*ConversationKept) Descriptor() ([]byte, []int) {
+	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ConversationKept) GetPendingTools() bool {
+	if x != nil {
+		return x.PendingTools
+	}
+	return false
+}
+
+func (x *ConversationKept) GetQueue() bool {
+	if x != nil {
+		return x.Queue
+	}
+	return false
+}
+
+func (x *ConversationKept) GetSubagents() bool {
+	if x != nil {
+		return x.Subagents
+	}
+	return false
+}
+
+func (x *ConversationKept) GetTaskPlans() bool {
+	if x != nil {
+		return x.TaskPlans
+	}
+	return false
+}
+
+func (x *ConversationKept) GetDraftAttachments() bool {
+	if x != nil {
+		return x.DraftAttachments
+	}
+	return false
+}
+
+func (x *ConversationKept) GetPresentedContent() bool {
+	if x != nil {
+		return x.PresentedContent
+	}
+	return false
+}
+
+func (x *ConversationKept) GetBaseSeq() int64 {
+	if x != nil {
+		return x.BaseSeq
+	}
+	return 0
+}
+
+func (x *ConversationKept) GetBaseUpdatedAt() string {
+	if x != nil {
+		return x.BaseUpdatedAt
+	}
+	return ""
+}
+
 type GetToolOutputRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CardId        string                 `protobuf:"bytes,1,opt,name=card_id,json=cardId,proto3" json:"card_id,omitempty"`
@@ -587,7 +714,7 @@ type GetToolOutputRequest struct {
 
 func (x *GetToolOutputRequest) Reset() {
 	*x = GetToolOutputRequest{}
-	mi := &file_dieter_v1_conversations_proto_msgTypes[7]
+	mi := &file_dieter_v1_conversations_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -599,7 +726,7 @@ func (x *GetToolOutputRequest) String() string {
 func (*GetToolOutputRequest) ProtoMessage() {}
 
 func (x *GetToolOutputRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_conversations_proto_msgTypes[7]
+	mi := &file_dieter_v1_conversations_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -612,7 +739,7 @@ func (x *GetToolOutputRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetToolOutputRequest.ProtoReflect.Descriptor instead.
 func (*GetToolOutputRequest) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{7}
+	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetToolOutputRequest) GetCardId() string {
@@ -662,7 +789,7 @@ type ToolOutput struct {
 
 func (x *ToolOutput) Reset() {
 	*x = ToolOutput{}
-	mi := &file_dieter_v1_conversations_proto_msgTypes[8]
+	mi := &file_dieter_v1_conversations_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -674,7 +801,7 @@ func (x *ToolOutput) String() string {
 func (*ToolOutput) ProtoMessage() {}
 
 func (x *ToolOutput) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_conversations_proto_msgTypes[8]
+	mi := &file_dieter_v1_conversations_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -687,7 +814,7 @@ func (x *ToolOutput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolOutput.ProtoReflect.Descriptor instead.
 func (*ToolOutput) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{8}
+	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ToolOutput) GetCardId() string {
@@ -772,7 +899,7 @@ type SendMessageRequest struct {
 
 func (x *SendMessageRequest) Reset() {
 	*x = SendMessageRequest{}
-	mi := &file_dieter_v1_conversations_proto_msgTypes[9]
+	mi := &file_dieter_v1_conversations_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -784,7 +911,7 @@ func (x *SendMessageRequest) String() string {
 func (*SendMessageRequest) ProtoMessage() {}
 
 func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_conversations_proto_msgTypes[9]
+	mi := &file_dieter_v1_conversations_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -797,7 +924,7 @@ func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageRequest.ProtoReflect.Descriptor instead.
 func (*SendMessageRequest) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{9}
+	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SendMessageRequest) GetCardId() string {
@@ -881,7 +1008,7 @@ type SendMessageResponse struct {
 
 func (x *SendMessageResponse) Reset() {
 	*x = SendMessageResponse{}
-	mi := &file_dieter_v1_conversations_proto_msgTypes[10]
+	mi := &file_dieter_v1_conversations_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -893,7 +1020,7 @@ func (x *SendMessageResponse) String() string {
 func (*SendMessageResponse) ProtoMessage() {}
 
 func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_conversations_proto_msgTypes[10]
+	mi := &file_dieter_v1_conversations_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -906,7 +1033,7 @@ func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageResponse.ProtoReflect.Descriptor instead.
 func (*SendMessageResponse) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{10}
+	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SendMessageResponse) GetSent() bool {
@@ -944,7 +1071,7 @@ type UpdateConversationWorkspaceRequest struct {
 
 func (x *UpdateConversationWorkspaceRequest) Reset() {
 	*x = UpdateConversationWorkspaceRequest{}
-	mi := &file_dieter_v1_conversations_proto_msgTypes[11]
+	mi := &file_dieter_v1_conversations_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -956,7 +1083,7 @@ func (x *UpdateConversationWorkspaceRequest) String() string {
 func (*UpdateConversationWorkspaceRequest) ProtoMessage() {}
 
 func (x *UpdateConversationWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_conversations_proto_msgTypes[11]
+	mi := &file_dieter_v1_conversations_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -969,7 +1096,7 @@ func (x *UpdateConversationWorkspaceRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use UpdateConversationWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*UpdateConversationWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{11}
+	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UpdateConversationWorkspaceRequest) GetCardId() string {
@@ -1024,7 +1151,7 @@ type RemoveQueuedMessageRequest struct {
 
 func (x *RemoveQueuedMessageRequest) Reset() {
 	*x = RemoveQueuedMessageRequest{}
-	mi := &file_dieter_v1_conversations_proto_msgTypes[12]
+	mi := &file_dieter_v1_conversations_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1036,7 +1163,7 @@ func (x *RemoveQueuedMessageRequest) String() string {
 func (*RemoveQueuedMessageRequest) ProtoMessage() {}
 
 func (x *RemoveQueuedMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_conversations_proto_msgTypes[12]
+	mi := &file_dieter_v1_conversations_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1049,7 +1176,7 @@ func (x *RemoveQueuedMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveQueuedMessageRequest.ProtoReflect.Descriptor instead.
 func (*RemoveQueuedMessageRequest) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{12}
+	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RemoveQueuedMessageRequest) GetCardId() string {
@@ -1076,7 +1203,7 @@ type MarkConversationReadRequest struct {
 
 func (x *MarkConversationReadRequest) Reset() {
 	*x = MarkConversationReadRequest{}
-	mi := &file_dieter_v1_conversations_proto_msgTypes[13]
+	mi := &file_dieter_v1_conversations_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1088,7 +1215,7 @@ func (x *MarkConversationReadRequest) String() string {
 func (*MarkConversationReadRequest) ProtoMessage() {}
 
 func (x *MarkConversationReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_conversations_proto_msgTypes[13]
+	mi := &file_dieter_v1_conversations_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1101,7 +1228,7 @@ func (x *MarkConversationReadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkConversationReadRequest.ProtoReflect.Descriptor instead.
 func (*MarkConversationReadRequest) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{13}
+	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *MarkConversationReadRequest) GetCardId() string {
@@ -1142,19 +1269,20 @@ const file_dieter_v1_conversations_proto_rawDesc = "" +
 	"\acard_id\x18\x01 \x01(\tR\x06cardId\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x1b\n" +
 	"\x06before\x18\x03 \x01(\x05H\x00R\x06before\x88\x01\x01B\t\n" +
-	"\a_before\"\x87\x01\n" +
+	"\a_before\"\xa1\x01\n" +
 	"\x18WatchConversationRequest\x12\x17\n" +
 	"\acard_id\x18\x01 \x01(\tR\x06cardId\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x1f\n" +
 	"\vinterval_ms\x18\x03 \x01(\x05R\n" +
 	"intervalMs\x12\x1b\n" +
-	"\tafter_seq\x18\x04 \x01(\x03R\bafterSeq\"x\n" +
+	"\tafter_seq\x18\x04 \x01(\x03R\bafterSeq\x12\x18\n" +
+	"\acompact\x18\x05 \x01(\bR\acompact\"x\n" +
 	"\x17PollConversationRequest\x12\x17\n" +
 	"\acard_id\x18\x01 \x01(\tR\x06cardId\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12 \n" +
 	"\tafter_seq\x18\x03 \x01(\x03H\x00R\bafterSeq\x88\x01\x01B\f\n" +
 	"\n" +
-	"_after_seq\"\x9e\x06\n" +
+	"_after_seq\"\xcf\x06\n" +
 	"\x12ConversationUpdate\x12;\n" +
 	"\bsnapshot\x18\x01 \x01(\v2\x1f.dieter.v1.ConversationSnapshotR\bsnapshot\x12?\n" +
 	"\x10changed_messages\x18\x02 \x03(\v2\x14.dieter.v1.UiMessageR\x0fchangedMessages\x12.\n" +
@@ -1173,7 +1301,18 @@ const file_dieter_v1_conversations_proto_rawDesc = "" +
 	"task_plans\x18\f \x03(\v2\x13.dieter.v1.TaskPlanR\ttaskPlans\x12C\n" +
 	"\x11draft_attachments\x18\r \x03(\v2\x16.dieter.v1.MessagePartR\x10draftAttachments\x12K\n" +
 	"\x11presented_content\x18\x0e \x01(\v2\x1e.dieter.v1.ContentPresentationR\x10presentedContent\x12B\n" +
-	"\x0fprovider_status\x18\x0f \x01(\v2\x19.dieter.v1.ProviderStatusR\x0eproviderStatus\"\x8c\x01\n" +
+	"\x0fprovider_status\x18\x0f \x01(\v2\x19.dieter.v1.ProviderStatusR\x0eproviderStatus\x12/\n" +
+	"\x04kept\x18\x10 \x01(\v2\x1b.dieter.v1.ConversationKeptR\x04kept\"\xa7\x02\n" +
+	"\x10ConversationKept\x12#\n" +
+	"\rpending_tools\x18\x01 \x01(\bR\fpendingTools\x12\x14\n" +
+	"\x05queue\x18\x02 \x01(\bR\x05queue\x12\x1c\n" +
+	"\tsubagents\x18\x03 \x01(\bR\tsubagents\x12\x1d\n" +
+	"\n" +
+	"task_plans\x18\x04 \x01(\bR\ttaskPlans\x12+\n" +
+	"\x11draft_attachments\x18\x05 \x01(\bR\x10draftAttachments\x12+\n" +
+	"\x11presented_content\x18\x06 \x01(\bR\x10presentedContent\x12\x19\n" +
+	"\bbase_seq\x18\a \x01(\x03R\abaseSeq\x12&\n" +
+	"\x0fbase_updated_at\x18\b \x01(\tR\rbaseUpdatedAt\"\x8c\x01\n" +
 	"\x14GetToolOutputRequest\x12\x17\n" +
 	"\acard_id\x18\x01 \x01(\tR\x06cardId\x12\x1d\n" +
 	"\n" +
@@ -1260,7 +1399,7 @@ func file_dieter_v1_conversations_proto_rawDescGZIP() []byte {
 	return file_dieter_v1_conversations_proto_rawDescData
 }
 
-var file_dieter_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_dieter_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_dieter_v1_conversations_proto_goTypes = []any{
 	(*PresentConversationContentRequest)(nil),  // 0: dieter.v1.PresentConversationContentRequest
 	(*ConversationPage)(nil),                   // 1: dieter.v1.ConversationPage
@@ -1269,66 +1408,68 @@ var file_dieter_v1_conversations_proto_goTypes = []any{
 	(*WatchConversationRequest)(nil),           // 4: dieter.v1.WatchConversationRequest
 	(*PollConversationRequest)(nil),            // 5: dieter.v1.PollConversationRequest
 	(*ConversationUpdate)(nil),                 // 6: dieter.v1.ConversationUpdate
-	(*GetToolOutputRequest)(nil),               // 7: dieter.v1.GetToolOutputRequest
-	(*ToolOutput)(nil),                         // 8: dieter.v1.ToolOutput
-	(*SendMessageRequest)(nil),                 // 9: dieter.v1.SendMessageRequest
-	(*SendMessageResponse)(nil),                // 10: dieter.v1.SendMessageResponse
-	(*UpdateConversationWorkspaceRequest)(nil), // 11: dieter.v1.UpdateConversationWorkspaceRequest
-	(*RemoveQueuedMessageRequest)(nil),         // 12: dieter.v1.RemoveQueuedMessageRequest
-	(*MarkConversationReadRequest)(nil),        // 13: dieter.v1.MarkConversationReadRequest
-	nil,                                        // 14: dieter.v1.SendMessageRequest.ProviderOptionsEntry
-	(*CardDetail)(nil),                         // 15: dieter.v1.CardDetail
-	(*Conversation)(nil),                       // 16: dieter.v1.Conversation
-	(*UiMessage)(nil),                          // 17: dieter.v1.UiMessage
-	(*PendingTool)(nil),                        // 18: dieter.v1.PendingTool
-	(*QueuedMessage)(nil),                      // 19: dieter.v1.QueuedMessage
-	(*Subagent)(nil),                           // 20: dieter.v1.Subagent
-	(*TaskPlan)(nil),                           // 21: dieter.v1.TaskPlan
-	(*MessagePart)(nil),                        // 22: dieter.v1.MessagePart
-	(*ContentPresentation)(nil),                // 23: dieter.v1.ContentPresentation
-	(*ProviderStatus)(nil),                     // 24: dieter.v1.ProviderStatus
-	(*Card)(nil),                               // 25: dieter.v1.Card
+	(*ConversationKept)(nil),                   // 7: dieter.v1.ConversationKept
+	(*GetToolOutputRequest)(nil),               // 8: dieter.v1.GetToolOutputRequest
+	(*ToolOutput)(nil),                         // 9: dieter.v1.ToolOutput
+	(*SendMessageRequest)(nil),                 // 10: dieter.v1.SendMessageRequest
+	(*SendMessageResponse)(nil),                // 11: dieter.v1.SendMessageResponse
+	(*UpdateConversationWorkspaceRequest)(nil), // 12: dieter.v1.UpdateConversationWorkspaceRequest
+	(*RemoveQueuedMessageRequest)(nil),         // 13: dieter.v1.RemoveQueuedMessageRequest
+	(*MarkConversationReadRequest)(nil),        // 14: dieter.v1.MarkConversationReadRequest
+	nil,                                        // 15: dieter.v1.SendMessageRequest.ProviderOptionsEntry
+	(*CardDetail)(nil),                         // 16: dieter.v1.CardDetail
+	(*Conversation)(nil),                       // 17: dieter.v1.Conversation
+	(*UiMessage)(nil),                          // 18: dieter.v1.UiMessage
+	(*PendingTool)(nil),                        // 19: dieter.v1.PendingTool
+	(*QueuedMessage)(nil),                      // 20: dieter.v1.QueuedMessage
+	(*Subagent)(nil),                           // 21: dieter.v1.Subagent
+	(*TaskPlan)(nil),                           // 22: dieter.v1.TaskPlan
+	(*MessagePart)(nil),                        // 23: dieter.v1.MessagePart
+	(*ContentPresentation)(nil),                // 24: dieter.v1.ContentPresentation
+	(*ProviderStatus)(nil),                     // 25: dieter.v1.ProviderStatus
+	(*Card)(nil),                               // 26: dieter.v1.Card
 }
 var file_dieter_v1_conversations_proto_depIdxs = []int32{
-	15, // 0: dieter.v1.ConversationSnapshot.detail:type_name -> dieter.v1.CardDetail
-	16, // 1: dieter.v1.ConversationSnapshot.conversation:type_name -> dieter.v1.Conversation
+	16, // 0: dieter.v1.ConversationSnapshot.detail:type_name -> dieter.v1.CardDetail
+	17, // 1: dieter.v1.ConversationSnapshot.conversation:type_name -> dieter.v1.Conversation
 	1,  // 2: dieter.v1.ConversationSnapshot.page:type_name -> dieter.v1.ConversationPage
 	2,  // 3: dieter.v1.ConversationUpdate.snapshot:type_name -> dieter.v1.ConversationSnapshot
-	17, // 4: dieter.v1.ConversationUpdate.changed_messages:type_name -> dieter.v1.UiMessage
-	18, // 5: dieter.v1.ConversationUpdate.pending_tools:type_name -> dieter.v1.PendingTool
-	19, // 6: dieter.v1.ConversationUpdate.queue:type_name -> dieter.v1.QueuedMessage
-	15, // 7: dieter.v1.ConversationUpdate.detail:type_name -> dieter.v1.CardDetail
+	18, // 4: dieter.v1.ConversationUpdate.changed_messages:type_name -> dieter.v1.UiMessage
+	19, // 5: dieter.v1.ConversationUpdate.pending_tools:type_name -> dieter.v1.PendingTool
+	20, // 6: dieter.v1.ConversationUpdate.queue:type_name -> dieter.v1.QueuedMessage
+	16, // 7: dieter.v1.ConversationUpdate.detail:type_name -> dieter.v1.CardDetail
 	1,  // 8: dieter.v1.ConversationUpdate.page:type_name -> dieter.v1.ConversationPage
-	20, // 9: dieter.v1.ConversationUpdate.subagents:type_name -> dieter.v1.Subagent
-	21, // 10: dieter.v1.ConversationUpdate.task_plans:type_name -> dieter.v1.TaskPlan
-	22, // 11: dieter.v1.ConversationUpdate.draft_attachments:type_name -> dieter.v1.MessagePart
-	23, // 12: dieter.v1.ConversationUpdate.presented_content:type_name -> dieter.v1.ContentPresentation
-	24, // 13: dieter.v1.ConversationUpdate.provider_status:type_name -> dieter.v1.ProviderStatus
-	22, // 14: dieter.v1.SendMessageRequest.parts:type_name -> dieter.v1.MessagePart
-	14, // 15: dieter.v1.SendMessageRequest.provider_options:type_name -> dieter.v1.SendMessageRequest.ProviderOptionsEntry
-	3,  // 16: dieter.v1.ConversationService.GetConversation:input_type -> dieter.v1.GetConversationRequest
-	5,  // 17: dieter.v1.ConversationService.PollConversation:input_type -> dieter.v1.PollConversationRequest
-	4,  // 18: dieter.v1.ConversationService.WatchConversation:input_type -> dieter.v1.WatchConversationRequest
-	7,  // 19: dieter.v1.ConversationService.GetToolOutput:input_type -> dieter.v1.GetToolOutputRequest
-	0,  // 20: dieter.v1.ConversationService.PresentConversationContent:input_type -> dieter.v1.PresentConversationContentRequest
-	9,  // 21: dieter.v1.ConversationService.SendMessage:input_type -> dieter.v1.SendMessageRequest
-	12, // 22: dieter.v1.ConversationService.RemoveQueuedMessage:input_type -> dieter.v1.RemoveQueuedMessageRequest
-	13, // 23: dieter.v1.ConversationService.MarkConversationRead:input_type -> dieter.v1.MarkConversationReadRequest
-	11, // 24: dieter.v1.ConversationService.UpdateConversationWorkspace:input_type -> dieter.v1.UpdateConversationWorkspaceRequest
-	2,  // 25: dieter.v1.ConversationService.GetConversation:output_type -> dieter.v1.ConversationSnapshot
-	6,  // 26: dieter.v1.ConversationService.PollConversation:output_type -> dieter.v1.ConversationUpdate
-	6,  // 27: dieter.v1.ConversationService.WatchConversation:output_type -> dieter.v1.ConversationUpdate
-	8,  // 28: dieter.v1.ConversationService.GetToolOutput:output_type -> dieter.v1.ToolOutput
-	23, // 29: dieter.v1.ConversationService.PresentConversationContent:output_type -> dieter.v1.ContentPresentation
-	10, // 30: dieter.v1.ConversationService.SendMessage:output_type -> dieter.v1.SendMessageResponse
-	19, // 31: dieter.v1.ConversationService.RemoveQueuedMessage:output_type -> dieter.v1.QueuedMessage
-	25, // 32: dieter.v1.ConversationService.MarkConversationRead:output_type -> dieter.v1.Card
-	25, // 33: dieter.v1.ConversationService.UpdateConversationWorkspace:output_type -> dieter.v1.Card
-	25, // [25:34] is the sub-list for method output_type
-	16, // [16:25] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	21, // 9: dieter.v1.ConversationUpdate.subagents:type_name -> dieter.v1.Subagent
+	22, // 10: dieter.v1.ConversationUpdate.task_plans:type_name -> dieter.v1.TaskPlan
+	23, // 11: dieter.v1.ConversationUpdate.draft_attachments:type_name -> dieter.v1.MessagePart
+	24, // 12: dieter.v1.ConversationUpdate.presented_content:type_name -> dieter.v1.ContentPresentation
+	25, // 13: dieter.v1.ConversationUpdate.provider_status:type_name -> dieter.v1.ProviderStatus
+	7,  // 14: dieter.v1.ConversationUpdate.kept:type_name -> dieter.v1.ConversationKept
+	23, // 15: dieter.v1.SendMessageRequest.parts:type_name -> dieter.v1.MessagePart
+	15, // 16: dieter.v1.SendMessageRequest.provider_options:type_name -> dieter.v1.SendMessageRequest.ProviderOptionsEntry
+	3,  // 17: dieter.v1.ConversationService.GetConversation:input_type -> dieter.v1.GetConversationRequest
+	5,  // 18: dieter.v1.ConversationService.PollConversation:input_type -> dieter.v1.PollConversationRequest
+	4,  // 19: dieter.v1.ConversationService.WatchConversation:input_type -> dieter.v1.WatchConversationRequest
+	8,  // 20: dieter.v1.ConversationService.GetToolOutput:input_type -> dieter.v1.GetToolOutputRequest
+	0,  // 21: dieter.v1.ConversationService.PresentConversationContent:input_type -> dieter.v1.PresentConversationContentRequest
+	10, // 22: dieter.v1.ConversationService.SendMessage:input_type -> dieter.v1.SendMessageRequest
+	13, // 23: dieter.v1.ConversationService.RemoveQueuedMessage:input_type -> dieter.v1.RemoveQueuedMessageRequest
+	14, // 24: dieter.v1.ConversationService.MarkConversationRead:input_type -> dieter.v1.MarkConversationReadRequest
+	12, // 25: dieter.v1.ConversationService.UpdateConversationWorkspace:input_type -> dieter.v1.UpdateConversationWorkspaceRequest
+	2,  // 26: dieter.v1.ConversationService.GetConversation:output_type -> dieter.v1.ConversationSnapshot
+	6,  // 27: dieter.v1.ConversationService.PollConversation:output_type -> dieter.v1.ConversationUpdate
+	6,  // 28: dieter.v1.ConversationService.WatchConversation:output_type -> dieter.v1.ConversationUpdate
+	9,  // 29: dieter.v1.ConversationService.GetToolOutput:output_type -> dieter.v1.ToolOutput
+	24, // 30: dieter.v1.ConversationService.PresentConversationContent:output_type -> dieter.v1.ContentPresentation
+	11, // 31: dieter.v1.ConversationService.SendMessage:output_type -> dieter.v1.SendMessageResponse
+	20, // 32: dieter.v1.ConversationService.RemoveQueuedMessage:output_type -> dieter.v1.QueuedMessage
+	26, // 33: dieter.v1.ConversationService.MarkConversationRead:output_type -> dieter.v1.Card
+	26, // 34: dieter.v1.ConversationService.UpdateConversationWorkspace:output_type -> dieter.v1.Card
+	26, // [26:35] is the sub-list for method output_type
+	17, // [17:26] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_dieter_v1_conversations_proto_init() }
@@ -1345,7 +1486,7 @@ func file_dieter_v1_conversations_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dieter_v1_conversations_proto_rawDesc), len(file_dieter_v1_conversations_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

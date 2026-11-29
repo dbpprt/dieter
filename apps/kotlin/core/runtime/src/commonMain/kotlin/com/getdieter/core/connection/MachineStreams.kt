@@ -136,6 +136,14 @@ object MachineSyncs {
     }
 
     /**
+     * Whether a stream is live after a frame: once [caughtUp], it stays live through a burst of
+     * changes that spans frames ([wasLive]), so the views it feeds never flicker to "catching up";
+     * only a replay from the beginning ([replaying]) catches up again.
+     */
+    fun live(caughtUp: Boolean, wasLive: Boolean, replaying: Boolean): Boolean =
+        (caughtUp || wasLive) && !replaying
+
+    /**
      * Every online, compatible machine in [directory] is caught up over an open stream; true when
      * there is none.
      */
@@ -281,7 +289,11 @@ class MachineStreams(
                                 sync.apply(machine.id, frame, live)
                                 attempt = 0
                                 val caughtUp =
-                                    frame.caught_up && sync.replica(machine.id)?.replaying != true
+                                    MachineSyncs.live(
+                                        frame.caught_up,
+                                        live,
+                                        sync.replica(machine.id)?.replaying == true,
+                                    )
                                 live = caughtUp
                                 set(
                                     machine.id,
