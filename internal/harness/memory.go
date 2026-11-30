@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"time"
 )
@@ -15,22 +16,39 @@ type MemoryHandler func(context.Context, ProcessCall) (json.RawMessage, error)
 
 // Memory host calls carry at most this much input and answer with at most
 // this much output; recall across machines is bounded well below the
-// timeout.
+// timeout. A dream's memory_apply batch may hold up to 100 operations of up
+// to 4,000 characters each (runtime/memory.mjs), so it gets its own bound.
 const (
-	maxMemoryInputBytes  = 32 << 10
-	maxMemoryResultBytes = 24 << 10
-	memoryCallTimeout    = 20 * time.Second
+	maxMemoryInputBytes      = 32 << 10
+	maxMemoryApplyInputBytes = 1 << 20
+	maxMemoryResultBytes     = 24 << 10
+	memoryCallTimeout        = 20 * time.Second
 )
 
+// validMemoryCall rejects a frame that breaks the worker protocol; that ends
+// the turn. A well-formed call the daemon cannot run is answered as the
+// tool's error instead (memoryCallProblem), so the agent can fix it.
 func validMemoryCall(call *ProcessCall) error {
-	if call == nil || call.ID == "" || len(call.ID) > 128 || len(call.Arguments) > maxMemoryInputBytes {
+	if call == nil || call.ID == "" || len(call.ID) > 128 {
 		return errors.New("invalid memory host call")
 	}
+	return nil
+}
+
+// memoryCallProblem is why a well-formed call cannot run, or "".
+func memoryCallProblem(call ProcessCall) string {
+	limit := maxMemoryInputBytes
 	switch call.Operation {
-	case "recall", "save", "apply":
-		return nil
+	case "recall", "save":
+	case "apply":
+		limit = maxMemoryApplyInputBytes
+	default:
+		return fmt.Sprintf("unknown memory operation %q", call.Operation)
 	}
-	return errors.New("unknown memory host call")
+	if len(call.Arguments) > limit {
+		return fmt.Sprintf("the memory_%s input is %d bytes, more than the %d bytes allowed: shorten it and call again", call.Operation, len(call.Arguments), limit)
+	}
+	return ""
 }
 
 // replyMemory runs the handler and writes its memory-result line.
@@ -41,7 +59,9 @@ func replyMemory(ctx context.Context, writer io.Writer, handler MemoryHandler, c
 		Result json.RawMessage `json:"result,omitempty"`
 		Error  string          `json:"error,omitempty"`
 	}{Type: "memory-result", ID: call.ID}
-	if handler == nil {
+	if problem := memoryCallProblem(call); problem != "" {
+		response.Error = problem
+	} else if handler == nil {
 		response.Error = "agent memory is not available for this conversation"
 	} else {
 		bounded, cancel := context.WithTimeout(ctx, memoryCallTimeout)

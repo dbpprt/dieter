@@ -8,7 +8,14 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- **Memory dreams no longer fail when their batch of changes is large.** A
+  dream that found many things to remember sent more than 32 KB in its final
+  `memory_apply` call, and the whole dream failed with "invalid memory host
+  call" after all its work, applying nothing. A dream's batch may now be up to
+  1 MB. An agent tool call that is too large (memory or code review) now comes
+  back to the agent as an error it can fix, instead of ending the turn.
 
 ## 0.7.462
 
