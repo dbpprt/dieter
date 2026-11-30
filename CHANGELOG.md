@@ -8,6 +8,10 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.7.464
+
 ### Changed
 
 - **The model picker shows each account's own models.** Claude Code, Codex and
