@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dbpprt/dieter/internal/engine/accounts"
+	"github.com/dbpprt/dieter/internal/harness"
 	"github.com/dbpprt/dieter/internal/platform/fault"
 	"github.com/dbpprt/dieter/internal/testkit"
 )
@@ -143,4 +144,56 @@ func verifiedAt(values []accounts.Account, accountID, daemonID string) string {
 func isFaultKind(err error, kind fault.Kind) bool {
 	got, ok := fault.KindOf(err)
 	return ok && got == kind
+}
+
+// The fixture's harness catalog groups the seeded accounts' models (the
+// fixture backend's lists), which the background work fetches without
+// touching the seeded usage.
+func TestFixtureCatalogGroupsTheSeededAccountsModels(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	primary := testkit.PeerStore(t, "dm_fixture_models")
+	fixtures := newFixtureProviderAccounts(slog.New(slog.NewTextHandler(io.Discard, nil)), t.TempDir())
+	t.Cleanup(fixtures.shutdown)
+	service := fixtures.forStore(primary, nil)
+	if err := seedPrimaryProviderAccounts(ctx, service, primary); err != nil {
+		t.Fatal(err)
+	}
+	fixtures.start(ctx)
+	testkit.Eventually(t, testkit.Budget(20*time.Second), func() bool { return len(service.ModelLists()) == 2 }, "the seeded accounts' model lists")
+	catalog := harness.StaticCatalog(true)
+	catalog.SetAccountModels(service.ModelLists)
+	catalog.SetOMPModelCatalog(fixtureOMPCatalog)
+	groups := map[string]string{}
+	for _, adapter := range catalog.Adapters() {
+		for _, list := range adapter.AccountModels {
+			var ids []string
+			for _, model := range list.Models {
+				id := model.ID
+				if model.Older {
+					id += "(older)"
+				}
+				ids = append(ids, id)
+			}
+			groups[adapter.ID+"/"+list.Label] = list.DefaultModel + ": " + strings.Join(ids, " ")
+		}
+	}
+	want := map[string]string{
+		"claude-code/Work": "opus: opus sonnet haiku claude-opus-4-8(older)",
+		"codex/Personal":   "gpt-6.2-sol: gpt-6.2-sol gpt-6.2-astra gpt-6-sol(older) gpt-6-astra(older) gpt-5.6-sol(older) gpt-5.6-terra",
+		"omp/Work":         "anthropic/claude-opus-5-5: anthropic/claude-opus-5-5 anthropic/claude-sonnet-5-5 anthropic/claude-haiku-5-5 anthropic/claude-opus-4-8(older)",
+		"omp/Personal":     "openai-codex/gpt-6.2-sol: openai-codex/gpt-6.2-sol openai-codex/gpt-6.2-astra openai-codex/gpt-6-sol(older)",
+	}
+	if len(groups) != len(want) {
+		t.Fatalf("groups = %v", groups)
+	}
+	for key, value := range want {
+		if groups[key] != value {
+			t.Errorf("%s = %q, want %q", key, groups[key], value)
+		}
+	}
+	values, err := service.List(ctx, accounts.ProviderClaude)
+	if err != nil || len(values) != 1 || values[0].Usage == nil || values[0].Usage.Windows[0].UsedPercent != 38 {
+		t.Fatalf("fetching the lists changed the seeded usage: %+v, %v", values, err)
+	}
 }

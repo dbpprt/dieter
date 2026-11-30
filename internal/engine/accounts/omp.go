@@ -196,7 +196,7 @@ func (s *Service) claudeAccessToken(ctx context.Context, account Account) (strin
 	}
 	refreshCtx, cancel := context.WithTimeout(ctx, refreshTimeout)
 	defer cancel()
-	if _, err := s.backend.ProbeClaudeUsage(refreshCtx, dir); err != nil {
+	if _, err := s.backend.ProbeClaudeUsage(refreshCtx, dir, false); err != nil {
 		s.log.Warn("Claude Code could not refresh a login for Oh My Pi", "account", account.ID, "error", err)
 	}
 	refreshed, err := s.backend.ReadClaudeToken(ctx, dir)

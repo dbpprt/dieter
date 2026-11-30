@@ -46,6 +46,8 @@ type FixtureBackend struct {
 	redeem        map[string]bool
 	calls         []string
 	refresh       int
+	failModels    bool
+	modelFetches  int
 }
 
 // NewFixtureBackend returns a fixture backend with its default identities.
@@ -293,7 +295,37 @@ func (f *FixtureBackend) Refreshes() int {
 	return f.refresh
 }
 
-func (f *FixtureBackend) ProbeClaudeUsage(ctx context.Context, configDir string) (ClaudeProbe, error) {
+// FixtureClaudeModels is the model list every fixture Claude login has, in
+// Claude Code's shape: the default row, aliases, then an older version.
+func FixtureClaudeModels() []ClaudeModel {
+	efforts := []string{"low", "medium", "high", "xhigh", "max"}
+	return []ClaudeModel{
+		{Value: "default", Resolved: "claude-opus-5-5", Name: "Default (recommended)", Description: "Opus 5.5 · Best for everyday, complex tasks", Efforts: efforts},
+		{Value: "opus", Resolved: "claude-opus-5-5", Name: "Opus 5.5", Description: "For complex work and everyday tasks", Efforts: efforts},
+		{Value: "sonnet", Resolved: "claude-sonnet-5-5", Name: "Sonnet 5.5", Description: "Most efficient for simpler tasks", Efforts: efforts},
+		{Value: "haiku", Resolved: "claude-haiku-5-5", Name: "Haiku 5.5", Description: "Fastest for quick answers", Efforts: efforts},
+		{Value: "claude-opus-4-8", Resolved: "claude-opus-4-8", Name: "Opus 4.8", Description: "Previous Opus", Efforts: efforts},
+	}
+}
+
+// FixtureCodexModels is the model list every fixture ChatGPT login has, in
+// Codex's model/list shape. Besides the current models it keeps the older
+// ones the fixture gateway's seeded conversations use (and Codex's catalog
+// default), so their turns stay admissible.
+func FixtureCodexModels() []CodexModel {
+	efforts := []string{"low", "medium", "high", "xhigh", "max"}
+	return []CodexModel{
+		{ID: "gpt-6.2-sol", Name: "GPT-6.2 Sol", Description: "Latest frontier agentic coding model", IsDefault: true, DefaultEffort: "medium", Efforts: efforts},
+		{ID: "gpt-6.2-astra", Name: "GPT-6.2 Astra", Description: "Fast and capable", DefaultEffort: "medium", Efforts: efforts},
+		{ID: "gpt-6-sol", Name: "GPT-6 Sol", Description: "Previous Sol", DefaultEffort: "high", Efforts: efforts},
+		{ID: "gpt-6-astra", Name: "GPT-6 Astra", Description: "Previous Astra", DefaultEffort: "medium", Efforts: efforts},
+		{ID: "gpt-5.6-sol", Name: "GPT-5.6 Sol", DefaultEffort: "xhigh", Efforts: efforts},
+		{ID: "gpt-5.6-terra", Name: "GPT-5.6 Terra", DefaultEffort: "medium", Efforts: efforts},
+		{ID: "gpt-fixture-hidden", Name: "Hidden", Hidden: true},
+	}
+}
+
+func (f *FixtureBackend) ProbeClaudeUsage(ctx context.Context, configDir string, models bool) (ClaudeProbe, error) {
 	f.record("ProbeClaudeUsage:" + configDir)
 	status, _ := f.CheckClaude(ctx, configDir)
 	if !status.LoggedIn {
@@ -315,13 +347,45 @@ func (f *FixtureBackend) ProbeClaudeUsage(ctx context.Context, configDir string)
 	}
 	f.mu.Unlock()
 	now := f.now().UTC().Truncate(time.Hour)
-	return ClaudeProbe{LoggedIn: true, Identity: status.Identity, Usage: Usage{
+	probe := ClaudeProbe{LoggedIn: true, Identity: status.Identity, Usage: Usage{
 		Plan: status.Identity.Plan,
 		Windows: []UsageWindow{
 			{Kind: "five_hour", Label: "5h", UsedPercent: float64(20 + 5*(n%4)), ResetsAt: now.Add(2 * time.Hour).Format(time.RFC3339), DurationMinutes: 300},
 			{Kind: "weekly", Label: "Weekly", UsedPercent: 40, ResetsAt: now.Add(72 * time.Hour).Format(time.RFC3339), DurationMinutes: 10080},
 		},
-	}}, nil
+	}}
+	if models {
+		if err := f.modelsFailure(); err != nil {
+			probe.ModelsError = err.Error()
+		} else {
+			probe.Models = FixtureClaudeModels()
+		}
+	}
+	return probe, nil
+}
+
+// FailModels makes model list fetches fail (true) or succeed again.
+func (f *FixtureBackend) FailModels(fail bool) {
+	f.mu.Lock()
+	f.failModels = fail
+	f.mu.Unlock()
+}
+
+// ModelFetches counts the probes that asked for a model list.
+func (f *FixtureBackend) ModelFetches() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.modelFetches
+}
+
+func (f *FixtureBackend) modelsFailure() error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.modelFetches++
+	if f.failModels {
+		return errors.New("the fixture model list is unavailable")
+	}
+	return nil
 }
 
 // ReadClaudeToken returns a deterministic fixture access token for a signed-in
@@ -354,10 +418,10 @@ func (f *FixtureBackend) ExpireClaudeToken(configDir string) {
 	f.claudeExpired[configDir] = true
 }
 
-func (f *FixtureBackend) ProbeCodexUsage(_ context.Context, home CodexAuthHome) (Usage, error) {
+func (f *FixtureBackend) ProbeCodexUsage(_ context.Context, home CodexAuthHome, models bool) (CodexProbe, error) {
 	f.record("ProbeCodexUsage:" + home.Dir)
 	if _, err := readCodexAuth(home.Dir); err != nil {
-		return Usage{}, err
+		return CodexProbe{}, err
 	}
 	f.mu.Lock()
 	reset := f.reset[home.Dir]
@@ -367,10 +431,16 @@ func (f *FixtureBackend) ProbeCodexUsage(_ context.Context, home CodexAuthHome) 
 	if reset {
 		fiveHour, credits = 0, 0
 	}
-	return Usage{Plan: f.ChatGPTIdentity.Plan, ResetCredits: &ResetCredits{Available: credits}, Windows: []UsageWindow{
+	probe := CodexProbe{Usage: Usage{Plan: f.ChatGPTIdentity.Plan, ResetCredits: &ResetCredits{Available: credits}, Windows: []UsageWindow{
 		{Kind: "five_hour", Label: "5h", UsedPercent: fiveHour, ResetsAt: now.Add(3 * time.Hour).Format(time.RFC3339), DurationMinutes: 300},
 		{Kind: "weekly", Label: "Weekly", UsedPercent: 30, ResetsAt: now.Add(96 * time.Hour).Format(time.RFC3339), DurationMinutes: 10080},
-	}}, nil
+	}}}
+	if models {
+		if probe.ModelsErr = f.modelsFailure(); probe.ModelsErr == nil {
+			probe.Models = FixtureCodexModels()
+		}
+	}
+	return probe, nil
 }
 
 func (f *FixtureBackend) ConsumeCodexReset(_ context.Context, home CodexAuthHome, idempotencyKey, _ string) (string, error) {

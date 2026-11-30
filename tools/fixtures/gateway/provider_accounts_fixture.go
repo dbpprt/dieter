@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/dbpprt/dieter/internal/engine/accounts"
+	"github.com/dbpprt/dieter/internal/harness"
 	"github.com/dbpprt/dieter/internal/link"
 	"github.com/dbpprt/dieter/internal/platform/fault"
 	"github.com/dbpprt/dieter/internal/replication/peersync"
@@ -132,6 +133,29 @@ var (
 		},
 	}
 )
+
+// fixtureOMPCatalog stands in for Oh My Pi's offline model catalog: the
+// fixture accounts' models it knows, plus one no fixture account offers.
+func fixtureOMPCatalog(context.Context) ([]harness.OMPModel, error) {
+	thinking := []string{"low", "medium", "high", "xhigh", "max"}
+	var models []harness.OMPModel
+	for _, model := range []struct {
+		selector, name string
+		context        int
+	}{
+		{"anthropic/claude-opus-5-5", "Claude Opus 5.5", 1_000_000},
+		{"anthropic/claude-sonnet-5-5", "Claude Sonnet 5.5", 1_000_000},
+		{"anthropic/claude-haiku-5-5", "Claude Haiku 5.5", 100_000},
+		{"anthropic/claude-opus-4-8", "Claude Opus 4.8", 1_000_000},
+		{"anthropic/claude-mythos-5", "Claude Mythos 5", 1_000_000},
+		{"openai-codex/gpt-6.2-sol", "GPT-6.2 Sol", 500_000},
+		{"openai-codex/gpt-6.2-astra", "GPT-6.2 Astra", 272_000},
+		{"openai-codex/gpt-6-sol", "GPT-6 Sol", 272_000},
+	} {
+		models = append(models, harness.OMPModel{Selector: model.selector, Name: model.name, ContextWindow: model.context, Thinking: thinking})
+	}
+	return models, nil
+}
 
 func fixtureResetAt(now time.Time, after time.Duration) string {
 	return now.Add(after).UTC().Truncate(time.Minute).Format(time.RFC3339)

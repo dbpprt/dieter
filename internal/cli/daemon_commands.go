@@ -384,49 +384,6 @@ func (c *CLI) machineRPCAction(client dieterclient.Client, ctx context.Context, 
 	return protoJSONOut(c.Out, value)
 }
 
-func (c *CLI) harnessCommand(args []string) error {
-	const usage = "Usage: dieter harness list [--format table|json|jsonl|ids]\n"
-	if groupHelp(args) {
-		fmt.Fprint(c.Out, usage)
-		return nil
-	}
-	if args[0] != "list" && args[0] != "ls" {
-		return fmt.Errorf("unknown harness action %q", args[0])
-	}
-	set := flags("harness list")
-	format := set.String("format", "table", "table, json, jsonl, or ids")
-	help, err := parse(set, args[1:], usage, c.Out)
-	if help || err != nil {
-		return err
-	}
-	ctx, cancel := c.commandContext()
-	defer cancel()
-	client, rpcCtx, err := c.rpc(ctx)
-	if err != nil {
-		return err
-	}
-	catalog, err := client.GetHarnesses(rpcCtx, &emptypb.Empty{})
-	if err != nil {
-		return err
-	}
-	if *format == "json" {
-		return protoJSONOut(c.Out, catalog)
-	}
-	for _, item := range catalog.GetHarnesses() {
-		switch *format {
-		case "jsonl":
-			if err := protoJSONLine(c.Out, item); err != nil {
-				return err
-			}
-		case "ids":
-			fmt.Fprintln(c.Out, item.GetId())
-		default:
-			fmt.Fprintf(c.Out, "%s\t%s\t%s\n", item.GetId(), item.GetDefaultModel(), item.GetName())
-		}
-	}
-	return nil
-}
-
 func (c *CLI) rpcWatch(args []string) error {
 	const usage = `Usage: dieter watch changes [--count N]
 

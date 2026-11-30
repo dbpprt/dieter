@@ -85,6 +85,9 @@ func NewServices(data *store.Store, logger *slog.Logger, options ServiceOptions)
 		catalog = harness.DefaultCatalog(data.Root, options.Env.MockHarness)
 	}
 	providerAccounts := newProviderAccounts(data, logger, runner, options)
+	// The catalog publishes the model lists of the accounts signed in here
+	// and accepts their models.
+	catalog.SetAccountModels(providerAccounts.ModelLists)
 	// Turns resolve provider accounts when they really run Claude Code and
 	// Codex, or when a fixture supplies the provider tools; injected test
 	// runners keep the adapters' own credentials.

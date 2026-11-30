@@ -47,6 +47,7 @@ On the target machine (this one, or global --machine ID|NAME):
   logout      Sign an account out
   check       Verify an account's sign-in now
   usage       Show plan usage and Dieter's token use; --refresh reads it now
+  models      Show the models an account offers per harness; --refresh reads them now
   reset       Spend one ChatGPT rate-limit reset credit
 
 Inside agent turns:
@@ -69,7 +70,7 @@ func (c *CLI) rpcProvider(args []string) error {
 		"exclude": func(args []string) error { return c.providerInclusion(args, false) },
 		"default": c.providerDefault, "omp-access": c.providerOMPAccess, "remove": c.providerRemove, "rm": c.providerRemove,
 		"login": c.providerLogin, "logout": c.providerLogout, "check": c.providerCheck,
-		"usage": c.providerUsage, "reset": c.providerReset, "token": c.providerToken,
+		"usage": c.providerUsage, "models": c.providerModels, "reset": c.providerReset, "token": c.providerToken,
 	}
 	action, ok := actions[args[0]]
 	if !ok {

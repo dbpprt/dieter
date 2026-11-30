@@ -17,6 +17,9 @@ object OmpAccounts {
     /** The account the advisor runs on when it uses the other provider; empty for the default. */
     const val ADVISOR_ACCOUNT = "advisor_account"
 
+    /** How much the advisor thinks; a generic option shown while the advisor is on. */
+    const val ADVISOR_EFFORT = "advisor_effort"
+
     const val ADVISOR_OFF = "off"
 
     private const val ANTHROPIC_PREFIX = "anthropic/"

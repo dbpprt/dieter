@@ -6,7 +6,10 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Agent pickers as the shared core shows them; each pick is a choice the
-/// caller applies.
+/// caller applies. Agents with provider accounts pick the model from groups per
+/// account, which picks the account too; others keep a flat model picker and,
+/// where the core still lists accounts without groups (e.g. memory), a
+/// separate account picker.
 struct AgentPickerFields: View {
     let controls: ClientAgentControlsState
     /// The account picker offers "Default account" (an empty choice) even
@@ -20,7 +23,7 @@ struct AgentPickerFields: View {
             ForEach(controls.providers, id: \.id) { Text($0.name).tag($0.id) }
         }
         .disabled(!controls.providerEnabled)
-        if !controls.accounts.isEmpty {
+        if controls.modelGroups.isEmpty, !controls.accounts.isEmpty {
             Picker(
                 "Account",
                 selection: Binding(
@@ -42,10 +45,33 @@ struct AgentPickerFields: View {
             }
             .accessibilityIdentifier("agent-fields.account-hint")
         }
-        Picker("Model", selection: Binding(get: { controls.selection.model }, set: { choose(.model($0)) })) {
-            ForEach(controls.models, id: \.id) { Text($0.name).tag($0.id) }
+        if controls.modelGroups.isEmpty {
+            Picker("Model", selection: Binding(get: { controls.selection.model }, set: { choose(.model($0)) })) {
+                ForEach(controls.models, id: \.id) { Text($0.name).tag($0.id) }
+            }
+            .disabled(!controls.modelEnabled)
+        } else {
+            LabeledContent("Model") {
+                Menu {
+                    AgentModelGroupsMenuContent(
+                        groups: controls.modelGroups, selectedModel: controls.selection.model,
+                        selectedAccountID: controls.selection.accountID, modelEnabled: controls.modelEnabled
+                    ) { model, accountID in
+                        choose(
+                            .modelAccount(
+                                .with {
+                                    $0.model = model
+                                    $0.accountID = accountID
+                                }))
+                    }
+                } label: {
+                    Text(AgentModelMenuText.title(controls))
+                }
+                .fixedSize()
+            }
+            .disabled(!AgentModelMenuText.enabled(controls))
+            .accessibilityIdentifier("agent-fields.model")
         }
-        .disabled(!controls.modelEnabled)
         if !controls.efforts.isEmpty {
             Picker(
                 "Reasoning effort",
@@ -54,6 +80,9 @@ struct AgentPickerFields: View {
                 ForEach(controls.effortChoices, id: \.id) { Text($0.name).tag($0.id) }
             }
             .disabled(!controls.effortEnabled)
+        }
+        if !controls.advisorModel.isEmpty {
+            AgentAdvisorField(controls: controls, choose: choose)
         }
         ForEach(controls.options, id: \Dieter_V1_ProviderOption.id) { option in
             ProviderOptionField(option: option, controls: controls, choose: choose)

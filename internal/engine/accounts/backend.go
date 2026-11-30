@@ -30,15 +30,18 @@ type Backend interface {
 	// RefreshCodex asks Codex to rotate the home's tokens now.
 	RefreshCodex(ctx context.Context, home CodexAuthHome) error
 
-	// ProbeClaudeUsage reads plan usage through the Agent SDK. Claude Code
-	// renews a due login before the request, so it also refreshes.
-	ProbeClaudeUsage(ctx context.Context, configDir string) (ClaudeProbe, error)
+	// ProbeClaudeUsage reads plan usage through the Agent SDK and, with
+	// models, the login's model list (supportedModels). Claude Code renews a
+	// due login before the request, so it also refreshes.
+	ProbeClaudeUsage(ctx context.Context, configDir string, models bool) (ClaudeProbe, error)
 	// ReadClaudeToken reads the access token and its expiry from Claude
 	// Code's own store for a config directory ("" is the host default).
 	// Only Oh My Pi turns with the account's opt-in use it (ADR 0007).
 	ReadClaudeToken(ctx context.Context, configDir string) (ClaudeToken, error)
-	// ProbeCodexUsage reads rate limits through account/rateLimits/read.
-	ProbeCodexUsage(ctx context.Context, home CodexAuthHome) (Usage, error)
+	// ProbeCodexUsage reads rate limits through account/rateLimits/read and,
+	// with models, the login's models through model/list, else the home's
+	// models_cache.json.
+	ProbeCodexUsage(ctx context.Context, home CodexAuthHome, models bool) (CodexProbe, error)
 	// ConsumeCodexReset spends a rate-limit reset credit and returns the
 	// outcome: reset, nothingToReset, noCredit or alreadyRedeemed.
 	ConsumeCodexReset(ctx context.Context, home CodexAuthHome, idempotencyKey, creditID string) (string, error)
@@ -131,6 +134,42 @@ type ClaudeProbe struct {
 	LoggedIn bool     `json:"loggedIn"`
 	Identity Identity `json:"identity"`
 	Usage    Usage    `json:"usage"`
+	// Models is Claude Code's model list for the login, when asked for;
+	// ModelsError says why it is missing.
+	Models      []ClaudeModel `json:"models,omitempty"`
+	ModelsError string        `json:"modelsError,omitempty"`
+}
+
+// ClaudeModel is one row of the Agent SDK's supportedModels() (ModelInfo):
+// "default", aliases such as "opus" that resolve to the current version,
+// and explicit versions such as "claude-opus-4-8".
+type ClaudeModel struct {
+	Value       string `json:"value"`
+	Resolved    string `json:"resolvedModel,omitempty"`
+	Name        string `json:"displayName,omitempty"`
+	Description string `json:"description,omitempty"`
+	// Efforts are the effort levels the model takes; NoEffort marks a model
+	// that takes none. Neither set means the levels are unknown.
+	Efforts  []string `json:"efforts,omitempty"`
+	NoEffort bool     `json:"noEffort,omitempty"`
+}
+
+// CodexProbe is a Codex login's usage and, when asked for, its models.
+type CodexProbe struct {
+	Usage  Usage
+	Models []CodexModel
+	// ModelsErr is why Models is missing when they were asked for.
+	ModelsErr error
+}
+
+// CodexModel is one model of Codex's model/list, or of a home's
+// models_cache.json when model/list is unavailable.
+type CodexModel struct {
+	ID, Name, Description string
+	Hidden, IsDefault     bool
+	DefaultEffort         string
+	Efforts               []string
+	ContextWindow         int
 }
 
 // ClaudeToken is a Claude login's current access token. Never a refresh

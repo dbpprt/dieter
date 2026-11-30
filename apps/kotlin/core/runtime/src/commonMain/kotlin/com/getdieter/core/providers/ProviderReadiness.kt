@@ -30,6 +30,10 @@ data class AccountChoice(
     val method: String = "",
     /** Claude only: Oh My Pi may use this login. */
     val ompAccess: Boolean = false,
+    /** The plan as the provider names it, e.g. "max"; empty when unknown. */
+    val plan: String = "",
+    /** 0-100 left of the tightest usage window ([ProviderUsages.remaining]); null when unknown. */
+    val remaining: Int? = null,
 ) {
     val ready: Boolean
         get() = readiness.ready
@@ -110,6 +114,8 @@ object AgentAccountRules {
                                 isDefault = account.isDefault,
                                 method = account.method,
                                 ompAccess = account.record.ompAccess,
+                                plan = account.plan,
+                                remaining = ProviderUsages.remaining(account.usage),
                             )
                         }
                     },
@@ -148,19 +154,18 @@ object AgentAccountRules {
                                         machine?.name?.ifBlank { null } ?: daemonId.take(8),
                                     )
                             }
+                        // The subtitle starts with the plan when one is known.
+                        val plan = row.subtitle.substringBefore(" · ", "")
                         AccountChoice(
                             id = row.id,
                             label = row.label,
-                            detail =
-                                detail(
-                                    row.identity.takeIf { '@' in it }.orEmpty(),
-                                    // The subtitle starts with the plan when one is known.
-                                    row.subtitle.substringBefore(" · ", ""),
-                                ),
+                            detail = detail(row.identity.takeIf { '@' in it }.orEmpty(), plan),
                             readiness = readiness,
                             isDefault = row.is_default,
                             method = row.method,
                             ompAccess = row.omp_access,
+                            plan = plan,
+                            remaining = row.remaining.takeIf { it >= 0 },
                         )
                     }
             }

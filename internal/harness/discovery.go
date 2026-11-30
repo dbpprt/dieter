@@ -462,6 +462,12 @@ func (c *Catalog) discoverCodexModels() ([]Model, error) {
 	if err != nil {
 		return nil, err
 	}
+	return ParseCodexModelsCache(data)
+}
+
+// ParseCodexModelsCache reads the models a Codex home's models_cache.json
+// lists: the visible ones, with their context windows and reasoning levels.
+func ParseCodexModelsCache(data []byte) ([]Model, error) {
 	var cache codexCache
 	if err := json.Unmarshal(data, &cache); err != nil {
 		return nil, err

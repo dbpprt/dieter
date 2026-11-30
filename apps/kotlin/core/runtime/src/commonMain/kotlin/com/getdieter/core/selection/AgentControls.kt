@@ -6,7 +6,6 @@ import com.getdieter.api.v1.Harness
 import com.getdieter.api.v1.HarnessModel
 import com.getdieter.api.v1.HarnessSelection
 import com.getdieter.api.v1.ProviderOption
-import com.getdieter.api.v1.ProviderOptionChoice
 import com.getdieter.core.composition.Creation
 import com.getdieter.core.providers.AccountChoice
 import com.getdieter.core.providers.AgentAccounts
@@ -29,8 +28,9 @@ data class AgentControls(
     val harness: Harness?
         get() = Selections.harness(harnesses, selection.provider)
 
+    /** The selected model, as the account a send uses lists it, else as the catalog does. */
     val model: HarnessModel?
-        get() = harness?.let { Selections.model(it, selection.model) }
+        get() = harness?.let { Selections.model(it, selection.model, account?.id.orEmpty()) }
 
     val providerEnabled: Boolean
         get() = enabled && !locked
@@ -183,15 +183,51 @@ data class AgentControls(
                 account?.ready == false ||
                 (accountHint != null && accounts.byProvider.isNotEmpty())
 
+    /**
+     * The model picker grouped by provider account: each account the agent may run on (Oh My Pi:
+     * Claude's, then ChatGPT's; the default first within a provider) with the models it offers on
+     * the machine. Empty for agents without accounts and while no account is known.
+     */
+    val modelGroups: List<ModelGroup>
+        get() {
+            val harness = harness ?: return emptyList()
+            val providers =
+                if (omp) ProviderKinds.ALL
+                else listOfNotNull(ProviderKinds.forHarness(selection.provider))
+            return providers.flatMap { provider ->
+                groups(harness, provider, usableAccounts(provider))
+            }
+        }
+
+    private fun groups(
+        harness: Harness,
+        provider: String,
+        accounts: List<AccountChoice>,
+    ): List<ModelGroup> =
+        accounts.sortedBy { !it.isDefault }.map { ModelGroups.of(harness, provider, it) }
+
+    /** The group of the account a send uses. */
+    val selectedGroup: ModelGroup?
+        get() = account?.let { chosen -> modelGroups.firstOrNull { it.account.id == chosen.id } }
+
+    /** Oh My Pi's advisor model option, when it applies to the selected model. */
+    private val advisorOption: ProviderOption?
+        get() = if (!omp) null else options.firstOrNull { it.id == OmpAccounts.ADVISOR_MODEL }
+
+    /**
+     * Oh My Pi's advisor model, [OmpAccounts.ADVISOR_OFF] when it has none; "" for other agents.
+     */
+    val advisorModel: String
+        get() = advisorOption?.let(::optionValue).orEmpty()
+
     /** Oh My Pi's advisor provider while the advisor is on; null otherwise. */
     private val advisorKind: String?
-        get() =
-            if (!omp) null
-            else OmpAccounts.advisorProvider(optionValues[OmpAccounts.ADVISOR_MODEL].orEmpty())
+        get() = OmpAccounts.advisorProvider(advisorModel)
 
     /**
      * Oh My Pi's advisor runs on an account of its own: it is on and uses the other provider. With
-     * the model's provider it shares the conversation's account, and its account option is hidden.
+     * the model's provider it shares the conversation's account (Oh My Pi holds one credential per
+     * provider).
      */
     val advisorAccountApplies: Boolean
         get() =
@@ -210,10 +246,10 @@ data class AgentControls(
                 .orEmpty()
 
     /**
-     * The account the advisor runs on: the chosen one, else its provider's default, else the only
-     * one signed in on the machine.
+     * The advisor's own account while [advisorAccountApplies]: the chosen one, else its provider's
+     * default, else the only one signed in on the machine.
      */
-    val advisorAccount: AccountChoice?
+    private val ownAdvisorAccount: AccountChoice?
         get() {
             val options = advisorAccountOptions
             return options.firstOrNull { it.id == chosenAdvisorAccount }
@@ -222,41 +258,70 @@ data class AgentControls(
         }
 
     /**
-     * [options] as pickers show them: Oh My Pi's advisor account becomes a choice of the advisor
-     * provider's accounts while [advisorAccountApplies], and is left out otherwise.
+     * The account the advisor runs on: the conversation's while both use one provider, else
+     * [ownAdvisorAccount]; null while it is off.
      */
-    val shownOptions: List<ProviderOption>
-        get() = options.mapNotNull { option ->
-            when {
-                !omp || option.id != OmpAccounts.ADVISOR_ACCOUNT -> option
-                !advisorAccountApplies -> null
-                else -> advisorAccountOption(option)
+    val advisorAccount: AccountChoice?
+        get() =
+            when (advisorKind) {
+                null -> null
+                providerKind -> account
+                else -> ownAdvisorAccount
+            }
+
+    /**
+     * The advisor picker's groups: the conversation's account for its own provider (the advisor
+     * shares it), and every usable account of the other provider. Empty for other agents.
+     */
+    val advisorGroups: List<ModelGroup>
+        get() {
+            advisorOption ?: return emptyList()
+            val harness = harness ?: return emptyList()
+            return ProviderKinds.ALL.flatMap { provider ->
+                val shared = account?.takeIf { provider == providerKind }
+                groups(harness, provider, shared?.let(::listOf) ?: usableAccounts(provider))
             }
         }
 
-    private fun advisorAccountOption(option: ProviderOption): ProviderOption {
-        val choices = advisorAccountOptions.map { account ->
-            ProviderOptionChoice(
-                value_ = account.id,
-                name =
-                    if (account.ready) account.label
-                    else "${account.label} · ${account.readiness.reason}",
-            )
+    /** The advisor's model name: its account's, else the catalog's, else its ID. */
+    val advisorModelName: String
+        get() {
+            val id = advisorModel
+            val listed = harness?.let { Selections.model(it, id, advisorAccount?.id.orEmpty()) }
+            return listed?.name?.ifEmpty { null }
+                ?: advisorOption?.choices?.firstOrNull { it.value_ == id }?.name?.ifEmpty { null }
+                ?: id
         }
-        return option.copy(
-            type = "enum",
-            default_value = "",
-            choices =
-                if (advisorAccount == null)
-                    listOf(ProviderOptionChoice(value_ = "", name = "Default account")) + choices
-                else choices,
-        )
-    }
 
-    /** What a shown option's picker selects: the advisor's account, else [optionValue]. */
-    fun shownValue(option: ProviderOption): String =
-        if (omp && option.id == OmpAccounts.ADVISOR_ACCOUNT) advisorAccount?.id.orEmpty()
-        else optionValue(option)
+    /** "Off", or the advisor's model and account: "Opus 5.5 · Work"; "" for other agents. */
+    val advisorLabel: String
+        get() =
+            when {
+                advisorOption == null -> ""
+                advisorModel.isEmpty() || advisorModel == OmpAccounts.ADVISOR_OFF -> "Off"
+                else -> listOfNotNull(advisorModelName, advisorAccount?.label).joinToString(" · ")
+            }
+
+    /** The advisor may change now. */
+    val advisorEnabled: Boolean
+        get() = enabled && advisorOption?.let(::optionEnabled) == true
+
+    /**
+     * [options] as the generic option pickers show them. Oh My Pi's advisor model and account have
+     * their own picker ([advisorGroups]); its thinking shows only while the advisor is on.
+     */
+    val shownOptions: List<ProviderOption>
+        get() =
+            if (!omp) options
+            else
+                options.filter { option ->
+                    when (option.id) {
+                        OmpAccounts.ADVISOR_MODEL,
+                        OmpAccounts.ADVISOR_ACCOUNT -> false
+                        OmpAccounts.ADVISOR_EFFORT -> advisorKind != null
+                        else -> true
+                    }
+                }
 
     /**
      * [selection] as a send or creation names it. Oh My Pi names an account the daemons would not
@@ -269,7 +334,7 @@ data class AgentControls(
             val accountId =
                 selection.account_id.ifEmpty { account?.takeIf { !it.isDefault }?.id.orEmpty() }
             val advisor =
-                advisorAccount
+                ownAdvisorAccount
                     ?.takeIf { it.id == chosenAdvisorAccount || !it.isDefault }
                     ?.id
                     .orEmpty()
@@ -287,8 +352,64 @@ data class AgentControls(
 
     fun choosingAccount(id: String): HarnessSelection = settled(selection.copy(account_id = id))
 
-    fun choosingProvider(next: Harness): HarnessSelection =
-        settled(Selections.selectingProvider(next))
+    /**
+     * Another agent starts from its defaults. When the account it would run on does not offer the
+     * agent's default model, it starts on the model that account recommends.
+     */
+    fun choosingProvider(next: Harness): HarnessSelection {
+        val start = copy(selection = Selections.selectingProvider(next))
+        val group = start.selectedGroup
+        val recommended =
+            group?.defaultModel?.takeIf { it.isNotEmpty() && !group.offers(start.selection.model) }
+                ?: return start.settledSelection
+        return settled(Selections.selectingModel(start.selection, next, recommended))
+    }
+
+    /**
+     * A model of an account's group ([modelGroups]): the account too, and the model's default
+     * effort (unless the effort may not change now) and options as [choosingModel]. Oh My Pi's
+     * provider follows the account. The same model on another account keeps the effort.
+     */
+    fun choosingModelOn(model: String, accountId: String): HarnessSelection {
+        if (model == selection.model) return choosingAccount(accountId)
+        val harness = harness
+        val effort =
+            when {
+                !Selections.canChange(harness, Selections.EFFORT_SELECTION, locked) ->
+                    selection.effort
+                harness != null ->
+                    Selections.defaultEffort(harness, Selections.model(harness, model, accountId))
+                else -> Selections.DEFAULT_EFFORT
+            }
+        return settled(
+            selection.copy(
+                model = model,
+                effort = effort,
+                provider_options =
+                    Selections.normalizedOptions(harness, model, selection.provider_options),
+                account_id = accountId,
+            )
+        )
+    }
+
+    /**
+     * Oh My Pi's advisor: [model] on [accountId], or [OmpAccounts.ADVISOR_OFF]. The advisor names
+     * an account only on the other provider; with the conversation's it shares that account.
+     */
+    fun choosingAdvisor(model: String, accountId: String): HarnessSelection {
+        val kind = OmpAccounts.advisorProvider(model)
+        val own = if (kind == null || kind == providerKind) "" else accountId
+        val account =
+            if (options.any { it.id == OmpAccounts.ADVISOR_ACCOUNT })
+                mapOf(OmpAccounts.ADVISOR_ACCOUNT to own)
+            else emptyMap()
+        return settled(
+            selection.copy(
+                provider_options =
+                    selection.provider_options + (OmpAccounts.ADVISOR_MODEL to model) + account
+            )
+        )
+    }
 
     /**
      * Another model: its default effort, unless the effort may not change now. Oh My Pi moving to

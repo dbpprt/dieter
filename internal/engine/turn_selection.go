@@ -82,6 +82,9 @@ func resolveTurnSelection(catalog *harness.Catalog, card model.Card, requested m
 	if err != nil {
 		return adapter, configuredModel, model.HarnessSelection{}, err
 	}
+	if err := checkOMPAdvisor(adapter, resolvedOptions); err != nil {
+		return adapter, configuredModel, model.HarnessSelection{}, err
+	}
 	if started {
 		previous, resolveErr := harness.ResolveOptionsForModel(adapter, card.Model, card.ProviderOptions)
 		if resolveErr != nil {

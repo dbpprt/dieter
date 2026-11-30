@@ -16,6 +16,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
@@ -596,6 +597,291 @@ internal fun PickerRow(
                                 }
                             )
                         )
+                    )
+                }
+            },
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        value.ifEmpty { "Choose" },
+                        style = type.body,
+                        color = palette.secondaryLabel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 190.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        if (apple) Glyph.CHEVRON_UP_DOWN else Glyph.CHEVRON_DOWN,
+                        null,
+                        tint = palette.secondaryLabel,
+                        size = if (apple) 13.dp else 20.dp,
+                        weight = GlyphWeight.SEMIBOLD,
+                    )
+                }
+            },
+        )
+    }
+}
+
+private class PickerDialogRow(
+    val key: String,
+    val selected: Boolean = false,
+    val content: @Composable () -> Unit,
+)
+
+/** One choice of a [GroupedPickerRow]. */
+@Immutable
+internal class PickerChoice(
+    val key: String,
+    val label: String,
+    /** A second line, e.g. a model's description. */
+    val detail: String = "",
+    val selected: Boolean = false,
+    val enabled: Boolean = true,
+)
+
+/** One section of a [GroupedPickerRow]: a header, its choices, and choices folded under a row. */
+@Immutable
+internal class PickerGroup(
+    val key: String,
+    val title: String,
+    /** The header's second line, e.g. a plan or why the group cannot be chosen. */
+    val subtitle: String = "",
+    val choices: List<PickerChoice>,
+    /** Choices shown only after opening the [foldedTitle] row (a submenu on Apple). */
+    val folded: List<PickerChoice> = emptyList(),
+    val foldedTitle: String = "",
+    /** A line after the choices, e.g. that the list may be out of date. */
+    val note: String = "",
+)
+
+/**
+ * A [PickerRow] whose choices come in titled sections, e.g. models per provider account; [leading]
+ * choices precede every section (e.g. "Off"). A choice reports its group's key ("" for [leading])
+ * and its own. Android shows a dialog with section headers and a foldable sub-list; iOS a native
+ * menu with sections and a submenu.
+ */
+@Composable
+internal fun GroupedPickerRow(
+    title: String,
+    value: String,
+    groups: List<PickerGroup>,
+    enabled: Boolean,
+    position: Position,
+    glyph: Glyph? = null,
+    leading: List<PickerChoice> = emptyList(),
+    tag: String = "picker-${title.lowercase().replace(' ', '-')}",
+    onSelect: (group: String, choice: String) -> Unit,
+) {
+    val menu = rememberMenuState()
+    val focus = LocalFocusManager.current
+    var choosing by remember { mutableStateOf(false) }
+    val nativeMenu = apple
+    if (choosing && !nativeMenu) {
+        val unfolded =
+            remember(groups) {
+                mutableStateMapOf<String, Boolean>().apply {
+                    groups.forEach { group ->
+                        if (group.folded.any { it.selected }) put(group.key, true)
+                    }
+                }
+            }
+        val rows = buildList {
+            fun choice(group: String, choice: PickerChoice, indent: Boolean = false) =
+                add(
+                    PickerDialogRow("choice/$group/${choice.key}", choice.selected) {
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .selectable(
+                                    selected = choice.selected,
+                                    enabled = choice.enabled,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        choosing = false
+                                        onSelect(group, choice.key)
+                                    },
+                                )
+                                .padding(start = if (indent) 16.dp else 0.dp)
+                                .padding(vertical = 12.dp)
+                                .testTag(
+                                    if (group.isEmpty()) "$tag-${choice.key}"
+                                    else "$tag-$group-${choice.key}"
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = choice.selected,
+                                onClick = null,
+                                enabled = choice.enabled,
+                            )
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text(
+                                    choice.label,
+                                    style = type.body,
+                                    color =
+                                        if (choice.enabled) palette.label
+                                        else palette.secondaryLabel,
+                                )
+                                if (choice.detail.isNotEmpty())
+                                    Text(
+                                        choice.detail,
+                                        style = type.footnote,
+                                        color = palette.secondaryLabel,
+                                    )
+                            }
+                        }
+                    }
+                )
+            leading.forEach { choice("", it) }
+            groups.forEach { group ->
+                add(
+                    PickerDialogRow("header/${group.key}") {
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .padding(top = 14.dp, bottom = 2.dp)
+                                .testTag("$tag-group-${group.key}")
+                        ) {
+                            Text(
+                                group.title,
+                                style = type.footnote,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.label,
+                            )
+                            if (group.subtitle.isNotEmpty())
+                                Text(
+                                    group.subtitle,
+                                    style = type.footnote,
+                                    color = palette.secondaryLabel,
+                                )
+                        }
+                    }
+                )
+                group.choices.forEach { choice(group.key, it) }
+                if (group.folded.isNotEmpty()) {
+                    val open = unfolded[group.key] == true
+                    add(
+                        PickerDialogRow("folded/${group.key}") {
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable(role = Role.Button) {
+                                        unfolded[group.key] = !open
+                                    }
+                                    .padding(vertical = 12.dp)
+                                    .testTag("$tag-folded-${group.key}"),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    group.foldedTitle,
+                                    style = type.body,
+                                    color = palette.secondaryLabel,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    if (open) Glyph.CHEVRON_DOWN else Glyph.CHEVRON_RIGHT,
+                                    null,
+                                    tint = palette.secondaryLabel,
+                                    size = 20.dp,
+                                )
+                            }
+                        }
+                    )
+                    if (open) group.folded.forEach { choice(group.key, it, indent = true) }
+                }
+                if (group.note.isNotEmpty())
+                    add(
+                        PickerDialogRow("note/${group.key}") {
+                            Text(
+                                group.note,
+                                style = type.footnote,
+                                color = palette.secondaryLabel,
+                                modifier = Modifier.padding(bottom = 4.dp),
+                            )
+                        }
+                    )
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { choosing = false },
+            title = { Text(title) },
+            text = {
+                LazyColumn(
+                    Modifier.fillMaxWidth(),
+                    state =
+                        rememberLazyListState(rows.indexOfFirst { it.selected }.coerceAtLeast(0)),
+                ) {
+                    items(rows, key = { it.key }) { it.content() }
+                }
+            },
+            confirmButton = { TextButton(onClick = { choosing = false }) { Text("Cancel") } },
+        )
+    }
+    MenuAnchor(menu) {
+        ListRow(
+            title,
+            Modifier.testTag(tag),
+            position = position,
+            glyph = glyph,
+            enabled = enabled && (groups.isNotEmpty() || leading.isNotEmpty()),
+            onClick = {
+                if (!nativeMenu) choosing = true
+                else {
+                    // UIKit restores a focused Compose text field when its menu closes.
+                    focus.clearFocus()
+                    fun action(group: String, choice: PickerChoice) =
+                        ChromeAction(
+                            if (group.isEmpty()) "$tag-${choice.key}"
+                            else "$tag-$group-${choice.key}",
+                            choice.label,
+                            enabled = choice.enabled,
+                            checked = choice.selected,
+                            subtitle = choice.detail,
+                        ) {
+                            onSelect(group, choice.key)
+                        }
+                    menu.show(
+                        buildList {
+                            if (leading.isNotEmpty())
+                                add(MenuSection(leading.map { action("", it) }))
+                            groups.forEach { group ->
+                                val older =
+                                    if (group.folded.isEmpty()) emptyList()
+                                    else
+                                        listOf(
+                                            ChromeAction(
+                                                "$tag-folded-${group.key}",
+                                                group.foldedTitle,
+                                                menu =
+                                                    listOf(
+                                                        MenuSection(
+                                                            group.folded.map {
+                                                                action(group.key, it)
+                                                            }
+                                                        )
+                                                    ),
+                                            )
+                                        )
+                                val note =
+                                    if (group.note.isEmpty()) emptyList()
+                                    else
+                                        listOf(
+                                            ChromeAction(
+                                                "$tag-note-${group.key}",
+                                                group.note,
+                                                enabled = false,
+                                            )
+                                        )
+                                add(
+                                    MenuSection(
+                                        group.choices.map { action(group.key, it) } + older + note,
+                                        title =
+                                            listOf(group.title, group.subtitle)
+                                                .filter { it.isNotEmpty() }
+                                                .joinToString(" · "),
+                                    )
+                                )
+                            }
+                        }
                     )
                 }
             },

@@ -37,8 +37,8 @@ Global options:
 Commands:
   machine      List, route, rename, revoke, inspect, control, or privately lock machines
   status       Show target daemon health, runtime, route, and state counts
-  harness      List target daemon harnesses, models, and options
-  provider     Add Claude and ChatGPT accounts, sign in on machines, read plan usage
+  harness      List target daemon harnesses, models (per signed-in account), and options
+  provider     Add Claude and ChatGPT accounts, sign in on machines, read plan usage and models
   reviewer     Show or change the account's code reviewer: harness, model, depth, limits
   memory       Agent memory: recall, save, forget, settings and dreams
   project      Create, browse, configure archive cleanup, relocate, and restore projects
@@ -282,13 +282,33 @@ Usage: dieter status [--format table|json]
 ## dieter harness (alias: harnesses)
 
 ```text
-Usage: dieter harness list [--format table|json|jsonl|ids]
+Usage: dieter harness list [--account ID|LABEL] [--format table|json|jsonl|ids]
+
+List the target machine's harnesses (this one, or global --machine ID|NAME):
+each harness's ID, default model and name, then, for Claude Code, Codex and
+Oh My Pi, the models of each provider account signed in there, as the
+provider lists them for that login. "default" marks the model the provider
+recommends, "older" an earlier version of a model the account also offers
+newer, and "stale" a list whose last refresh failed (the last list read).
+Accounts without a list on that machine yet use the harness's own models.
+--account shows only that account's models. json and jsonl print the
+catalog; each harness's accountModels hold the lists.
 ```
 
 ### dieter harness list
 
 ```text
-Usage: dieter harness list [--format table|json|jsonl|ids]
+Usage: dieter harness list [--account ID|LABEL] [--format table|json|jsonl|ids]
+
+List the target machine's harnesses (this one, or global --machine ID|NAME):
+each harness's ID, default model and name, then, for Claude Code, Codex and
+Oh My Pi, the models of each provider account signed in there, as the
+provider lists them for that login. "default" marks the model the provider
+recommends, "older" an earlier version of a model the account also offers
+newer, and "stale" a list whose last refresh failed (the last list read).
+Accounts without a list on that machine yet use the harness's own models.
+--account shows only that account's models. json and jsonl print the
+catalog; each harness's accountModels hold the lists.
 ```
 
 ## dieter provider (alias: providers)
@@ -317,6 +337,7 @@ On the target machine (this one, or global --machine ID|NAME):
   logout      Sign an account out
   check       Verify an account's sign-in now
   usage       Show plan usage and Dieter's token use; --refresh reads it now
+  models      Show the models an account offers per harness; --refresh reads them now
   reset       Spend one ChatGPT rate-limit reset credit
 
 Inside agent turns:
@@ -456,6 +477,22 @@ when it resets and when it was read, and the tokens Dieter's own turns used
 in the last 5 hours and 7 days, summed over machines. Without ACCOUNT, every
 account. --refresh reads usage now on the target machine (this one, or global
 --machine ID|NAME) for each account signed in there.
+```
+
+### dieter provider models
+
+```text
+Usage: dieter provider models ACCOUNT [--refresh] [--format text|json]
+
+Show the models ACCOUNT offers on the target machine (this one, or global
+--machine ID|NAME), per harness: the list Claude Code or Codex gives for the
+login signed in there, and those of its models Oh My Pi can run, under Oh My
+Pi's names. Each machine reads an account's list with its plan usage, at
+most hourly, and right after a sign-in. --refresh reads usage and models now.
+"default" marks the model the provider recommends, "older" an earlier
+version; EFFORTS "-" is a model that takes no effort setting. A stale list
+is the last one read: its refresh failed. json prints the catalog of the
+harnesses with a list for ACCOUNT, each with only that account's list.
 ```
 
 ### dieter provider reset

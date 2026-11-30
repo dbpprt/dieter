@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	agentharness "github.com/dbpprt/dieter/internal/harness"
 	"github.com/dbpprt/dieter/internal/platform/fault"
 	"github.com/dbpprt/dieter/internal/replication/schema"
 )
@@ -45,8 +46,18 @@ func probeInterval(account Account) time.Duration {
 	return 0
 }
 
-// probe reads an account's plan usage through the provider's tool.
-func (s *Service) probe(ctx context.Context, account Account) (Usage, error) {
+// probeResult is one probe: the usage and, when asked for, the models.
+type probeResult struct {
+	usage        Usage
+	models       []agentharness.Model
+	defaultModel string
+	// modelsErr is why models are missing when they were asked for.
+	modelsErr error
+}
+
+// probe reads an account's plan usage through the provider's tool and, with
+// models, the login's model list in the same exchange.
+func (s *Service) probe(ctx context.Context, account Account, models bool) (probeResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	switch {
@@ -55,34 +66,71 @@ func (s *Service) probe(ctx context.Context, account Account) (Usage, error) {
 		if account.Method == MethodClaudeCode {
 			var err error
 			if dir, err = s.prepareClaudeHome(account.ID); err != nil {
-				return Usage{}, err
+				return probeResult{}, err
 			}
 		}
-		probe, err := s.backend.ProbeClaudeUsage(ctx, dir)
+		probe, err := s.backend.ProbeClaudeUsage(ctx, dir, models)
 		if err != nil {
-			return Usage{}, err
+			return probeResult{}, err
 		}
 		if !probe.LoggedIn {
 			s.scheduleCheck(account.ID, 0)
-			return Usage{Unavailable: "signed_out"}, nil
+			return probeResult{usage: Usage{Unavailable: "signed_out"}, modelsErr: errors.New("Claude Code is signed out")}, nil
 		}
-		usage := probe.Usage
-		if usage.Plan == "" {
-			usage.Plan = probe.Identity.Plan
+		result := probeResult{usage: probe.Usage}
+		if result.usage.Plan == "" {
+			result.usage.Plan = probe.Identity.Plan
 		}
-		return usage, nil
+		if models {
+			result.models, result.defaultModel = normalizeClaudeModels(probe.Models)
+			if len(result.models) == 0 {
+				result.modelsErr = errors.New(firstNonEmpty(singleLine(probe.ModelsError, 300), "Claude Code listed no models"))
+			}
+		}
+		return result, nil
 	case account.Provider == ProviderChatGPT && (account.Method == MethodCodex || account.Method == MethodHost):
 		home, err := s.codexHomeOf(account)
 		if err != nil {
-			return Usage{}, err
+			return probeResult{}, err
 		}
-		return s.backend.ProbeCodexUsage(ctx, home)
+		probe, err := s.backend.ProbeCodexUsage(ctx, home, models)
+		if err != nil {
+			return probeResult{}, err
+		}
+		result := probeResult{usage: probe.Usage}
+		if models {
+			if probe.ModelsErr != nil {
+				result.modelsErr = probe.ModelsErr
+			} else if result.models, result.defaultModel = normalizeCodexModels(probe.Models); len(result.models) == 0 {
+				result.modelsErr = errors.New("Codex listed no models")
+			}
+		}
+		return result, nil
 	}
-	return Usage{}, fault.New(fault.Unimplemented, "this account's usage is known only from its turns")
+	return probeResult{}, fault.New(fault.Unimplemented, "this account's usage is known only from its turns")
+}
+
+// noteModels records the models of a probe that asked for them.
+func (s *Service) noteModels(account Account, result probeResult, err error) {
+	if err == nil {
+		err = result.modelsErr
+	}
+	s.recordModels(account, result.models, result.defaultModel, err)
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 // probeDue probes each signed-in login on this machine when no machine has
-// reported the account's usage within the probe interval.
+// reported the account's usage within the probe interval, or when its model
+// list is due on this machine. A probe only for the models leaves the usage
+// another probe reported recently as it is.
 func (s *Service) probeDue(ctx context.Context) {
 	r, err := s.load()
 	if err != nil {
@@ -99,22 +147,30 @@ func (s *Service) probeDue(ctx context.Context) {
 		s.mu.Lock()
 		next := s.bg.nextProbe[id]
 		s.mu.Unlock()
-		if now.Before(next) {
-			continue
-		}
-		if account.Usage != nil {
+		usageDue := !now.Before(next)
+		if usageDue && account.Usage != nil {
 			if observed, err := time.Parse(time.RFC3339Nano, account.Usage.ObservedAt); err == nil && now.Sub(observed) < interval {
 				s.setNextProbe(id, observed.Add(interval))
-				continue
+				usageDue = false
 			}
 		}
-		usage, err := s.probe(ctx, account)
+		modelsDue := s.modelsDue(id, now)
+		if !usageDue && !modelsDue {
+			continue
+		}
+		result, err := s.probe(ctx, account, modelsDue)
+		if modelsDue {
+			s.noteModels(account, result, err)
+		}
+		if !usageDue {
+			continue
+		}
 		if err != nil {
 			s.log.Debug("provider usage probe failed", "account", id, "error", err)
 			s.setNextProbe(id, now.Add(interval))
 			continue
 		}
-		if err := s.writeUsage(id, usage, "probe", false); err != nil {
+		if err := s.writeUsage(id, result.usage, "probe", false); err != nil {
 			s.log.Debug("provider usage not recorded", "account", id, "error", err)
 		}
 		s.setNextProbe(id, now.Add(interval))
@@ -507,8 +563,8 @@ func durationLabel(minutes int) string {
 	return fmt.Sprintf("%dm", minutes)
 }
 
-// RefreshUsage probes an account's usage on this machine now, at most once
-// every 30 seconds per account.
+// RefreshUsage probes an account's usage on this machine now, and its model
+// list with it, at most once every 30 seconds per account.
 func (s *Service) RefreshUsage(ctx context.Context, accountID string) (Account, error) {
 	account, r, err := s.signedInHere(accountID)
 	if err != nil {
@@ -527,11 +583,12 @@ func (s *Service) RefreshUsage(ctx context.Context, accountID string) (Account, 
 	}
 	s.bg.lastRefresh[accountID] = now
 	s.mu.Unlock()
-	usage, err := s.probe(ctx, account)
+	result, err := s.probe(ctx, account, true)
+	s.noteModels(account, result, err)
 	if err != nil {
 		return Account{}, fault.Wrap(fault.Unavailable, fmt.Errorf("could not read %s usage: %w", providerName(account.Provider), err))
 	}
-	if err := s.writeUsage(accountID, usage, "probe", true); err != nil {
+	if err := s.writeUsage(accountID, result.usage, "probe", true); err != nil {
 		return Account{}, err
 	}
 	s.setNextProbe(accountID, now.Add(interval))
@@ -581,8 +638,8 @@ func (s *Service) ConsumeReset(ctx context.Context, accountID, idempotencyKey, c
 		return "", Account{}, fault.Wrap(fault.Unavailable, fmt.Errorf("could not reset ChatGPT usage: %w", err))
 	}
 	s.audit(accountID, "reset", outcome)
-	if usage, err := s.probe(ctx, account); err == nil {
-		if err := s.writeUsage(accountID, usage, "probe", true); err != nil {
+	if result, err := s.probe(ctx, account, false); err == nil {
+		if err := s.writeUsage(accountID, result.usage, "probe", true); err != nil {
 			s.log.Debug("provider usage not recorded after a reset", "account", accountID, "error", err)
 		}
 	}

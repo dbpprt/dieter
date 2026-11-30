@@ -4312,6 +4312,26 @@ public nonisolated struct ClientAgentChoice: Sendable {
     set {choice = .account(newValue)}
   }
 
+  /// A model and the account it runs on (AgentControlsState.model_groups):
+  /// picking a model in an account's group picks both.
+  public var modelAccount: ClientAgentModelChoice {
+    get {
+      if case .modelAccount(let v)? = choice {return v}
+      return ClientAgentModelChoice()
+    }
+    set {choice = .modelAccount(newValue)}
+  }
+
+  /// Oh My Pi's advisor (AgentControlsState.advisor_groups): a model and
+  /// its account, or model "off".
+  public var advisor: ClientAgentModelChoice {
+    get {
+      if case .advisor(let v)? = choice {return v}
+      return ClientAgentModelChoice()
+    }
+    set {choice = .advisor(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Choice: Equatable, Sendable {
@@ -4326,8 +4346,29 @@ public nonisolated struct ClientAgentChoice: Sendable {
     case option(ClientAgentOptionChoice)
     /// A provider account ID (AgentControlsState.accounts).
     case account(String)
+    /// A model and the account it runs on (AgentControlsState.model_groups):
+    /// picking a model in an account's group picks both.
+    case modelAccount(ClientAgentModelChoice)
+    /// Oh My Pi's advisor (AgentControlsState.advisor_groups): a model and
+    /// its account, or model "off".
+    case advisor(ClientAgentModelChoice)
 
   }
+
+  public init() {}
+}
+
+/// A model in a provider account's group.
+public nonisolated struct ClientAgentModelChoice: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var model: String = String()
+
+  public var accountID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 }
@@ -4383,6 +4424,10 @@ public nonisolated struct ClientAgentPickerItem: Sendable {
 
   /// The catalog's name, else the ID.
   public var name: String = String()
+
+  /// A model's description from its provider, e.g. "For your toughest
+  /// challenges"; empty otherwise.
+  public var detail: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -4547,11 +4592,86 @@ public nonisolated struct ClientAgentControlsState: @unchecked Sendable {
     set {_uniqueStorage()._accountHint = newValue}
   }
 
+  /// The model picker grouped by provider account, for agents with accounts
+  /// (Claude Code, Codex, Oh My Pi): each usable account with the models it
+  /// offers on the target machine. Picking a model picks its account
+  /// (AgentChoice.model_account), so pickers show no separate account picker
+  /// while this is set. Empty for agents without accounts, which use `models`.
+  public var modelGroups: [ClientAgentModelGroup] {
+    get {_storage._modelGroups}
+    set {_uniqueStorage()._modelGroups = newValue}
+  }
+
+  /// Oh My Pi's advisor picker: "Off" (advisor_model "off") plus groups like
+  /// model_groups; empty for other agents. advisor_effort stays an option.
+  public var advisorGroups: [ClientAgentModelGroup] {
+    get {_storage._advisorGroups}
+    set {_uniqueStorage()._advisorGroups = newValue}
+  }
+
+  /// The advisor's model, "off" when it has none, and its account.
+  public var advisorModel: String {
+    get {_storage._advisorModel}
+    set {_uniqueStorage()._advisorModel = newValue}
+  }
+
+  public var advisorAccountID: String {
+    get {_storage._advisorAccountID}
+    set {_uniqueStorage()._advisorAccountID = newValue}
+  }
+
+  /// "Off", or the model and account: "Opus 5.5 · Work".
+  public var advisorLabel: String {
+    get {_storage._advisorLabel}
+    set {_uniqueStorage()._advisorLabel = newValue}
+  }
+
+  public var advisorEnabled: Bool {
+    get {_storage._advisorEnabled}
+    set {_uniqueStorage()._advisorEnabled = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+/// One provider account's models in a model picker.
+public nonisolated struct ClientAgentModelGroup: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var accountID: String = String()
+
+  /// "Work".
+  public var label: String = String()
+
+  /// The plan and how much usage is left: "Claude Ultra · 62% left".
+  public var detail: String = String()
+
+  /// Signed in on the target machine.
+  public var ready: Bool = false
+
+  /// Why it is not ready, e.g. "Not signed in on box"; empty when ready.
+  public var reason: String = String()
+
+  public var isDefault: Bool = false
+
+  /// Current models, in the provider's order.
+  public var models: [ClientAgentPickerItem] = []
+
+  /// Earlier versions, which pickers fold under "Older models".
+  public var olderModels: [ClientAgentPickerItem] = []
+
+  /// "Model list may be out of date" after a failed refresh; empty otherwise.
+  public var note: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 /// One entry of an account picker.
@@ -23519,7 +23639,7 @@ nonisolated extension ClientCreationPreview: SwiftProtobuf.Message, SwiftProtobu
 
 nonisolated extension ClientAgentChoice: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AgentChoice"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}provider\0\u{1}model\0\u{1}effort\0\u{1}option\0\u{1}account\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}provider\0\u{1}model\0\u{1}effort\0\u{1}option\0\u{1}account\0\u{3}model_account\0\u{1}advisor\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -23572,6 +23692,32 @@ nonisolated extension ClientAgentChoice: SwiftProtobuf.Message, SwiftProtobuf._M
           self.choice = .account(v)
         }
       }()
+      case 6: try {
+        var v: ClientAgentModelChoice?
+        var hadOneofValue = false
+        if let current = self.choice {
+          hadOneofValue = true
+          if case .modelAccount(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.choice = .modelAccount(v)
+        }
+      }()
+      case 7: try {
+        var v: ClientAgentModelChoice?
+        var hadOneofValue = false
+        if let current = self.choice {
+          hadOneofValue = true
+          if case .advisor(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.choice = .advisor(v)
+        }
+      }()
       default: break
       }
     }
@@ -23603,6 +23749,14 @@ nonisolated extension ClientAgentChoice: SwiftProtobuf.Message, SwiftProtobuf._M
       guard case .account(let v)? = self.choice else { preconditionFailure() }
       try visitor.visitSingularStringField(value: v, fieldNumber: 5)
     }()
+    case .modelAccount?: try {
+      guard case .modelAccount(let v)? = self.choice else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+    }()
+    case .advisor?: try {
+      guard case .advisor(let v)? = self.choice else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+    }()
     case nil: break
     }
     try unknownFields.traverse(visitor: &visitor)
@@ -23610,6 +23764,41 @@ nonisolated extension ClientAgentChoice: SwiftProtobuf.Message, SwiftProtobuf._M
 
   public static func ==(lhs: ClientAgentChoice, rhs: ClientAgentChoice) -> Bool {
     if lhs.choice != rhs.choice {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension ClientAgentModelChoice: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AgentModelChoice"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}model\0\u{3}account_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.model) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.accountID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.model.isEmpty {
+      try visitor.visitSingularStringField(value: self.model, fieldNumber: 1)
+    }
+    if !self.accountID.isEmpty {
+      try visitor.visitSingularStringField(value: self.accountID, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: ClientAgentModelChoice, rhs: ClientAgentModelChoice) -> Bool {
+    if lhs.model != rhs.model {return false}
+    if lhs.accountID != rhs.accountID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -23691,7 +23880,7 @@ nonisolated extension ClientChooseAgent: SwiftProtobuf.Message, SwiftProtobuf._M
 
 nonisolated extension ClientAgentPickerItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AgentPickerItem"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}detail\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -23701,6 +23890,7 @@ nonisolated extension ClientAgentPickerItem: SwiftProtobuf.Message, SwiftProtobu
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.detail) }()
       default: break
       }
     }
@@ -23713,12 +23903,16 @@ nonisolated extension ClientAgentPickerItem: SwiftProtobuf.Message, SwiftProtobu
     if !self.name.isEmpty {
       try visitor.visitSingularStringField(value: self.name, fieldNumber: 2)
     }
+    if !self.detail.isEmpty {
+      try visitor.visitSingularStringField(value: self.detail, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: ClientAgentPickerItem, rhs: ClientAgentPickerItem) -> Bool {
     if lhs.id != rhs.id {return false}
     if lhs.name != rhs.name {return false}
+    if lhs.detail != rhs.detail {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -23726,7 +23920,7 @@ nonisolated extension ClientAgentPickerItem: SwiftProtobuf.Message, SwiftProtobu
 
 nonisolated extension ClientAgentControlsState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AgentControlsState"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}selection\0\u{1}providers\0\u{1}models\0\u{3}provider_enabled\0\u{3}model_enabled\0\u{3}effort_enabled\0\u{3}provider_label\0\u{3}model_label\0\u{3}effort_label\0\u{1}efforts\0\u{1}options\0\u{3}option_values\0\u{3}option_enabled\0\u{3}effort_choices\0\u{3}effort_value\0\u{3}fast_mode\0\u{3}option_kinds\0\u{3}option_on\0\u{3}fast_option_id\0\u{1}accounts\0\u{3}account_enabled\0\u{3}account_label\0\u{3}account_blocked\0\u{3}account_hint\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}selection\0\u{1}providers\0\u{1}models\0\u{3}provider_enabled\0\u{3}model_enabled\0\u{3}effort_enabled\0\u{3}provider_label\0\u{3}model_label\0\u{3}effort_label\0\u{1}efforts\0\u{1}options\0\u{3}option_values\0\u{3}option_enabled\0\u{3}effort_choices\0\u{3}effort_value\0\u{3}fast_mode\0\u{3}option_kinds\0\u{3}option_on\0\u{3}fast_option_id\0\u{1}accounts\0\u{3}account_enabled\0\u{3}account_label\0\u{3}account_blocked\0\u{3}account_hint\0\u{3}model_groups\0\u{3}advisor_groups\0\u{3}advisor_model\0\u{3}advisor_account_id\0\u{3}advisor_label\0\u{3}advisor_enabled\0")
 
   fileprivate class _StorageClass {
     var _selection: DieterAPI.Dieter_V1_HarnessSelection? = nil
@@ -23753,6 +23947,12 @@ nonisolated extension ClientAgentControlsState: SwiftProtobuf.Message, SwiftProt
     var _accountLabel: String = String()
     var _accountBlocked: Bool = false
     var _accountHint: String = String()
+    var _modelGroups: [ClientAgentModelGroup] = []
+    var _advisorGroups: [ClientAgentModelGroup] = []
+    var _advisorModel: String = String()
+    var _advisorAccountID: String = String()
+    var _advisorLabel: String = String()
+    var _advisorEnabled: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -23787,6 +23987,12 @@ nonisolated extension ClientAgentControlsState: SwiftProtobuf.Message, SwiftProt
       _accountLabel = source._accountLabel
       _accountBlocked = source._accountBlocked
       _accountHint = source._accountHint
+      _modelGroups = source._modelGroups
+      _advisorGroups = source._advisorGroups
+      _advisorModel = source._advisorModel
+      _advisorAccountID = source._advisorAccountID
+      _advisorLabel = source._advisorLabel
+      _advisorEnabled = source._advisorEnabled
     }
   }
 
@@ -23829,6 +24035,12 @@ nonisolated extension ClientAgentControlsState: SwiftProtobuf.Message, SwiftProt
         case 22: try { try decoder.decodeSingularStringField(value: &_storage._accountLabel) }()
         case 23: try { try decoder.decodeSingularBoolField(value: &_storage._accountBlocked) }()
         case 24: try { try decoder.decodeSingularStringField(value: &_storage._accountHint) }()
+        case 25: try { try decoder.decodeRepeatedMessageField(value: &_storage._modelGroups) }()
+        case 26: try { try decoder.decodeRepeatedMessageField(value: &_storage._advisorGroups) }()
+        case 27: try { try decoder.decodeSingularStringField(value: &_storage._advisorModel) }()
+        case 28: try { try decoder.decodeSingularStringField(value: &_storage._advisorAccountID) }()
+        case 29: try { try decoder.decodeSingularStringField(value: &_storage._advisorLabel) }()
+        case 30: try { try decoder.decodeSingularBoolField(value: &_storage._advisorEnabled) }()
         default: break
         }
       }
@@ -23913,6 +24125,24 @@ nonisolated extension ClientAgentControlsState: SwiftProtobuf.Message, SwiftProt
       if !_storage._accountHint.isEmpty {
         try visitor.visitSingularStringField(value: _storage._accountHint, fieldNumber: 24)
       }
+      if !_storage._modelGroups.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._modelGroups, fieldNumber: 25)
+      }
+      if !_storage._advisorGroups.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._advisorGroups, fieldNumber: 26)
+      }
+      if !_storage._advisorModel.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._advisorModel, fieldNumber: 27)
+      }
+      if !_storage._advisorAccountID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._advisorAccountID, fieldNumber: 28)
+      }
+      if !_storage._advisorLabel.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._advisorLabel, fieldNumber: 29)
+      }
+      if _storage._advisorEnabled != false {
+        try visitor.visitSingularBoolField(value: _storage._advisorEnabled, fieldNumber: 30)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -23946,10 +24176,86 @@ nonisolated extension ClientAgentControlsState: SwiftProtobuf.Message, SwiftProt
         if _storage._accountLabel != rhs_storage._accountLabel {return false}
         if _storage._accountBlocked != rhs_storage._accountBlocked {return false}
         if _storage._accountHint != rhs_storage._accountHint {return false}
+        if _storage._modelGroups != rhs_storage._modelGroups {return false}
+        if _storage._advisorGroups != rhs_storage._advisorGroups {return false}
+        if _storage._advisorModel != rhs_storage._advisorModel {return false}
+        if _storage._advisorAccountID != rhs_storage._advisorAccountID {return false}
+        if _storage._advisorLabel != rhs_storage._advisorLabel {return false}
+        if _storage._advisorEnabled != rhs_storage._advisorEnabled {return false}
         return true
       }
       if !storagesAreEqual {return false}
     }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension ClientAgentModelGroup: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AgentModelGroup"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}account_id\0\u{1}label\0\u{1}detail\0\u{1}ready\0\u{1}reason\0\u{3}is_default\0\u{1}models\0\u{3}older_models\0\u{1}note\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.accountID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.label) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.detail) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.ready) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.reason) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.isDefault) }()
+      case 7: try { try decoder.decodeRepeatedMessageField(value: &self.models) }()
+      case 8: try { try decoder.decodeRepeatedMessageField(value: &self.olderModels) }()
+      case 9: try { try decoder.decodeSingularStringField(value: &self.note) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.accountID.isEmpty {
+      try visitor.visitSingularStringField(value: self.accountID, fieldNumber: 1)
+    }
+    if !self.label.isEmpty {
+      try visitor.visitSingularStringField(value: self.label, fieldNumber: 2)
+    }
+    if !self.detail.isEmpty {
+      try visitor.visitSingularStringField(value: self.detail, fieldNumber: 3)
+    }
+    if self.ready != false {
+      try visitor.visitSingularBoolField(value: self.ready, fieldNumber: 4)
+    }
+    if !self.reason.isEmpty {
+      try visitor.visitSingularStringField(value: self.reason, fieldNumber: 5)
+    }
+    if self.isDefault != false {
+      try visitor.visitSingularBoolField(value: self.isDefault, fieldNumber: 6)
+    }
+    if !self.models.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.models, fieldNumber: 7)
+    }
+    if !self.olderModels.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.olderModels, fieldNumber: 8)
+    }
+    if !self.note.isEmpty {
+      try visitor.visitSingularStringField(value: self.note, fieldNumber: 9)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: ClientAgentModelGroup, rhs: ClientAgentModelGroup) -> Bool {
+    if lhs.accountID != rhs.accountID {return false}
+    if lhs.label != rhs.label {return false}
+    if lhs.detail != rhs.detail {return false}
+    if lhs.ready != rhs.ready {return false}
+    if lhs.reason != rhs.reason {return false}
+    if lhs.isDefault != rhs.isDefault {return false}
+    if lhs.models != rhs.models {return false}
+    if lhs.olderModels != rhs.olderModels {return false}
+    if lhs.note != rhs.note {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

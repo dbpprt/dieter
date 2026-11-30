@@ -30,12 +30,9 @@ func (e Environment) ompHarnessEnvironment(agentDir string, runtimePaths ...stri
 		}
 	}
 	environment = append(environment, "PI_CODING_AGENT_DIR="+agentDir)
-	if runtime.GOARCH != "amd64" {
+	variant := ompNativeVariant()
+	if variant == "" {
 		return environment
-	}
-	variant := "baseline"
-	if cpu.X86.HasAVX2 {
-		variant = "modern"
 	}
 	for index, item := range environment {
 		if strings.HasPrefix(item, "PI_NATIVE_VARIANT=") {
@@ -44,6 +41,18 @@ func (e Environment) ompHarnessEnvironment(agentDir string, runtimePaths ...stri
 		}
 	}
 	return append(environment, "PI_NATIVE_VARIANT="+variant)
+}
+
+// ompNativeVariant is the native package variant OMP loads on amd64
+// (PI_NATIVE_VARIANT): modern with AVX2, else baseline; "" elsewhere.
+func ompNativeVariant() string {
+	if runtime.GOARCH != "amd64" {
+		return ""
+	}
+	if cpu.X86.HasAVX2 {
+		return "modern"
+	}
+	return "baseline"
 }
 
 // ensureManagedBun installs the exact Bun runtime required by OMP once per

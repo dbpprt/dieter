@@ -181,7 +181,10 @@ struct ScheduleEditor: View {
                             AgentControlFields(
                                 catalog: context.harnessCatalog, selection: agent, daemonID: context.daemonID
                             ) { choice in
-                                if case .account = choice { accountPicked = true }
+                                switch choice {
+                                case .account, .modelAccount: accountPicked = true
+                                default: break
+                                }
                             }
                         }
 

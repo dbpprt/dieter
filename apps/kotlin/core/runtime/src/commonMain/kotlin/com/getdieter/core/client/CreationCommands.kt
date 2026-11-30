@@ -27,6 +27,7 @@ import com.getdieter.core.providers.AgentAccountRules
 import com.getdieter.core.providers.OmpAccounts
 import com.getdieter.core.providers.ProvidersView
 import com.getdieter.core.selection.AgentControls
+import com.getdieter.core.selection.ModelGroups
 import com.getdieter.core.selection.ProviderOptionKind
 import com.getdieter.core.selection.Selections
 import com.getdieter.core.store.WorkspaceView
@@ -288,10 +289,7 @@ internal fun agentControlsState(controls: AgentControls): AgentControlsState {
         // The account a send uses is preselected; the choice itself stays as it was.
         selection = controls.account?.let { settled.copy(account_id = it.id) } ?: settled,
         providers = controls.harnesses.map { AgentPickerItem(it.id, it.name.ifEmpty { it.id }) },
-        models =
-            controls.harness?.models.orEmpty().map {
-                AgentPickerItem(it.id, it.name.ifEmpty { it.id })
-            },
+        models = controls.harness?.models.orEmpty().map(ModelGroups::item),
         provider_enabled = controls.providerEnabled,
         model_enabled = controls.modelEnabled,
         effort_enabled = controls.effortEnabled,
@@ -305,7 +303,7 @@ internal fun agentControlsState(controls: AgentControls): AgentControlsState {
                     choices = option.choices.map { it.copy(name = it.name.ifEmpty { it.value_ }) }
                 )
             },
-        option_values = options.associate { it.id to controls.shownValue(it) },
+        option_values = options.associate { it.id to controls.optionValue(it) },
         option_enabled = options.associate { it.id to controls.optionEnabled(it) },
         effort_choices = controls.effortChoices,
         effort_value = controls.effortValue,
@@ -329,6 +327,31 @@ internal fun agentControlsState(controls: AgentControls): AgentControlsState {
         account_label = controls.accountLabel,
         account_blocked = controls.accountBlocked,
         account_hint = controls.accountHint.orEmpty(),
+        model_groups =
+            controls.modelGroups.map { group ->
+                val selected = group.account.id == controls.account?.id
+                ModelGroups.state(
+                    group,
+                    selected = settled.model.takeIf { selected },
+                    selectedName = controls.modelLabel,
+                )
+            },
+        advisor_groups =
+            controls.advisorGroups.map { group ->
+                val selected = group.account.id == controls.advisorAccount?.id
+                ModelGroups.state(
+                    group,
+                    selected =
+                        controls.advisorModel.takeIf {
+                            selected && it != OmpAccounts.ADVISOR_OFF
+                        },
+                    selectedName = controls.advisorModelName,
+                )
+            },
+        advisor_model = controls.advisorModel,
+        advisor_account_id = controls.advisorAccount?.id.orEmpty(),
+        advisor_label = controls.advisorLabel,
+        advisor_enabled = controls.advisorEnabled,
     )
 }
 
@@ -392,9 +415,36 @@ internal fun AgentControls.choosing(choice: AgentChoice): HarnessSelection {
     }
     choice.model?.let { id ->
         if (!modelEnabled) invalid("This agent cannot change the model of a started conversation.")
-        if (harness != null && harness?.models.orEmpty().none { it.id == id })
+        // Any model the machine lists for the agent, its own or a provider account's.
+        val harness = harness
+        if (harness != null && Selections.model(harness, id) == null)
             invalid("That model is not available for this agent.")
         return choosingModel(id)
+    }
+    choice.model_account?.let { pick ->
+        val group =
+            modelGroups.firstOrNull { it.account.id == pick.account_id }
+                ?: invalid("That account is not available for this agent.")
+        // The current model stays pickable in its account's group even when the account no
+        // longer lists it; anything else must be one the account offers.
+        val unchanged = pick.model == selection.model && group.account.id == account?.id
+        if (!unchanged && !group.offers(pick.model))
+            invalid("${group.account.label} does not offer that model on this machine.")
+        if (pick.model != selection.model && !modelEnabled)
+            invalid("This agent cannot change the model of a started conversation.")
+        return choosingModelOn(pick.model, group.account.id)
+    }
+    choice.advisor?.let { pick ->
+        if (advisorModel.isEmpty()) invalid("This agent has no advisor.")
+        if (!advisorEnabled) invalid("The advisor cannot change in a started conversation.")
+        if (pick.model == OmpAccounts.ADVISOR_OFF)
+            return choosingAdvisor(OmpAccounts.ADVISOR_OFF, "")
+        val group =
+            advisorGroups.firstOrNull { it.account.id == pick.account_id }
+                ?: invalid("That account is not available for the advisor.")
+        if (!group.offers(pick.model))
+            invalid("${group.account.label} does not offer that model on this machine.")
+        return choosingAdvisor(pick.model, group.account.id)
     }
     choice.effort?.let { id ->
         if (!effortEnabled)
@@ -406,13 +456,11 @@ internal fun AgentControls.choosing(choice: AgentChoice): HarnessSelection {
             options.firstOrNull { it.id == setting.id }
                 ?: invalid("That option does not apply to this model.")
         if (!optionEnabled(option)) invalid("This option cannot change in a started conversation.")
-        if (option.id == OmpAccounts.ADVISOR_ACCOUNT && selection.provider == OmpAccounts.HARNESS) {
-            if (!advisorAccountApplies)
-                invalid("The advisor uses the conversation's account while both use one provider.")
-            val id = setting.option_value
-            if (id.isNotEmpty() && advisorAccountOptions.none { it.id == id })
-                invalid("That account is not available for the advisor.")
-        }
+        if (
+            selection.provider == OmpAccounts.HARNESS &&
+                (option.id == OmpAccounts.ADVISOR_MODEL || option.id == OmpAccounts.ADVISOR_ACCOUNT)
+        )
+            invalid("Choose the advisor in the advisor picker.")
         return settingOption(option.id, setting.option_value)
     }
     choice.account?.let { id ->

@@ -2,6 +2,7 @@ package com.getdieter.core.selection
 
 import com.getdieter.api.v1.Card
 import com.getdieter.api.v1.Harness
+import com.getdieter.api.v1.HarnessAccountModels
 import com.getdieter.api.v1.HarnessModel
 import com.getdieter.api.v1.HarnessSelection
 import com.getdieter.api.v1.ProviderOption
@@ -30,20 +31,39 @@ object Selections {
         it.id == provider
     }
 
+    /**
+     * [id] in [harness]'s models, else in any provider account's list on its machine (an account
+     * may offer models the harness-level list leaves out, e.g. Haiku or an older version).
+     */
     fun model(harness: Harness, id: String): HarnessModel? =
         harness.models.firstOrNull { it.id == id }
+            ?: harness.account_models.firstNotNullOfOrNull { listed ->
+                listed.models.firstOrNull { it.id == id }
+            }
+
+    /** [id] as [accountId]'s own list names it, else as [model] finds it. */
+    fun model(harness: Harness, id: String, accountId: String): HarnessModel? =
+        accountModels(harness, accountId)?.models?.firstOrNull { it.id == id } ?: model(harness, id)
+
+    /** The models [accountId] offers on [harness]'s machine; null while it has no list there. */
+    fun accountModels(harness: Harness, accountId: String): HarnessAccountModels? =
+        accountId
+            .takeIf { it.isNotEmpty() }
+            ?.let { id -> harness.account_models.firstOrNull { it.account_id == id } }
 
     /** The model a choice of [harness] starts with: its default model, else its first. */
     fun defaultModel(harness: Harness): HarnessModel? =
         model(harness, harness.default_model) ?: harness.models.firstOrNull()
 
     /**
-     * Efforts [model] accepts, as the daemon checks them: the model's own list, else every effort
-     * the harness offers.
+     * Efforts [model] accepts, as the daemon checks them: none for a model without an effort
+     * setting, else the model's own list, else every effort the harness offers.
      */
     fun efforts(harness: Harness, model: HarnessModel?): List<String> =
-        model?.efforts?.takeIf { it.isNotEmpty() }
-            ?: harness.effort?.options.orEmpty().map { it.id }
+        if (model?.no_effort == true) emptyList()
+        else
+            model?.efforts?.takeIf { it.isNotEmpty() }
+                ?: harness.effort?.options.orEmpty().map { it.id }
 
     /**
      * [model]'s default effort when it accepts it, else the provider's own default
@@ -112,7 +132,7 @@ object Selections {
                 it.isEmpty() ||
                     it == DEFAULT_EFFORT ||
                     model == null ||
-                    allowed.isEmpty() ||
+                    (allowed.isEmpty() && !model.no_effort) ||
                     it in allowed
             } ?: DEFAULT_EFFORT
         return selection.copy(
@@ -141,13 +161,27 @@ object Selections {
                         value.lowercase().takeIf { it == "true" || it == "false" }
                             ?: option.default_value
                 ProviderOptionKind.CHOICE ->
-                    if (option.choices.none { it.value_ == value }) value = option.default_value
+                    if (
+                        option.choices.none { it.value_ == value } &&
+                            !anyModel(harness, option, value)
+                    )
+                        value = option.default_value
                 ProviderOptionKind.TEXT -> Unit
             }
             values[option.id] = value
         }
         return values
     }
+
+    /**
+     * Oh My Pi's advisor takes any model its machine lists (an account's list may hold models the
+     * option's fixed choices leave out).
+     */
+    private fun anyModel(harness: Harness?, option: ProviderOption, value: String): Boolean =
+        harness != null &&
+            harness.id == OmpAccounts.HARNESS &&
+            option.id == OmpAccounts.ADVISOR_MODEL &&
+            model(harness, value) != null
 
     /**
      * "bool"/"boolean" options toggle, "enum"/"select" options offer their choices, any other type

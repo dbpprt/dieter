@@ -5,7 +5,7 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { normalizeUsage, probe } from "./usage-claude.mjs";
+import { normalizeModels, normalizeUsage, probe } from "./usage-claude.mjs";
 
 const probeURL = new URL("./usage-claude.mjs", import.meta.url).href;
 const dataURL = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
@@ -128,6 +128,109 @@ test("probe runs a prompt-less session and closes it", async () => {
   assert.deepEqual(await iterator.next(), { value: undefined, done: true });
 });
 
+const sdkModels = [
+  {
+    value: "default",
+    resolvedModel: "claude-opus-5-5",
+    displayName: "Default (recommended)",
+    description: "Opus 5.5 · Best for everyday, complex tasks",
+    supportsEffort: true,
+    supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"],
+    supportsAdaptiveThinking: true,
+    supportsFastMode: true,
+  },
+  {
+    value: "opus",
+    resolvedModel: "claude-opus-5-5",
+    displayName: "Opus 5.5",
+    description: "For complex work  and everyday tasks",
+    supportsEffort: true,
+    supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"],
+  },
+  {
+    value: "claude-haiku-4-5-20251001",
+    resolvedModel: "claude-haiku-4-5-20251001",
+    displayName: "Haiku 4.5",
+    description: "Fastest for quick answers",
+  },
+  { value: "claude-future", displayName: "Future", supportsEffort: true },
+  { displayName: "No value" },
+];
+
+test("normalizes the model list", () => {
+  assert.deepEqual(normalizeModels(sdkModels), [
+    {
+      value: "default",
+      resolvedModel: "claude-opus-5-5",
+      displayName: "Default (recommended)",
+      description: "Opus 5.5 · Best for everyday, complex tasks",
+      efforts: ["low", "medium", "high", "xhigh", "max"],
+    },
+    {
+      value: "opus",
+      resolvedModel: "claude-opus-5-5",
+      displayName: "Opus 5.5",
+      description: "For complex work and everyday tasks",
+      efforts: ["low", "medium", "high", "xhigh", "max"],
+    },
+    {
+      value: "claude-haiku-4-5-20251001",
+      resolvedModel: "claude-haiku-4-5-20251001",
+      displayName: "Haiku 4.5",
+      description: "Fastest for quick answers",
+      noEffort: true,
+    },
+    // Effort support without levels: the levels are unknown.
+    { value: "claude-future", displayName: "Future" },
+  ]);
+  assert.deepEqual(normalizeModels(undefined), []);
+  const many = Array.from({ length: 80 }, (_, index) => ({ value: `m${index}` }));
+  assert.equal(normalizeModels(many).length, 64);
+});
+
+test("probe reads the model list only when asked", async () => {
+  let listed = 0;
+  const sdk = {
+    query: () => ({
+      accountInfo: async () => ({ email: "alice@example.com", subscriptionType: "max" }),
+      usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: async () => report,
+      supportedModels: async () => {
+        listed++;
+        return sdkModels;
+      },
+      close: () => {},
+    }),
+  };
+  const without = await probe({ sdk });
+  assert.equal(listed, 0);
+  assert.equal(without.models, undefined);
+  const result = await probe({ sdk, models: true });
+  assert.equal(listed, 1);
+  assert.deepEqual(
+    result.models.map((model) => model.value),
+    ["default", "opus", "claude-haiku-4-5-20251001", "claude-future"],
+  );
+  assert.equal(result.usage.windows.length, 3);
+});
+
+test("a failed model list keeps the usage", async () => {
+  const sdk = {
+    query: () => ({
+      accountInfo: async () => ({ email: "alice@example.com", subscriptionType: "max" }),
+      usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: async () => report,
+      supportedModels: async () => {
+        throw new Error("control request failed");
+      },
+      close: () => {},
+    }),
+  };
+  const result = await probe({ sdk, models: true });
+  assert.equal(result.loggedIn, true);
+  assert.equal(result.models, undefined);
+  assert.equal(result.modelsError, "control request failed");
+  assert.equal(result.usage.windows.length, 3);
+});
+
 test("probe times out", async () => {
   const sdk = {
     query: () => ({ accountInfo: () => new Promise(() => {}), close: () => {} }),
@@ -136,7 +239,7 @@ test("probe times out", async () => {
 });
 
 // The script itself, with the SDK swapped for a stub through a resolve hook.
-async function runScript(t, sdkSource) {
+async function runScript(t, sdkSource, args = []) {
   const root = await realpath(await mkdtemp(join(tmpdir(), "dieter-usage-claude-")));
   t.after(() => rm(root, { recursive: true, force: true }));
   const preload = dataURL(`
@@ -148,7 +251,7 @@ registerHooks({resolve(specifier, context, next) {
   return next(specifier, context);
 }});
 `);
-  const child = spawn(process.execPath, ["--import", preload, fileURLToPath(probeURL)], {
+  const child = spawn(process.execPath, ["--import", preload, fileURLToPath(probeURL), ...args], {
     cwd: root,
     env: { PATH: process.env.PATH, HOME: root, CLAUDE_CONFIG_DIR: join(root, "claude") },
     stdio: ["ignore", "pipe", "pipe"],
@@ -179,6 +282,23 @@ test("the script prints one JSON line", async (t) => {
   const result = JSON.parse(lines[0]);
   assert.equal(result.loggedIn, true);
   assert.equal(result.usage.windows.length, 3);
+});
+
+test("the script prints the model list with --models", async (t) => {
+  const { code, stdout, stderr } = await runScript(
+    t,
+    `export const query = () => ({
+      accountInfo: async () => ({email: 'alice@example.com', subscriptionType: 'max'}),
+      usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: async () => (${JSON.stringify(report)}),
+      supportedModels: async () => (${JSON.stringify(sdkModels)}),
+      close: () => {},
+    });`,
+    ["--models"],
+  );
+  assert.equal(code, 0, stderr);
+  const result = JSON.parse(stdout.trim());
+  assert.equal(result.models.length, 4);
+  assert.equal(result.models[1].displayName, "Opus 5.5");
 });
 
 test("the script fails when the SDK fails", async (t) => {

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 
 	dieterv1 "github.com/dbpprt/dieter/internal/gen/dieter/v1"
@@ -533,10 +534,17 @@ func protoHarnessCatalog(values []harness.Adapter) *dieterv1.HarnessCatalog {
 			if model.Hidden {
 				continue
 			}
-			item.Models = append(item.Models, &dieterv1.HarnessModel{
-				Id: model.ID, Name: model.Name, ContextWindow: int32(model.ContextWindow),
-				DefaultEffort: model.DefaultEffort, Efforts: dedupeEfforts(model.Efforts),
-			})
+			item.Models = append(item.Models, protoHarnessModel(model))
+		}
+		for _, list := range value.AccountModels {
+			wireList := &dieterv1.HarnessAccountModels{AccountId: list.AccountID, DefaultModel: list.DefaultModel, Stale: list.Stale}
+			if !list.FetchedAt.IsZero() {
+				wireList.FetchedAt = list.FetchedAt.UTC().Format(time.RFC3339)
+			}
+			for _, model := range list.Models {
+				wireList.Models = append(wireList.Models, protoHarnessModel(model))
+			}
+			item.AccountModels = append(item.AccountModels, wireList)
 		}
 		if value.Effort != nil {
 			item.Effort = &dieterv1.EffortConfig{Label: value.Effort.Label}
@@ -547,6 +555,17 @@ func protoHarnessCatalog(values []harness.Adapter) *dieterv1.HarnessCatalog {
 		result.Harnesses = append(result.Harnesses, item)
 	}
 	return result
+}
+
+// protoHarnessModel is a catalog model on the wire. An account model that
+// takes no effort setting has no efforts (clients offer only the provider's
+// default for it).
+func protoHarnessModel(model harness.Model) *dieterv1.HarnessModel {
+	return &dieterv1.HarnessModel{
+		Id: model.ID, Name: model.Name, ContextWindow: int32(model.ContextWindow),
+		DefaultEffort: model.DefaultEffort, Efforts: dedupeEfforts(model.Efforts),
+		Description: model.Description, Older: model.Older, NoEffort: model.NoEffort,
+	}
 }
 
 // Discovered catalogs bypass the YAML loader's uniqueness validation; clients

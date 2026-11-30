@@ -57,9 +57,10 @@ func providerDaemonCLIWithRunner(t *testing.T, runner harness.Runner) (*CLI, *by
 	}
 	t.Cleanup(service.Shutdown)
 	noReserve := uint64(0)
-	app := engine.NewWithOptions(data, engine.Options{Runner: runner, Catalog: testkit.MockCatalog(), MinimumFreeBytes: &noReserve, Accounts: service})
+	catalog := accountsCatalog(service)
+	app := engine.NewWithOptions(data, engine.Options{Runner: runner, Catalog: catalog, MinimumFreeBytes: &noReserve, Accounts: service})
 	application := api.NewWithOptions(data, logger, api.Options{
-		Runner: runner, Catalog: testkit.MockCatalog(), MinimumFreeBytes: &noReserve, App: app, Accounts: service,
+		Runner: runner, Catalog: catalog, MinimumFreeBytes: &noReserve, App: app, Accounts: service,
 		PrivacyDriver: &cliPrivacyFixture{}, PrivacyBootID: func(context.Context) (string, error) { return "cli-boot", nil },
 	})
 	host := testkit.HTTPServer(application.Handler())
@@ -102,10 +103,11 @@ func providerRouteCLI(t *testing.T, route string, runner harness.Runner) (*CLI, 
 	}
 	t.Cleanup(service.Shutdown)
 	noReserve := uint64(0)
-	app := engine.NewWithOptions(data, engine.Options{Runner: runner, Catalog: testkit.MockCatalog(), MinimumFreeBytes: &noReserve, Accounts: service})
+	catalog := accountsCatalog(service)
+	app := engine.NewWithOptions(data, engine.Options{Runner: runner, Catalog: catalog, MinimumFreeBytes: &noReserve, Accounts: service})
 	topology.StartDaemon(t, gateway, topology.DaemonOptions{
 		Name: "Provider host", Identity: identity, Store: data, Direct: route == "direct",
-		API: api.Options{App: app, Runner: runner, Catalog: testkit.MockCatalog(), MinimumFreeBytes: &noReserve, Accounts: service},
+		API: api.Options{App: app, Runner: runner, Catalog: catalog, MinimumFreeBytes: &noReserve, Accounts: service},
 	})
 	if _, err := data.Replica.BindPeerAccount(crdt.Revision([]string{identity.Issuer(), "github:42"}), "github:42", identity.ID, identity.Issuer()); err != nil {
 		t.Fatal(err)
@@ -118,6 +120,22 @@ func providerRouteCLI(t *testing.T, route string, runner harness.Runner) (*CLI, 
 	client.Out, client.Err = output, &bytes.Buffer{}
 	t.Cleanup(client.Close)
 	return client, output, data
+}
+
+// accountsCatalog is the mock catalog publishing the accounts engine's
+// model lists, as `dieter serve` wires it; Oh My Pi's offline catalog is a
+// fixed stand-in.
+func accountsCatalog(service *accounts.Service) *harness.Catalog {
+	catalog := testkit.MockCatalog()
+	catalog.SetAccountModels(service.ModelLists)
+	catalog.SetOMPModelCatalog(func(context.Context) ([]harness.OMPModel, error) {
+		var models []harness.OMPModel
+		for _, selector := range []string{"anthropic/claude-opus-5-5", "anthropic/claude-sonnet-5-5", "anthropic/claude-opus-4-8", "openai-codex/gpt-6.2-sol", "openai-codex/gpt-6-sol"} {
+			models = append(models, harness.OMPModel{Selector: selector, Thinking: []string{"low", "medium", "high"}})
+		}
+		return models, nil
+	})
+	return catalog
 }
 
 type cliProviderAccount struct {
@@ -448,4 +466,123 @@ func TestProviderTokenCLIServesAnOMPTurnsAccounts(t *testing.T) {
 	}
 	release()
 	waitProviderCardIdle(t, data, cardID, 0)
+}
+
+// `provider models` shows an account's models per harness on the target
+// machine over every route, after --refresh reads them there; `harness list`
+// groups every account's models and --account narrows them.
+func TestProviderModelsCLIAcrossRoutes(t *testing.T) {
+	for _, route := range []string{"local", "direct", "relay"} {
+		t.Run(route, func(t *testing.T) {
+			t.Parallel()
+			client, output, _ := providerRouteCLI(t, route, newFakeRunner())
+			workID := strings.TrimSpace(runDaemonCLI(t, client, output, "provider", "add", "claude", "--label", "Work", "--format", "id"))
+			runDaemonCLI(t, client, output, "provider", "add", "chatgpt", "--label", "Personal")
+			output.Reset()
+			// The unenrolled local daemon has no ID to tell sign-in states apart.
+			if err := client.Run([]string{"provider", "models", "Work"}); err == nil || !strings.Contains(err.Error(), `"Work" is not signed in on`) && (route != "local" || !strings.Contains(err.Error(), "no model list")) {
+				t.Fatalf("models of an account not signed in: %v", err)
+			}
+			runDaemonCLI(t, client, output, "provider", "login", "Work", "--code", accounts.FixtureCode)
+			runDaemonCLI(t, client, output, "provider", "login", "Personal")
+			output.Reset()
+			if err := client.Run([]string{"provider", "models", "Work"}); err == nil || !strings.Contains(err.Error(), "no model list") || !strings.Contains(err.Error(), "--refresh") {
+				t.Fatalf("models before any list: %v", err)
+			}
+
+			text := runDaemonCLI(t, client, output, "provider", "models", "Work", "--refresh")
+			if !strings.HasPrefix(text, `Models of "Work" (claude) on `) || !strings.Contains(text, ", read 20") || strings.Contains(text, "stale") {
+				t.Fatalf("provider models heading:\n%s", text)
+			}
+			rows := map[string]bool{}
+			for _, line := range strings.Split(text, "\n") {
+				rows[strings.Join(strings.Fields(line), " ")] = true
+			}
+			for _, row := range []string{
+				"HARNESS MODEL NAME EFFORTS NOTE",
+				"claude-code opus Opus 5.5 low,medium,high,xhigh,max default",
+				"claude-code sonnet Sonnet 5.5 low,medium,high,xhigh,max",
+				"claude-code claude-opus-4-8 Opus 4.8 low,medium,high,xhigh,max older",
+				"omp anthropic/claude-opus-5-5 Opus 5.5 low,medium,high default",
+				"omp anthropic/claude-opus-4-8 Opus 4.8 low,medium,high older",
+			} {
+				if !rows[row] {
+					t.Fatalf("provider models misses %q:\n%s", row, text)
+				}
+			}
+			if strings.Contains(text, "codex  ") || strings.Contains(text, "haiku-5-5") {
+				t.Fatalf("provider models shows another account's or an unknown model:\n%s", text)
+			}
+			var listed struct {
+				Harnesses []struct {
+					ID            string `json:"id"`
+					Name          string `json:"name"`
+					Models        []any  `json:"models"`
+					AccountModels []struct {
+						AccountID    string `json:"accountId"`
+						DefaultModel string `json:"defaultModel"`
+						FetchedAt    string `json:"fetchedAt"`
+						Models       []struct {
+							ID          string   `json:"id"`
+							Name        string   `json:"name"`
+							Description string   `json:"description"`
+							Efforts     []string `json:"efforts"`
+							Older       bool     `json:"older"`
+						} `json:"models"`
+					} `json:"accountModels"`
+				} `json:"harnesses"`
+			}
+			raw := runDaemonCLI(t, client, output, "provider", "models", "Personal", "--refresh", "--format", "json")
+			if err := json.Unmarshal([]byte(raw), &listed); err != nil {
+				t.Fatalf("%v\n%s", err, raw)
+			}
+			if len(listed.Harnesses) != 2 || listed.Harnesses[0].ID != "codex" || listed.Harnesses[1].ID != "omp" || len(listed.Harnesses[0].Models) != 0 {
+				t.Fatalf("Personal's harnesses = %s", raw)
+			}
+			codex := listed.Harnesses[0].AccountModels
+			if len(codex) != 1 || codex[0].DefaultModel != "gpt-6.2-sol" || codex[0].FetchedAt == "" || len(codex[0].Models) != 6 ||
+				codex[0].Models[0].Name != "GPT-6.2 Sol" || codex[0].Models[0].Description == "" || !codex[0].Models[2].Older {
+				t.Fatalf("Personal's Codex models = %s", raw)
+			}
+			if omp := listed.Harnesses[1].AccountModels; len(omp) != 1 || omp[0].DefaultModel != "openai-codex/gpt-6.2-sol" || len(omp[0].Models) != 2 {
+				t.Fatalf("Personal's Oh My Pi models = %s", raw)
+			}
+
+			table := runDaemonCLI(t, client, output, "harness", "list")
+			if !strings.Contains(table, "claude-code\tsonnet\tClaude Code\n  Work ("+workID+") · read ") || !strings.Contains(table, "\n    opus ") || !strings.Contains(table, "  Personal (pa_") || !strings.Contains(table, "\nmock\tmock\tMock\n") {
+				t.Fatalf("harness list:\n%s", table)
+			}
+			filtered := runDaemonCLI(t, client, output, "harness", "list", "--account", "Work")
+			if strings.Contains(filtered, "Personal") || !strings.Contains(filtered, "Work ("+workID+")") || !strings.Contains(filtered, "codex\t") {
+				t.Fatalf("harness list --account Work:\n%s", filtered)
+			}
+			var catalog struct {
+				Harnesses []struct {
+					ID            string `json:"id"`
+					AccountModels []struct {
+						AccountID string `json:"accountId"`
+					} `json:"accountModels"`
+				} `json:"harnesses"`
+			}
+			raw = runDaemonCLI(t, client, output, "harness", "list", "--account", workID, "--format", "json")
+			if err := json.Unmarshal([]byte(raw), &catalog); err != nil {
+				t.Fatalf("%v\n%s", err, raw)
+			}
+			groups := map[string]int{}
+			for _, item := range catalog.Harnesses {
+				for _, list := range item.AccountModels {
+					if list.AccountID != workID {
+						t.Fatalf("--account kept %s's list in %s", list.AccountID, item.ID)
+					}
+					groups[item.ID]++
+				}
+			}
+			if groups["claude-code"] != 1 || groups["omp"] != 1 || groups["codex"] != 0 {
+				t.Fatalf("Work's lists = %v\n%s", groups, raw)
+			}
+			if client.transport == nil || client.transport.route != route {
+				t.Fatalf("route = %+v, want %s", client.transport, route)
+			}
+		})
+	}
 }

@@ -34,6 +34,28 @@ message Harness {
   EffortConfig effort = 5;
   repeated HarnessCapability capabilities = 6;
   repeated ProviderOption options = 7;
+  // The models each provider account signed in on this machine offers, as
+  // the provider's own tool lists them (Claude Code's model list, Codex's
+  // model/list). Oh My Pi's are its accounts' models that it can run, under
+  // its selectors ("anthropic/…", "openai-codex/…"). Accounts without a list
+  // yet use `models`, which also stays what older clients read. Empty for
+  // harnesses without accounts.
+  repeated HarnessAccountModels account_models = 8;
+}
+
+// One provider account's models on one machine.
+message HarnessAccountModels {
+  // A provider-accounts KV key.
+  string account_id = 1;
+  // In the provider's order: current models first.
+  repeated HarnessModel models = 2;
+  // The model the provider recommends for this account; empty when it names
+  // none.
+  string default_model = 3;
+  // RFC 3339 time the provider listed them.
+  string fetched_at = 4;
+  // The last refresh failed and these are the last models listed.
+  bool stale = 5;
 }
 
 message ProviderOption {
@@ -63,6 +85,16 @@ message HarnessModel {
   int32 context_window = 3;
   string default_effort = 4;
   repeated string efforts = 5;
+  // The provider's one-line description, e.g. "For complex work and
+  // everyday tasks"; empty when it gives none.
+  string description = 6;
+  // An earlier version of a model the account also offers in a newer one;
+  // pickers fold these under "Older models".
+  bool older = 7;
+  // The model takes no effort setting (e.g. Haiku 4.5): offer only the
+  // provider's default. Empty `efforts` without it means every effort the
+  // harness offers.
+  bool no_effort = 8;
 }
 
 message EffortConfig {

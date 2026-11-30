@@ -30,8 +30,20 @@ type Model struct {
 	ContextWindow int      `json:"contextWindow,omitempty" yaml:"contextWindow,omitempty"`
 	DefaultEffort string   `json:"defaultEffort,omitempty" yaml:"defaultEffort,omitempty"`
 	Efforts       []string `json:"efforts,omitempty" yaml:"efforts,omitempty"`
-	RuntimeModel  *string  `json:"-" yaml:"runtimeModel,omitempty"`
-	Hidden        bool     `json:"-" yaml:"-"`
+	// Description is the provider's one-line description of the model.
+	Description string `json:"description,omitempty" yaml:"description,omitempty"`
+	// Older marks an earlier version of a model an account also offers in a
+	// newer one (account model lists only).
+	Older bool `json:"older,omitempty" yaml:"-"`
+	// NoEffort marks a model that takes no effort setting (Claude's Haiku
+	// 4.5): turns pass none, whatever was requested, and its efforts are
+	// empty.
+	NoEffort bool `json:"noEffort,omitempty" yaml:"-"`
+	// ResolvedID is the versioned model an alias row stands for (Claude
+	// Code's "opus" → "claude-opus-5-5"); empty when ID is already one.
+	ResolvedID   string  `json:"resolvedId,omitempty" yaml:"-"`
+	RuntimeModel *string `json:"-" yaml:"runtimeModel,omitempty"`
+	Hidden       bool    `json:"-" yaml:"-"`
 }
 
 var ErrNoActiveTurn = fault.New(fault.FailedPrecondition, "card has no active turn")

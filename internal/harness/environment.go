@@ -27,6 +27,11 @@ type Environment struct {
 	// accounts' auth homes. Discovery reads the newest cache among them, then
 	// the host's CODEX_HOME.
 	CodexModelHomes func() []string
+	// AccountModels lists the native models of each provider account signed
+	// in on this machine (the accounts engine's ModelLists). The catalog
+	// publishes them per harness and accepts their models. Catalog's
+	// SetAccountModels binds it after construction.
+	AccountModels func() []AccountModels
 	// OMPProviderBaseURLs points Oh My Pi's subscription providers
 	// ("anthropic", "openai-codex") at other endpoints in its managed
 	// models.yml. Tests only: production turns reach the providers.

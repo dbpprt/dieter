@@ -260,8 +260,9 @@ struct ComposerSendButton: View {
     }
 }
 
-/// The agent pickers of a composer as the core shows them: provider, provider
-/// account, model, reasoning effort, and the model's options. Each pick is a
+/// The agent pickers of a composer as the core shows them: provider, model
+/// (grouped by provider account where the agent has accounts, else a separate
+/// account picker), reasoning effort, and the model's options. Each pick is a
 /// choice the caller sends to the core.
 struct AgentComposerMenus: View {
     let controls: ClientAgentControlsState
@@ -282,7 +283,7 @@ struct AgentComposerMenus: View {
         .accessibilityIdentifier("\(identifierPrefix).provider")
         .e2eTarget("\(identifierPrefix).provider")
         .disabled(!controls.providerEnabled)
-        if !controls.accounts.isEmpty {
+        if controls.modelGroups.isEmpty, !controls.accounts.isEmpty {
             ComposerSelectionMenu(
                 title: controls.accountLabel, symbol: "person.crop.circle", help: "Account", compact: compact,
                 maximumWidth: 100
@@ -315,18 +316,33 @@ struct AgentComposerMenus: View {
                 .accessibilityLabel(controls.accountHint)
                 .accessibilityIdentifier("\(identifierPrefix).account-hint")
         }
+        let modelTitle = AgentModelMenuText.title(controls)
         ComposerSelectionMenu(
-            title: compact ? controls.modelLabel.replacingOccurrences(of: "GPT-", with: "") : controls.modelLabel,
+            title: compact ? controls.modelLabel.replacingOccurrences(of: "GPT-", with: "") : modelTitle,
             symbol: "sparkles", help: "Model"
         ) {
-            ForEach(controls.models, id: \.id) { item in
-                Button(item.name) { choose(.model(item.id)) }
+            if controls.modelGroups.isEmpty {
+                ForEach(controls.models, id: \.id) { item in
+                    Button(item.name) { choose(.model(item.id)) }
+                }
+            } else {
+                AgentModelGroupsMenuContent(
+                    groups: controls.modelGroups, selectedModel: controls.selection.model,
+                    selectedAccountID: controls.selection.accountID, modelEnabled: controls.modelEnabled
+                ) { model, accountID in
+                    choose(
+                        .modelAccount(
+                            .with {
+                                $0.model = model
+                                $0.accountID = accountID
+                            }))
+                }
             }
         }
-        .accessibilityLabel("Model: \(controls.modelLabel)")
+        .accessibilityLabel("Model: \(modelTitle)")
         .accessibilityIdentifier("\(identifierPrefix).model")
         .e2eTarget("\(identifierPrefix).model")
-        .disabled(!controls.modelEnabled)
+        .disabled(!AgentModelMenuText.enabled(controls))
         .layoutPriority(1)
         if !controls.efforts.isEmpty {
             ComposerSelectionMenu(
@@ -367,7 +383,7 @@ struct ComposerProviderOptions: View {
                 ProviderOptionChip(option: fast, controls: controls, choose: choose, isEnabled: enabled(fast.id))
                     .e2eTarget("\(identifierPrefix).fast-mode")
             }
-            if !additionalOptions.isEmpty {
+            if !additionalOptions.isEmpty || !controls.advisorModel.isEmpty {
                 Button {
                     presented = true
                 } label: {
@@ -382,6 +398,10 @@ struct ComposerProviderOptions: View {
                 .quickHelp("Provider options")
                 .popover(isPresented: $presented) {
                     Form {
+                        if !controls.advisorModel.isEmpty {
+                            AgentAdvisorField(controls: controls, choose: choose)
+                                .e2eTarget("\(identifierPrefix).advisor")
+                        }
                         ForEach(additionalOptions, id: \.id) { option in
                             ProviderOptionField(option: option, controls: controls, choose: choose)
                                 .disabled(!enabled(option.id))
@@ -397,5 +417,105 @@ struct ComposerProviderOptions: View {
         .onChange(of: identity) { _, _ in presented = false }
         .onChange(of: controls.options) { _, _ in presented = false }
         .onDisappear { presented = false }
+    }
+}
+
+/// A model picker's groups as menu content: a section per provider account
+/// headed by its label, plan and usage left, its current models, and its
+/// earlier versions under "Older models". An account that cannot run here says
+/// why and its models are disabled. Picking a model picks its account.
+struct AgentModelGroupsMenuContent: View {
+    let groups: [ClientAgentModelGroup]
+    let selectedModel: String
+    let selectedAccountID: String
+    /// Models other than the selected one may be picked (a started
+    /// conversation may keep its model but still change accounts).
+    var modelEnabled = true
+    let pick: (_ model: String, _ accountID: String) -> Void
+
+    var body: some View {
+        ForEach(groups, id: \.accountID) { group in
+            Section(AgentModelMenuText.header(group)) {
+                items(group.models, in: group)
+                if !group.olderModels.isEmpty {
+                    Menu("Older models") { items(group.olderModels, in: group) }
+                }
+                if !group.note.isEmpty {
+                    Text(group.note)
+                }
+            }
+        }
+    }
+
+    private func items(_ models: [ClientAgentPickerItem], in group: ClientAgentModelGroup) -> some View {
+        ForEach(models, id: \.id) { item in
+            let selected = item.id == selectedModel && group.accountID == selectedAccountID
+            Toggle(isOn: Binding(get: { selected }, set: { _ in pick(item.id, group.accountID) })) {
+                Text(item.name)
+                if !item.detail.isEmpty {
+                    Text(item.detail)
+                }
+            }
+            .disabled(!group.ready || (!modelEnabled && item.id != selectedModel))
+        }
+    }
+}
+
+/// How model pickers grouped by account word their parts.
+enum AgentModelMenuText {
+    /// "Work · Claude Max · 62% left"; an account that cannot run here says
+    /// why instead: "Lab · Not signed in on box".
+    static func header(_ group: ClientAgentModelGroup) -> String {
+        let detail = group.ready ? group.detail : group.reason
+        return detail.isEmpty ? group.label : "\(group.label) · \(detail)"
+    }
+
+    /// The model alone while the picker offers one account (its section names
+    /// it), else the account too: "Work · Opus 5.5".
+    static func title(_ controls: ClientAgentControlsState) -> String {
+        controls.modelGroups.count > 1 ? "\(controls.accountLabel) · \(controls.modelLabel)" : controls.modelLabel
+    }
+
+    /// A grouped picker still changes accounts when the model is fixed.
+    static func enabled(_ controls: ClientAgentControlsState) -> Bool {
+        controls.modelEnabled || (!controls.modelGroups.isEmpty && controls.accountEnabled)
+    }
+}
+
+/// Oh My Pi's advisor: "Off", or a model of one of its accounts' groups.
+struct AgentAdvisorField: View {
+    let controls: ClientAgentControlsState
+    let choose: (ClientAgentChoice.OneOf_Choice) -> Void
+
+    /// The advisor model that turns it off (AgentControlsState.advisor_model).
+    static let off = "off"
+
+    var body: some View {
+        LabeledContent("Advisor") {
+            Menu {
+                Toggle(
+                    "Off",
+                    isOn: Binding(
+                        get: { controls.advisorModel == Self.off },
+                        set: { _ in choose(.advisor(.with { $0.model = Self.off })) }))
+                AgentModelGroupsMenuContent(
+                    groups: controls.advisorGroups, selectedModel: controls.advisorModel,
+                    selectedAccountID: controls.advisorAccountID
+                ) { model, accountID in
+                    choose(
+                        .advisor(
+                            .with {
+                                $0.model = model
+                                $0.accountID = accountID
+                            }))
+                }
+            } label: {
+                Text(controls.advisorLabel)
+            }
+            .fixedSize()
+        }
+        .disabled(!controls.advisorEnabled)
+        .quickHelp("Advisor")
+        .accessibilityIdentifier("agent-fields.advisor")
     }
 }
