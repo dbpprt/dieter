@@ -49,16 +49,16 @@ func commandTable() []command {
 		{
 			name:        "harness",
 			aliases:     []string{"harnesses"},
-			summary:     "List target daemon harnesses, models, and options",
+			summary:     "List target daemon harnesses, models (per signed-in account), and options",
 			run:         (*CLI).harnessCommand,
 			subcommands: []string{"list"},
 		},
 		{
 			name:        "provider",
 			aliases:     []string{"providers"},
-			summary:     "Add Claude and ChatGPT accounts, sign in on machines, read plan usage",
+			summary:     "Add Claude and ChatGPT accounts, sign in on machines, read plan usage and models",
 			run:         (*CLI).rpcProvider,
-			subcommands: []string{"list", "add", "rename", "include", "exclude", "default", "omp-access", "remove", "login", "logout", "check", "usage", "reset", "token"},
+			subcommands: []string{"list", "add", "rename", "include", "exclude", "default", "omp-access", "remove", "login", "logout", "check", "usage", "models", "reset", "token"},
 		},
 		{
 			name:        "reviewer",

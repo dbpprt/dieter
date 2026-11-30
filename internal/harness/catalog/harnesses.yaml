@@ -182,29 +182,15 @@ harnesses:
       # model's work (OMP's advisor role). It runs on the advisor account,
       # or on the implementation account when both models share a provider:
       # OMP holds one credential per provider.
+      # "off", or an Oh My Pi model selector ("anthropic/…",
+      # "openai-codex/…") from the advisor account's models; Dieter checks
+      # it against that account's list when a turn starts.
       - id: advisor_model
         name: Advisor
         description: A second model that reviews the work and adds notes. It uses that model's plan usage.
-        type: enum
+        type: string
         default: "off"
         mutable: true
-        choices:
-          - value: "off"
-            name: "Off"
-          - value: anthropic/claude-opus-5-5
-            name: Claude Opus 5.5
-          - value: anthropic/claude-sonnet-5-5
-            name: Claude Sonnet 5.5
-          - value: anthropic/claude-haiku-5-5
-            name: Claude Haiku 5.5
-          - value: anthropic/claude-fable-5-2
-            name: Claude Fable 5.2
-          - value: openai-codex/gpt-6-sol
-            name: GPT-6 Sol
-          - value: openai-codex/gpt-6-astra
-            name: GPT-6 Astra
-          - value: openai-codex/gpt-6-luna
-            name: GPT-6 Luna
       - id: advisor_effort
         name: Advisor thinking
         description: How much the advisor thinks before it reviews.

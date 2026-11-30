@@ -114,12 +114,7 @@ internal fun Composer(
         ) {
             if (agent != null)
                 ComposerChip(
-                    // Agents with provider accounts name the account in place of the effort.
-                    (if (agent.accounts.isNotEmpty())
-                            listOf(agent.provider_label, agent.account_label, agent.model_label)
-                        else listOf(agent.provider_label, agent.model_label, agent.effort_label))
-                        .filter { it.isNotEmpty() }
-                        .joinToString(" · "),
+                    agentChipLabel(agent),
                     Glyph.SPARKLES,
                     Modifier.testTag("agent-chip"),
                     onClick = onAgent,
@@ -391,19 +386,9 @@ private class ComposerState(
             view.card?.lane != "review"
     /** Without the provider, for a narrow composer: "Opus · Extra high". */
     val shortAgentLabel = agent?.let {
-        (if (it.accounts.isNotEmpty()) listOf(it.account_label, it.model_label)
-            else listOf(it.model_label, it.effort_label))
-            .filter { label -> label.isNotEmpty() }
-            .joinToString(" · ")
-            .ifEmpty { it.provider_label }
+        agentChipLabel(it, withProvider = false).ifEmpty { it.provider_label }
     }
-    val agentLabel = agent?.let {
-        // Agents with provider accounts name the account in place of the effort.
-        (if (it.accounts.isNotEmpty()) listOf(it.provider_label, it.account_label, it.model_label)
-            else listOf(it.provider_label, it.model_label, it.effort_label))
-            .filter { label -> label.isNotEmpty() }
-            .joinToString(" · ")
-    }
+    val agentLabel = agent?.let(::agentChipLabel)
     val pendingTools = state?.pending_tools_summary.orEmpty()
     val hasActions = state?.can_start == true || reviewable || pendingTools.isNotEmpty()
 }
@@ -807,4 +792,27 @@ private fun FloatingChip(
             maxLines = 1,
         )
     }
+}
+
+/**
+ * The agent chip: "Claude Code · Opus · High"; where the user picks among several provider
+ * accounts, the account in place of the effort: "Claude Code · Work · Opus 5.5". Without
+ * [withProvider], for a narrow composer, the provider is left out.
+ */
+internal fun agentChipLabel(agent: AgentControlsState, withProvider: Boolean = true): String {
+    val namesAccount =
+        if (agent.model_groups.isNotEmpty()) agent.model_groups.size > 1
+        else agent.accounts.isNotEmpty()
+    return buildList {
+            if (withProvider) add(agent.provider_label)
+            if (namesAccount) {
+                add(agent.account_label)
+                add(agent.model_label)
+            } else {
+                add(agent.model_label)
+                add(agent.effort_label)
+            }
+        }
+        .filter { it.isNotEmpty() }
+        .joinToString(" · ")
 }

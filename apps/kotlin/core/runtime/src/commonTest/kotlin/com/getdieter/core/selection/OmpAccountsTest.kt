@@ -9,8 +9,8 @@ import com.getdieter.api.v1.HarnessSelection
 import com.getdieter.api.v1.ProviderOption
 import com.getdieter.api.v1.ProviderOptionChoice
 import com.getdieter.client.v1.AgentChoice
+import com.getdieter.client.v1.AgentModelChoice
 import com.getdieter.client.v1.AgentOptionChoice
-import com.getdieter.client.v1.AgentOptionKind
 import com.getdieter.core.client.ClientFailure
 import com.getdieter.core.client.agentControlsState
 import com.getdieter.core.client.choosing
@@ -278,73 +278,97 @@ class OmpAccountsTest {
 
         val off = controls(HarnessSelection("omp", sonnet))
         assertFalse(off.advisorAccountApplies)
-        assertEquals(listOf("advisor_model", "advisor_effort"), shown(off))
+        assertEquals(emptyList(), shown(off), "the advisor has its own picker")
+        val offState = agentControlsState(off)
+        assertEquals("off", offState.advisor_model)
+        assertEquals("Off", offState.advisor_label)
+        assertEquals("", offState.advisor_account_id)
+        assertTrue(offState.advisor_enabled)
+        assertEquals(
+            listOf(CLAUDE_WORK, CHATGPT_TEAM, boxLogin),
+            offState.advisor_groups.map { it.account_id },
+            "the conversation's Claude account, then the usable ChatGPT ones, the default first",
+        )
+        assertEquals(listOf(opus, sonnet), offState.advisor_groups[0].models.map { it.id }.sorted())
+        assertEquals(listOf(sol), offState.advisor_groups[1].models.map { it.id })
 
         val sameProvider = controls(advised(sonnet, opus, account = CLAUDE_WORK))
         assertFalse(sameProvider.advisorAccountApplies, "it shares the conversation's account")
-        assertEquals(listOf("advisor_model", "advisor_effort"), shown(sameProvider))
+        assertEquals(listOf("advisor_effort"), shown(sameProvider), "its thinking while it is on")
         assertEquals("", sameProvider.settledSelection.provider_options["advisor_account"])
-        assertFailsWith<ClientFailure> {
-            sameProvider.choosing(
-                AgentChoice(option = AgentOptionChoice("advisor_account", CLAUDE_WORK))
-            )
+        val sameState = agentControlsState(sameProvider)
+        assertEquals(CLAUDE_WORK, sameState.advisor_account_id)
+        assertEquals("Claude Opus 5.5 · Work", sameState.advisor_label)
+        for (id in listOf("advisor_account", "advisor_model")) assertFailsWith<ClientFailure>(id) {
+            sameProvider.choosing(AgentChoice(option = AgentOptionChoice(id, CLAUDE_WORK)))
         }
 
-        val other = controls(advised(sonnet, sol))
+        // A ChatGPT advisor runs on a ChatGPT account of its own.
+        val toSol = off.choosing(AgentChoice(advisor = AgentModelChoice(sol, boxLogin)))
+        assertEquals(sol, toSol.provider_options["advisor_model"])
+        assertEquals(boxLogin, toSol.provider_options["advisor_account"])
+        val other = off.copy(selection = toSol)
         assertTrue(other.advisorAccountApplies)
-        assertEquals(listOf(boxLogin, CHATGPT_TEAM), other.advisorAccountOptions.map { it.id })
         val state = agentControlsState(other)
-        val option = state.options.single { it.id == "advisor_account" }
-        assertEquals(AgentOptionKind.AGENT_OPTION_KIND_CHOICE, state.option_kinds[option.id])
-        assertEquals(listOf(boxLogin, CHATGPT_TEAM), option.choices.map { it.value_ })
-        assertEquals(listOf("Box login", "Team"), option.choices.map { it.name })
-        assertEquals(CHATGPT_TEAM, state.option_values[option.id], "ChatGPT's default")
+        assertEquals(sol, state.advisor_model)
+        assertEquals(boxLogin, state.advisor_account_id)
+        assertEquals("GPT-6 Sol · Box login", state.advisor_label)
+        assertEquals(listOf("advisor_effort"), shown(other))
+        assertEquals(boxLogin, state.selection?.provider_options?.get("advisor_account"))
+
+        // The provider's default is sent as none.
+        val onDefault = controls(advised(sonnet, sol))
+        assertEquals(CHATGPT_TEAM, onDefault.advisorAccount?.id)
         assertEquals(
             "",
-            state.selection?.provider_options?.get("advisor_account").orEmpty(),
-            "the default is sent as none",
+            agentControlsState(onDefault)
+                .selection
+                ?.provider_options
+                ?.get("advisor_account")
+                .orEmpty(),
         )
 
-        val chosen =
-            other.choosing(AgentChoice(option = AgentOptionChoice("advisor_account", boxLogin)))
-        assertEquals(boxLogin, chosen.provider_options["advisor_account"])
-        assertEquals(
-            boxLogin,
-            agentControlsState(other.copy(selection = chosen)).option_values["advisor_account"],
-        )
-        for (refused in listOf(web, CLAUDE_WORK, "pa_gone")) assertFailsWith<ClientFailure>(
-            refused
-        ) {
-            other.choosing(AgentChoice(option = AgentOptionChoice("advisor_account", refused)))
+        // An account Oh My Pi may not use, a Claude account other than the conversation's, a
+        // model the account does not offer, and an unknown account are refused.
+        for (refused in
+            listOf(
+                AgentModelChoice(sol, web),
+                AgentModelChoice(opus, CLAUDE_HOME),
+                AgentModelChoice(sol, CLAUDE_WORK),
+                AgentModelChoice(opus, "pa_gone"),
+            )) assertFailsWith<ClientFailure>(refused.toString()) {
+            off.choosing(AgentChoice(advisor = refused))
         }
         // Back to a Claude advisor: it shares the conversation's account again.
-        val back =
-            other
-                .copy(selection = chosen)
-                .choosing(AgentChoice(option = AgentOptionChoice("advisor_model", opus)))
+        val back = other.choosing(AgentChoice(advisor = AgentModelChoice(opus, CLAUDE_WORK)))
+        assertEquals(opus, back.provider_options["advisor_model"])
         assertEquals("", back.provider_options["advisor_account"])
+        // Off clears both.
+        val cleared = other.choosing(AgentChoice(advisor = AgentModelChoice("off", "")))
+        assertEquals("off", cleared.provider_options["advisor_model"])
+        assertEquals("", cleared.provider_options["advisor_account"])
+        assertEquals(emptyList(), shown(other.copy(selection = cleared)))
         // The implementation model moving to ChatGPT puts the ChatGPT advisor on its account.
-        val moved =
-            other.copy(selection = chosen).choosing(AgentChoice(model = sol)).provider_options
-        assertEquals("", moved["advisor_account"])
+        val moved = other.choosing(AgentChoice(model_account = AgentModelChoice(sol, CHATGPT_TEAM)))
+        assertEquals("", moved.provider_options["advisor_account"])
+        assertEquals(CHATGPT_TEAM, other.copy(selection = moved).advisorAccount?.id)
+        // A started conversation whose advisor may not change keeps it.
+        assertFalse(
+            agentControlsState(
+                    AgentControls(
+                        HarnessSelection("omp", sonnet),
+                        harnesses,
+                        enabled = false,
+                        accounts = AgentAccountRules.forMachine(providers, "box"),
+                    )
+                )
+                .advisor_enabled
+        )
 
         // The conversation's recorded advisor account of the old provider is dropped.
         val stale = controls(advised(sonnet, sol, account = CLAUDE_WORK))
         assertEquals("", stale.settledSelection.provider_options["advisor_account"])
         assertEquals(CHATGPT_TEAM, stale.advisorAccount?.id)
-
-        // Without an account to resolve, the picker offers the provider's default.
-        val none =
-            controls(
-                advised(sonnet, sol),
-                ProviderFixtures.view(account(CLAUDE_WORK, "claude", "Work", omp = true)),
-            )
-        val defaultOnly = agentControlsState(none).options.single { it.id == "advisor_account" }
-        assertEquals(
-            listOf("" to "Default account"),
-            defaultOnly.choices.map { it.value_ to it.name },
-        )
-        assertEquals("", agentControlsState(none).option_values["advisor_account"])
     }
 
     @Test

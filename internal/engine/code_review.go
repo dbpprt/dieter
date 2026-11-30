@@ -330,7 +330,7 @@ func (s *Service) runReviewer(ctx context.Context, job *codeReviewJob, directory
 	if job.adapter.Runtime == ompAdapter {
 		return "", reviewUsage{}, fault.New(fault.FailedPrecondition, "Oh My Pi cannot review yet; choose Claude Code or Codex as the reviewer")
 	}
-	selection := model.HarnessSelection{Provider: job.adapter.ID, Model: job.model.ID, AccountID: job.settings.AccountID}
+	selection := model.HarnessSelection{Provider: job.adapter.ID, Model: job.model.ID, Effort: job.review.Effort, AccountID: job.settings.AccountID}
 	auth, err := s.resolveTurnAuth(job.adapter.Runtime, &selection)
 	if err != nil {
 		return "", reviewUsage{}, err
@@ -341,7 +341,7 @@ func (s *Service) runReviewer(ctx context.Context, job *codeReviewJob, directory
 	}
 	request := harness.Request{
 		Harness: job.adapter.ID, Adapter: job.adapter.Runtime, Model: job.model.RuntimeID(), ConfiguredModel: job.model.ID,
-		ContextWindow: job.model.ContextWindow, Effort: job.review.Effort, Options: options,
+		ContextWindow: job.model.ContextWindow, Effort: selection.Effort, Options: options,
 		Prompt: prompt, Instructions: instructions,
 		SessionID: newRuntimeID("review_"), ResponseMessageID: newRuntimeID("msg_"),
 		ProjectPath: directory, RuntimeRoot: filepath.Join(s.Store.RuntimeDir(), "review-sessions"),

@@ -73,7 +73,7 @@ object ReviewerForm {
 
     /**
      * The agent pickers for [settings] over [harnesses]: agent, model and effort; provider options
-     * and accounts are not offered.
+     * accounts and the advisor are not offered.
      */
     fun agent(settings: ReviewerSettings, harnesses: List<Harness>): AgentControlsState =
         agentControlsState(AgentControls(selection(settings), harnesses))
@@ -87,6 +87,12 @@ object ReviewerForm {
                 fast_option_id = "",
                 accounts = emptyList(),
                 account_enabled = false,
+                model_groups = emptyList(),
+                advisor_groups = emptyList(),
+                advisor_model = "",
+                advisor_account_id = "",
+                advisor_label = "",
+                advisor_enabled = false,
             )
 
     /**
@@ -98,7 +104,13 @@ object ReviewerForm {
         harnesses: List<Harness>,
         choice: AgentChoice,
     ): ReviewerSettings {
-        if (choice.option != null || choice.account != null) return settings
+        if (
+            choice.option != null ||
+                choice.account != null ||
+                choice.model_account != null ||
+                choice.advisor != null
+        )
+            return settings
         val next =
             runCatching { AgentControls(selection(settings), harnesses).choosing(choice) }
                 .getOrNull() ?: return settings

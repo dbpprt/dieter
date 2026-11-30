@@ -292,8 +292,20 @@ func TestCatalogOffersManagedOMPModelsAndAdvisor(t *testing.T) {
 	if err != nil || options["advisor_model"] != "openai-codex/gpt-6-sol" || options["advisor_account"] != "pa_x" {
 		t.Fatalf("omp advisor options=%#v err=%v", options, err)
 	}
-	if _, err := ResolveOptions(adapter, map[string]string{"advisor_model": "tailscale/glm"}); err == nil {
-		t.Fatal("an unmanaged advisor model was accepted")
+	// The advisor is any Oh My Pi selector; turn admission checks it
+	// against the advisor account's models.
+	for _, option := range adapter.Options {
+		if option.ID == "advisor_model" && (option.Type != "string" || option.Default != "off" || len(option.Choices) != 0) {
+			t.Fatalf("advisor_model option = %+v", option)
+		}
+	}
+	for selector, valid := range map[string]bool{
+		"anthropic/claude-opus-4-8": true, "openai-codex/gpt-6.2-sol": true, "tailscale/glm": false,
+		"anthropic/": false, "anthropic/claude opus": false, "off": false, "openai-codex/gpt-6-sol:low": false,
+	} {
+		if ValidOMPSelector(selector) != valid {
+			t.Errorf("ValidOMPSelector(%q) = %v", selector, !valid)
+		}
 	}
 	if _, err := ResolveOptions(adapter, map[string]string{"advisor": "true"}); err == nil {
 		t.Fatal("the removed boolean advisor option was accepted")

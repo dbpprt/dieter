@@ -8,7 +8,22 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- **The model picker shows each account's own models.** Claude Code, Codex and
+  Oh My Pi list the models each provider account offers, as Claude Code and
+  Codex list them for that login, instead of a fixed list. Claude Code now
+  offers Haiku and the earlier Opus, Sonnet and Fable versions; Oh My Pi gets
+  GPT-6.1 and 6.2 and every Claude model your plan includes.
+  - Models are grouped by account, with each account's plan and usage left.
+    Choosing a model chooses its account; the separate account menu is gone.
+    Earlier versions sit under **Older models**.
+  - Oh My Pi's **Advisor** menu is grouped the same way.
+  - A model without a thinking setting, such as Haiku 4.5, offers only the
+    default.
+  - `dieter provider models ACCOUNT [--refresh]` prints an account's models;
+    `dieter harness list` shows them per account. See
+    [Providers › Models](https://getdieter.com/docs/providers/#models).
 
 ## 0.7.463
 

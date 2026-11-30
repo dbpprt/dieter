@@ -278,7 +278,6 @@ func (s *Service) resumeOrphanedTurn(ref string) error {
 	// process. The locked model and effort were validated when the conversation
 	// was created, so recovery must trust those persisted values rather than
 	// rejecting a live continuation against the smaller release fallback list.
-	effort := selection.Effort
 	providerOptions, err := harness.ResolveOptionsForModel(adapter, configuredModel.ID, selection.ProviderOptions)
 	if err != nil {
 		return err
@@ -377,6 +376,9 @@ func (s *Service) resumeOrphanedTurn(ref string) error {
 		close(done)
 		return err
 	}
+	// The persisted effort, or none for a model without an effort setting on
+	// its account.
+	effort := selection.Effort
 	if adapter.Runtime == ompAdapter {
 		providerOptions = withOMPAdvisorAccount(providerOptions, selection.ProviderOptions[ompAdvisorAccountOption])
 	}

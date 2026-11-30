@@ -26,6 +26,10 @@ type Adapter struct {
 	Options      []ProviderOption `json:"options,omitempty" yaml:"options,omitempty"`
 	Capabilities []Capability     `json:"capabilities,omitempty" yaml:"capabilities,omitempty"`
 	Models       []Model          `json:"models" yaml:"models"`
+	// AccountModels are the models of each provider account signed in on
+	// this machine that this harness runs on (claude-code, codex, omp);
+	// computed, never configured.
+	AccountModels []AccountModels `json:"accountModels,omitempty" yaml:"-"`
 }
 
 type registry struct {
@@ -74,6 +78,14 @@ type Catalog struct {
 	discoverProvider func(context.Context, string) ([]Model, error)
 	runDiscovery     func(context.Context, string, ...string) ([]byte, error)
 	runDSHDiscovery  func(context.Context) ([]byte, error)
+
+	// accountModels lists the provider accounts' native models
+	// (Environment.AccountModels, SetAccountModels).
+	accountsMu    sync.RWMutex
+	accountModels func() []AccountModels
+	// omp is Oh My Pi's offline model catalog, which limits the account
+	// models Oh My Pi is offered.
+	omp ompCatalog
 }
 
 // NewCatalog loads the configured registry. An empty options.Path uses the
@@ -103,6 +115,10 @@ func NewCatalog(options CatalogOptions) (*Catalog, error) {
 	c.discoverProvider = c.discoverModels
 	c.runDiscovery = c.runDiscoveryCommand
 	c.runDSHDiscovery = c.runDSHDiscoveryCommand
+	c.accountModels = options.Environment.AccountModels
+	if !options.Static {
+		c.omp.fetch = c.computeOMPCatalog
+	}
 	return c, nil
 }
 
@@ -308,6 +324,7 @@ func (c *Catalog) Adapters() []Adapter {
 		items[index] = cloneAdapter(item)
 	}
 	c.mu.RUnlock()
+	c.mergeAccountModels(items)
 	if c.mock {
 		items = append(items, Adapter{
 			ID: "mock", Name: "Mock", Runtime: "mock", DefaultModel: "mock",
@@ -325,14 +342,8 @@ func cloneAdapter(adapter Adapter) Adapter {
 		adapter.Options[index].Choices = append([]ProviderOptionChoice(nil), adapter.Options[index].Choices...)
 		adapter.Options[index].Models = append([]string(nil), adapter.Options[index].Models...)
 	}
-	adapter.Models = append([]Model(nil), adapter.Models...)
-	for index := range adapter.Models {
-		adapter.Models[index].Efforts = append([]string(nil), adapter.Models[index].Efforts...)
-		if adapter.Models[index].RuntimeModel != nil {
-			value := *adapter.Models[index].RuntimeModel
-			adapter.Models[index].RuntimeModel = &value
-		}
-	}
+	adapter.Models = cloneModels(adapter.Models)
+	adapter.AccountModels = cloneAccountModels(adapter.AccountModels)
 	if adapter.Effort != nil {
 		effort := *adapter.Effort
 		effort.Options = append([]EffortOption(nil), effort.Options...)
@@ -423,6 +434,26 @@ func ValidateOptionUpdate(adapter Adapter, current, next map[string]string) erro
 	return nil
 }
 
+// AdapterRuntime returns a harness's adapter runtime without building the
+// whole catalog (no account models), for callers that check many cards.
+func (c *Catalog) AdapterRuntime(id string) (string, bool) {
+	if c.mock && id == "mock" {
+		return "mock", true
+	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	source := c.configured
+	if len(c.discovered) > 0 {
+		source = c.discovered
+	}
+	for _, adapter := range source {
+		if adapter.ID == id {
+			return adapter.Runtime, true
+		}
+	}
+	return "", false
+}
+
 func (c *Catalog) ResolveAdapter(id string) (Adapter, bool) {
 	for _, adapter := range c.Adapters() {
 		if adapter.ID == id {
@@ -461,6 +492,11 @@ func ResolveEffort(adapter Adapter, configuredModel Model, effort string) (strin
 		return "", nil
 	}
 	if effort == "" {
+		return "", nil
+	}
+	// A model without an effort setting runs at the provider's own default,
+	// whatever an older client offered for it.
+	if configuredModel.NoEffort {
 		return "", nil
 	}
 	if adapter.Effort == nil {

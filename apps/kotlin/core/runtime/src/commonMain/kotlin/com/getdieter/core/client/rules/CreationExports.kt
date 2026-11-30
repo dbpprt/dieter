@@ -128,7 +128,9 @@ object CreationExports {
                 choice.model != null ||
                 choice.effort != null ||
                 choice.option != null ||
-                choice.account != null
+                choice.account != null ||
+                choice.model_account != null ||
+                choice.advisor != null
         val next =
             if (chosen) runCatching { controls.choosing(choice) }.getOrDefault(start) else start
         return agentControlsState(controls.copy(selection = next))

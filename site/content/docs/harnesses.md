@@ -34,10 +34,12 @@ dieter --machine MACHINE_ID harness list --format jsonl
 ```
 
 The catalog is loaded from the selected execution owner and is
-machine-specific. Oh My Pi offers a fixed list of Claude and ChatGPT models
-that run on your provider accounts; see [Oh My Pi](#oh-my-pi). Codex models
-follow the installed CLI's live catalog; when discovery is unavailable, a
-bundled fallback list applies.
+machine-specific. Claude Code, Codex and Oh My Pi also list the models of each
+[provider account](/docs/providers/#models) signed in on that machine, as the
+provider lists them for that login (`dieter harness list --account LABEL`,
+`dieter provider models LABEL`); a turn on an account runs only those. Codex
+models otherwise follow the installed CLI's live catalog; when discovery is
+unavailable, a bundled fallback list applies.
 DSH models are discovered from its standard ACP session options. A successful
 prior catalog is retained through transient refresh failures.
 
@@ -103,16 +105,18 @@ Code and Codex, and Dieter manages its setup: Dieter chooses the models and
 accounts, and OMP keeps its sessions in `DIETER_HOME/omp/agent` on the
 execution machine.
 
-**Models.** Claude Opus 5.5, Claude Sonnet 5.5 (the default), Claude Haiku 5.5
-and Claude Fable 5.2 run on Claude accounts. GPT-6 Sol, GPT-6 Astra and GPT-6
-Luna run on ChatGPT accounts. Thinking goes from Low to Max. Model, thinking and
-account can change between messages, also from a Claude model to a GPT model
-and back.
+**Models.** Claude models run on Claude accounts, GPT models on ChatGPT
+accounts. Each account offers the models on [its list](/docs/providers/#models)
+that Oh My Pi knows (Dieter asks the pinned Oh My Pi once per release, offline).
+Until a machine has read an account's list, Claude Opus 5.5, Claude Sonnet 5.5
+(the default), Claude Haiku 5.5, Claude Fable 5.2, GPT-6 Sol, GPT-6 Astra and
+GPT-6 Luna apply. Thinking goes from Low to Max. Model, thinking and account can
+change between messages, also from a Claude model to a GPT model and back.
 
-**Account.** The **Account** picker follows the chosen model: it lists the
-Claude accounts for a Claude model and the ChatGPT accounts for a GPT model,
-and choosing a model of the other provider switches to that provider's default
-account. It offers only accounts OMP may use:
+**Account.** The **Model** menu groups the models by account, Claude accounts
+first, then ChatGPT accounts, so choosing a model also chooses its account and
+provider (see [Choose the account for a chat](/docs/providers/#choose-the-account-for-a-chat)).
+It shows only accounts OMP may use:
 
 - **Claude:** accounts with **Allow Oh My Pi to use this login** turned on.
   Read [Oh My Pi access](/docs/providers/#oh-my-pi-access) first: Anthropic
@@ -120,29 +124,29 @@ account. It offers only accounts OMP may use:
 - **ChatGPT:** accounts that use **Codex sign-in**, or the machine's own Codex
   login. **Continue with ChatGPT** accounts and API keys don't work with OMP.
 
-Without such an account the picker says what to do, for example **Allow Oh My
+Without such an account the menu says what to do, for example **Allow Oh My
 Pi to use a Claude login in Settings › Providers.**
 
 **Advisor.** OMP's advisor is a second model that reviews the agent's work
 when it finishes and gives it notes, which the agent waits for and can act on.
 The agent settings in every app offer:
 
-| Setting              | Values                                                  | CLI option        |
-| -------------------- | ------------------------------------------------------- | ----------------- |
-| **Advisor**          | Off (default), or one of the seven models above         | `advisor_model`   |
-| **Advisor thinking** | Low, Medium (default), High, Extra high, Max            | `advisor_effort`  |
-| **Advisor account**  | an account of the advisor's provider (an ID in the CLI) | `advisor_account` |
+| Setting              | Values                                                       | CLI option                         |
+| -------------------- | ------------------------------------------------------------ | ---------------------------------- |
+| **Advisor**          | Off (default), or a model, grouped by account like **Model** | `advisor_model`, `advisor_account` |
+| **Advisor thinking** | Low, Medium (default), High, Extra high, Max; while on       | `advisor_effort`                   |
 
-An advisor from the same provider as the model runs on the conversation's
-account. **Advisor account** matters only for an advisor from the other
-provider; without a choice, that provider's default account is used. All three
-can change between messages. The advisor uses its own model's plan usage, so it
+Choosing an advisor model chooses its account. For a model of the
+conversation's own provider, only the conversation's account is offered,
+because OMP holds one login per provider. In the CLI, `advisor_account` matters
+only for an advisor from the other provider; without it, that provider's
+default account is used. All of these can change between messages. The advisor uses its own model's plan usage, so it
 adds to that account's windows.
 
 **What Dieter no longer uses.** Dieter's OMP turns ignore Oh My Pi's own setup
 on the machine: `~/.omp`, `OMP_PROFILE`, logins made with `omp login`, and the
 models, providers and settings in OMP's `config.yml` and `models.yml`. Only the
-models above are offered. An `omp` you run yourself keeps using `~/.omp`. An OMP
+models described above are offered. An `omp` you run yourself keeps using `~/.omp`. An OMP
 conversation started before this change continues in a new OMP session: its
 history stays visible in Dieter, but the agent doesn't receive the earlier
 context and asks for details it needs.

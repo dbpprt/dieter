@@ -355,10 +355,11 @@ func (s *Service) SubmitCardPartsWithSelection(ref string, parts []model.UIMessa
 }
 
 // resolveTurnAuth resolves the provider accounts a Claude Code, Codex or Oh
-// My Pi turn runs on. An Oh My Pi turn also records its advisor's account in
-// the selection's advisor_account option. Without an accounts engine (tests
-// with injected runners, tools) turns keep the adapters' own credentials;
-// other adapters have no accounts.
+// My Pi turn runs on and holds the turn to the models those accounts offer
+// here (checkTurnModels). An Oh My Pi turn also records its advisor's
+// account in the selection's advisor_account option. Without an accounts
+// engine (tests with injected runners, tools) turns keep the adapters' own
+// credentials; other adapters have no accounts.
 func (s *Service) resolveTurnAuth(adapterRuntime string, selection *model.HarnessSelection) (accounts.TurnAuth, error) {
 	switch adapterRuntime {
 	case "claude-code", "codex", ompAdapter:
@@ -371,11 +372,21 @@ func (s *Service) resolveTurnAuth(adapterRuntime string, selection *model.Harnes
 	ctx, cancel := context.WithTimeout(context.Background(), turnAuthTimeout)
 	defer cancel()
 	if adapterRuntime != ompAdapter {
-		return s.Accounts.ResolveTurn(ctx, adapterRuntime, selection.AccountID)
+		auth, err := s.Accounts.ResolveTurn(ctx, adapterRuntime, selection.AccountID)
+		if err != nil {
+			return accounts.TurnAuth{}, err
+		}
+		if err := s.checkTurnModels(selection, auth.AccountID, ""); err != nil {
+			return accounts.TurnAuth{}, err
+		}
+		return auth, nil
 	}
 	options := selection.ProviderOptions
 	turn, err := s.Accounts.ResolveOMPTurn(ctx, selection.Model, selection.AccountID, options[ompAdvisorModelOption], options[ompAdvisorAccountOption])
 	if err != nil {
+		return accounts.TurnAuth{}, err
+	}
+	if err := s.checkTurnModels(selection, turn.AccountID, turn.AdvisorAccountID); err != nil {
 		return accounts.TurnAuth{}, err
 	}
 	selection.ProviderOptions = withOMPAdvisorAccount(options, turn.AdvisorAccountID)

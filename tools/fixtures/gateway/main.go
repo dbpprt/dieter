@@ -301,6 +301,11 @@ func run(address, home, offlineTrigger, daemonRestartTrigger, directRoute, mailR
 		// turns complete without real provider credentials.
 		catalog := harness.StaticCatalog(true)
 		providers := providerAccounts.forStore(fixtureData, trusts[fixtureData])
+		// The seeded accounts' model lists (the fixture backend's), grouped
+		// per account in GetHarnesses; Oh My Pi's come from a fixed offline
+		// catalog instead of running Oh My Pi.
+		catalog.SetAccountModels(providers.ModelLists)
+		catalog.SetOMPModelCatalog(fixtureOMPCatalog)
 		application := engine.NewWithOptions(fixtureData, engine.Options{Runner: runner, Catalog: catalog, MinimumFreeBytes: &noDiskReserve, Accounts: providers})
 		value := api.NewWithOptions(fixtureData, logger, api.Options{
 			Runner:           runner,

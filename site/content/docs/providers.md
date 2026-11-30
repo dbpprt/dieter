@@ -122,13 +122,26 @@ account of its own.
 
 ## Choose the account for a chat
 
-When you create a task, chat or schedule, the **Account** menu next to
-**Provider** (Mac) or the **Account** row in the agent settings (iPhone, iPad
-and Android) lists the accounts of the chosen provider. Each shows whether it
-can run on the machine that will do the work: signed in, not signed in there,
-sign-in expired, or machine offline, and you can't send until the chosen
-account is ready. The Mac conversation header and the mobile composer show the
-account in use.
+Claude Code, Codex and Oh My Pi pick the account and the model together. The
+**Model** menu (Mac) or **Model** row in the agent settings (iPhone, iPad and
+Android) groups the models by account:
+
+```
+Work · Claude Ultra · 62% left    Opus 5.5 ✓  Fable 5.2  Sonnet 5.5  Haiku 5.5  ▸ Older models
+Personal · ChatGPT Pro · 80% left GPT-6.2 Sol  GPT-6.2 Astra  …                  ▸ Older models
+```
+
+- Each group is one account with the models it offers on the machine that will
+  do the work ([Models](#models)), current models first and earlier versions
+  under **Older models**. Its header shows the plan and how much usage is left.
+- Choosing a model chooses its account. There is no separate account menu.
+- An account that can't run there stays listed, greyed out, with the reason:
+  not signed in there, sign-in expired, or machine offline. You can't send
+  until the chosen account is ready.
+- With a single account, the menu shows just its models; the composer shows the
+  account only when you have more than one.
+
+The Mac conversation header and the mobile composer show the account in use.
 
 If you don't choose, Dieter uses, in this order:
 
@@ -139,11 +152,10 @@ If you don't choose, Dieter uses, in this order:
 Each provider has one default; set it on the Providers page. The apps also
 remember the account you last chose per provider for new work.
 
-**Oh My Pi** takes the account of its model's provider: a Claude account for a
-Claude model, a ChatGPT account for a GPT model. The menu lists only accounts
-Oh My Pi may use, and choosing a model of the other provider switches to that
-provider's account. An advisor on the other provider has its own **Advisor
-account**; see [Oh My Pi](/docs/harnesses/#oh-my-pi).
+**Oh My Pi** shows the Claude and ChatGPT accounts it may use in one menu, so
+choosing a GPT model under a ChatGPT account also switches the conversation to
+that provider. The **Advisor** menu is grouped the same way, plus **Off**; see
+[Oh My Pi](/docs/harnesses/#oh-my-pi).
 
 **Switching.** You can choose another account of the same provider before any
 message. The next turn runs on it and continues the same conversation, with
@@ -191,6 +203,18 @@ Every account shows its plan usage as the provider reports it:
 
 Usage can be stale or missing, for example while no machine with the account
 is online.
+
+## Models
+
+Each account offers the models its plan includes, as the provider's own tool
+lists them for that login: Claude Code's model list, or Codex's. A machine
+where the account is signed in reads the list with its usage, at most hourly
+and right after a sign-in, and keeps it on that machine only. A turn on an
+account runs only a model on its list there, with that model's own thinking
+levels; a model without a thinking setting, such as Haiku 4.5, runs at the
+provider's default. Oh My Pi offers each account's models that it can run.
+Until a machine has read an account's list, the agent's own model list
+applies. If a refresh fails, the last list stays, marked stale.
 
 ## Logins and keys already on a machine
 
@@ -317,14 +341,15 @@ dieter provider omp-access Work off
 dieter provider exclude Personal                     # leave it out of summaries
 dieter provider include Personal
 dieter provider usage --refresh
+dieter provider models Work --refresh                # the models Work offers here
 dieter provider reset Personal --confirm RESET       # spend a ChatGPT reset credit
 dieter provider remove Personal --confirm REMOVE
 ```
 
 `ACCOUNT` is an account ID (`pa_…`) or a unique label. `add`, `rename`,
 `include`, `exclude`, `default`, `omp-access` and `remove` change the account
-on every machine. `login`, `logout`, `check`, `usage --refresh` and `reset` act
-on one machine: this one, or the one global `--machine` names.
+on every machine. `login`, `logout`, `check`, `usage --refresh`, `models` and
+`reset` act on one machine: this one, or the one global `--machine` names.
 
 `provider login` prints the page to open and, for ChatGPT, the device code,
 then waits. For a Claude code it prompts on the terminal without echo, and it

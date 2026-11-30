@@ -269,10 +269,8 @@ func (s *Service) cliWord() string {
 
 func (s *Service) adapterRuntime(provider string) string {
 	if s.app != nil && s.app.Catalog != nil {
-		for _, adapter := range s.app.Catalog.Adapters() {
-			if adapter.ID == provider {
-				return adapter.Runtime
-			}
+		if runtime, ok := s.app.Catalog.AdapterRuntime(provider); ok {
+			return runtime
 		}
 	}
 	return provider

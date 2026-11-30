@@ -1,4 +1,6 @@
 # Native picker callbacks apply promptly and keep working after changing agents.
+# The model picker groups models by provider account (the fixture's Claude
+# "Work" and ChatGPT "Personal"), with earlier versions under "Older models".
 appId: ${APP_ID}
 name: Agent and model pickers
 tags: [full]
@@ -19,9 +21,17 @@ tags: [full]
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: model-form-opened
+# The form opens with the prompt focused and Android's keyboard up; Maestro
+# counts rows behind it as visible, so close it first.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
 - scrollUntilVisible:
     element:
       id: picker-agent
+    centerElement: true
 - tapOn:
     id: picker-agent
     waitToSettleTimeoutMs: 500
@@ -41,21 +51,48 @@ tags: [full]
 - scrollUntilVisible:
     element:
       id: picker-model
+    centerElement: true
 - tapOn:
     id: picker-model
     waitToSettleTimeoutMs: 500
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: model-choices
+- assertVisible: "Work( · .*)?"
 - tapOn:
-    text: "Opus"
+    text: "Haiku 5.5"
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
       id: picker-model
       containsChild:
-        text: "Opus"
+        text: "Haiku 5.5"
     timeout: 20000
+- tapOn:
+    id: picker-model
+    waitToSettleTimeoutMs: 500
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    text: "Older models"
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: model-older-choices
+- tapOn:
+    text: "Opus 4.8"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible:
+      id: picker-model
+      containsChild:
+        text: "Opus 4.8"
+    timeout: 20000
+# The taller model dialog leaves the form scrolled with the Agent row under
+# the top bar, where a tap would focus a text field instead; bring it back.
+- scrollUntilVisible:
+    element:
+      id: picker-agent
+    direction: UP
+    centerElement: true
 - tapOn:
     id: picker-agent
     waitToSettleTimeoutMs: 500
@@ -75,8 +112,9 @@ tags: [full]
     waitToSettleTimeoutMs: 500
 - waitForAnimationToEnd:
     timeout: 2000
+- assertVisible: "Personal( · .*)?"
 - tapOn:
-    text: "GPT-6 Astra"
+    text: "GPT-6.2 Astra"
     waitToSettleTimeoutMs: 500
 - takeScreenshot: model-picker-recovered
 - tapOn:
@@ -91,5 +129,5 @@ tags: [full]
 - assertVisible:
     id: picker-model
     containsChild:
-      text: "GPT-6 Astra"
+      text: "GPT-6.2 Astra"
 - takeScreenshot: model-picker-remembered

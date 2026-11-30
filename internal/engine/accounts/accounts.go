@@ -194,6 +194,9 @@ type Service struct {
 	// renderMu guards the rendered Codex config's source stamp.
 	renderMu     sync.Mutex
 	renderedFrom string
+	// modelsMu guards this machine's account model lists.
+	modelsMu sync.Mutex
+	models   modelState
 
 	wake chan struct{}
 }
@@ -220,8 +223,9 @@ func New(opts Options) (*Service, error) {
 		opts: opts, store: opts.Store, now: opts.Clock, log: opts.Logger,
 		ctx: ctx, cancel: cancel,
 		sessions: map[string]*session{}, locks: map[string]*sync.Mutex{},
-		bg:   newBackground(),
-		wake: make(chan struct{}, 1),
+		bg:     newBackground(),
+		models: modelState{lists: map[string]*modelsFile{}, forced: map[string]bool{}},
+		wake:   make(chan struct{}, 1),
 	}
 	service.backend = opts.Backend
 	if service.backend == nil {

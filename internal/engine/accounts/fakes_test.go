@@ -237,6 +237,30 @@ func fakeCodex(args []string) int {
 				},
 				"rateLimitResetCredits": map[string]any{"availableCount": 2},
 			})
+		case "model/list":
+			// Two pages; the no-model-list scenario has no such method.
+			if strings.Contains(scenario, "no-model-list") {
+				send(map[string]any{"id": request.ID, "error": map[string]any{"code": -32601, "message": "unknown method model/list"}})
+				continue
+			}
+			var params struct {
+				Cursor        string `json:"cursor"`
+				IncludeHidden bool   `json:"includeHidden"`
+			}
+			_ = json.Unmarshal(request.Params, &params)
+			_ = os.WriteFile(filepath.Join(home, "model-list-"+strconv.FormatBool(params.IncludeHidden)+"-"+params.Cursor), request.Params, 0o600)
+			efforts := []map[string]any{{"reasoningEffort": "low", "description": "Fast"}, {"reasoningEffort": "high", "description": "Deep"}}
+			if params.Cursor == "" {
+				next := "page-2"
+				reply(map[string]any{"nextCursor": next, "data": []map[string]any{
+					{"id": "gpt-6.2-sol", "model": "gpt-6.2-sol", "displayName": "GPT-6.2 Sol", "description": "Frontier", "hidden": false, "isDefault": true, "defaultReasoningEffort": "low", "supportedReasoningEfforts": efforts},
+					{"id": "gpt-6-sol", "model": "gpt-6-sol", "displayName": "GPT-6 Sol", "hidden": false, "isDefault": false, "defaultReasoningEffort": "high", "supportedReasoningEfforts": efforts},
+				}})
+				continue
+			}
+			reply(map[string]any{"nextCursor": nil, "data": []map[string]any{
+				{"id": "gpt-6.2-astra", "model": "gpt-6.2-astra", "displayName": "GPT-6.2 Astra", "hidden": false, "isDefault": false, "defaultReasoningEffort": "low", "supportedReasoningEfforts": efforts},
+			}})
 		case "account/rateLimitResetCredit/consume":
 			_ = os.WriteFile(filepath.Join(home, "consume.json"), request.Params, 0o600)
 			reply(map[string]any{"outcome": "reset"})

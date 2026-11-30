@@ -430,6 +430,7 @@ func (s *Service) cleanup(ctx context.Context) {
 			s.log.Warn("could not remove a provider account's files", "account", id, "error", err)
 			continue
 		}
+		s.forgetModels(id)
 		if ownLogin[id] {
 			if err := s.store.KV.DeleteProviderLogin(id, daemon); err != nil {
 				s.log.Warn("could not remove a provider login record", "account", id, "error", err)

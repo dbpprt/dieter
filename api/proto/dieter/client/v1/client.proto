@@ -754,7 +754,19 @@ message AgentChoice {
     AgentOptionChoice option = 4;
     // A provider account ID (AgentControlsState.accounts).
     string account = 5;
+    // A model and the account it runs on (AgentControlsState.model_groups):
+    // picking a model in an account's group picks both.
+    AgentModelChoice model_account = 6;
+    // Oh My Pi's advisor (AgentControlsState.advisor_groups): a model and
+    // its account, or model "off".
+    AgentModelChoice advisor = 7;
   }
+}
+
+// A model in a provider account's group.
+message AgentModelChoice {
+  string model = 1;
+  string account_id = 2;
 }
 
 // A provider option's new value.
@@ -776,6 +788,9 @@ message AgentPickerItem {
   string id = 1;
   // The catalog's name, else the ID.
   string name = 2;
+  // A model's description from its provider, e.g. "For your toughest
+  // challenges"; empty otherwise.
+  string detail = 3;
 }
 
 // Agent pickers as the core resolves them.
@@ -841,6 +856,41 @@ message AgentControlsState {
   // may use, e.g. "Allow Oh My Pi to use a Claude login in Settings ›
   // Providers."; empty otherwise.
   string account_hint = 24;
+  // The model picker grouped by provider account, for agents with accounts
+  // (Claude Code, Codex, Oh My Pi): each usable account with the models it
+  // offers on the target machine. Picking a model picks its account
+  // (AgentChoice.model_account), so pickers show no separate account picker
+  // while this is set. Empty for agents without accounts, which use `models`.
+  repeated AgentModelGroup model_groups = 25;
+  // Oh My Pi's advisor picker: "Off" (advisor_model "off") plus groups like
+  // model_groups; empty for other agents. advisor_effort stays an option.
+  repeated AgentModelGroup advisor_groups = 26;
+  // The advisor's model, "off" when it has none, and its account.
+  string advisor_model = 27;
+  string advisor_account_id = 28;
+  // "Off", or the model and account: "Opus 5.5 · Work".
+  string advisor_label = 29;
+  bool advisor_enabled = 30;
+}
+
+// One provider account's models in a model picker.
+message AgentModelGroup {
+  string account_id = 1;
+  // "Work".
+  string label = 2;
+  // The plan and how much usage is left: "Claude Ultra · 62% left".
+  string detail = 3;
+  // Signed in on the target machine.
+  bool ready = 4;
+  // Why it is not ready, e.g. "Not signed in on box"; empty when ready.
+  string reason = 5;
+  bool is_default = 6;
+  // Current models, in the provider's order.
+  repeated AgentPickerItem models = 7;
+  // Earlier versions, which pickers fold under "Older models".
+  repeated AgentPickerItem older_models = 8;
+  // "Model list may be out of date" after a failed refresh; empty otherwise.
+  string note = 9;
 }
 
 // One entry of an account picker.

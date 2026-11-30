@@ -205,7 +205,7 @@ func TestOMPClaudeTokenRefreshesThroughClaudeCode(t *testing.T) {
 // stuckClaude is a fixture backend whose Claude Code cannot refresh.
 type stuckClaude struct{ *FixtureBackend }
 
-func (b stuckClaude) ProbeClaudeUsage(_ context.Context, configDir string) (ClaudeProbe, error) {
+func (b stuckClaude) ProbeClaudeUsage(_ context.Context, configDir string, _ bool) (ClaudeProbe, error) {
 	b.record("ProbeClaudeUsage:" + configDir)
 	return ClaudeProbe{}, errors.New("Claude Code could not reach Anthropic")
 }

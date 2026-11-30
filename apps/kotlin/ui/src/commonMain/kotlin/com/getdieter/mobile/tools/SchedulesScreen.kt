@@ -510,7 +510,7 @@ private fun ScheduleEditor(store: MobileStore, scheduleId: String, onDismiss: ()
         }
         SectionHeader("Agent")
         AgentSettings(preview.agent) { choice ->
-            if (choice.account != null) accountChosen = true
+            if (choice.account != null || choice.model_account != null) accountChosen = true
             else if (choice.provider != null) accountChosen = false
             store.creation.update(store.creation.intent.value, choice)
         }

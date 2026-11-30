@@ -126,11 +126,18 @@ response before the local credential is saved can be retried; do not guess
 whether the server committed or edit `identity.json` or gateway SQLite.
 Different keys or accounts require a separate audited recovery process.
 
-`dieter harness list` returns the selected machine's catalog. Oh My Pi (`omp`)
-has a fixed list of managed models and no discovery: `anthropic/claude-opus-5-5`,
-`anthropic/claude-sonnet-5-5` (default), `anthropic/claude-haiku-5-5` and
-`anthropic/claude-fable-5-2` run on Claude accounts; `openai-codex/gpt-6-sol`,
-`openai-codex/gpt-6-astra` and `openai-codex/gpt-6-luna` on ChatGPT accounts.
+`dieter harness list` returns the selected machine's catalog, with each
+signed-in provider account's own models per harness (`accountModels`;
+`--account ID|LABEL` narrows it); `dieter provider models ACCOUNT` shows one
+account's. A turn on an account runs only a model on its list there (refused
+with "MODEL isn't available to ACCOUNT; choose another model"). Oh My Pi
+(`omp`) offers each account's models it knows, as `anthropic/<model>` (Claude
+accounts) and `openai-codex/<model>` (ChatGPT accounts); `advisor_model` is
+`off` or such a selector from the advisor account's list. Before a machine has
+an account's list, OMP's fallback is `anthropic/claude-opus-5-5`,
+`anthropic/claude-sonnet-5-5` (default), `anthropic/claude-haiku-5-5`,
+`anthropic/claude-fable-5-2`, `openai-codex/gpt-6-sol`,
+`openai-codex/gpt-6-astra` and `openai-codex/gpt-6-luna`.
 Dieter's OMP turns use `DIETER_HOME/omp/agent` and ignore `~/.omp`,
 `OMP_PROFILE`, `omp login` logins and OMP's own `config.yml`/`models.yml`; an
 OMP conversation from before that continues in a new OMP session without the
@@ -152,6 +159,7 @@ Read them with:
 dieter provider list                         # accounts, each machine's state, usage
 dieter provider list --format json
 dieter provider usage [ACCOUNT]
+dieter provider models ACCOUNT [--format json]   # its models per harness here
 dieter --machine <machine-id> provider list
 ```
 

@@ -222,6 +222,55 @@ func TestExecCodexTokenRefreshUsageResetAndSignOut(t *testing.T) {
 	}
 }
 
+// A usage refresh also reads the login's models: every page of
+// model/list, with context windows from the home's models_cache.json, or
+// that cache alone when Codex cannot list them.
+func TestExecCodexModelList(t *testing.T) {
+	t.Parallel()
+	cache := `{"models":[
+		{"slug":"gpt-6.2-sol","display_name":"GPT-6.2 Sol","visibility":"list","context_window":500000,"default_reasoning_level":"low","supported_reasoning_levels":[{"effort":"low"},{"effort":"high"}]},
+		{"slug":"gpt-6-sol","display_name":"GPT-6 Sol","visibility":"list","context_window":272000,"default_reasoning_level":"high","supported_reasoning_levels":[{"effort":"high"}]},
+		{"slug":"gpt-internal","display_name":"Internal","visibility":"hide","context_window":1}]}`
+	for _, scenario := range []string{"", "no-model-list"} {
+		t.Run(strings.TrimPrefix(scenario+"/list", "/"), func(t *testing.T) {
+			t.Parallel()
+			h := execHarness(t, scenario)
+			ctx := context.Background()
+			chat := h.create(t, ProviderChatGPT, "Chat", "")
+			login, _ := h.svc.StartLogin(ctx, chat.ID, "")
+			if final := waitLogin(t, h.svc, login.ID); final.Phase != PhaseSucceeded {
+				t.Fatalf("final = %+v", final)
+			}
+			home := h.svc.codexAuthDir(chat.ID)
+			must(t, os.WriteFile(filepath.Join(home, "models_cache.json"), []byte(cache), 0o600))
+			if _, err := h.svc.RefreshUsage(ctx, chat.ID); err != nil {
+				t.Fatal(err)
+			}
+			lists := h.svc.ModelLists()
+			if len(lists) != 1 {
+				t.Fatalf("lists = %+v", lists)
+			}
+			list := lists[0]
+			if scenario == "no-model-list" {
+				if list.DefaultModel != "" || strings.Join(modelIDs(list.Models, nil), " ") != "gpt-6.2-sol gpt-6-sol" || list.Models[1].ContextWindow != 272000 || !list.Models[1].Older {
+					t.Fatalf("cached list = %+v", list)
+				}
+				return
+			}
+			if list.DefaultModel != "gpt-6.2-sol" || strings.Join(modelIDs(list.Models, nil), " ") != "gpt-6.2-sol gpt-6-sol gpt-6.2-astra" ||
+				list.Models[0].ContextWindow != 500000 || list.Models[0].DefaultEffort != "low" || strings.Join(list.Models[0].Efforts, ",") != "low,high" ||
+				list.Models[0].Description != "Frontier" || !list.Models[1].Older || list.Models[2].Older || list.Models[2].ContextWindow != 0 {
+				t.Fatalf("listed models = %+v", list)
+			}
+			for _, page := range []string{"model-list-false-", "model-list-false-page-2"} {
+				if _, err := os.Stat(filepath.Join(home, page)); err != nil {
+					t.Fatalf("model/list page %q was not requested without hidden models: %v", page, err)
+				}
+			}
+		})
+	}
+}
+
 // fakeOpenAI is an authorization server for Sign in with ChatGPT.
 type fakeOpenAI struct {
 	mu        sync.Mutex

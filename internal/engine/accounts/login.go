@@ -404,6 +404,8 @@ func (s *Service) completeLogin(ctx context.Context, sess *session, update Login
 		return
 	}
 	s.markChecked(login.AccountID)
+	// The login's model list may differ from the last one's: fetch it now.
+	s.markModelsDue(login.AccountID)
 	s.audit(login.AccountID, "sign_in", "succeeded")
 	sess.update(func(login *Login) { login.Identity = verified })
 	sess.finish(PhaseSucceeded, "", "")

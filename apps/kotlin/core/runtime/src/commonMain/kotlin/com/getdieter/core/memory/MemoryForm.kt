@@ -103,7 +103,8 @@ object MemoryForm {
 
     /**
      * The agent pickers for [settings] over [harnesses]: agent, model, effort and the provider
-     * accounts in [accounts] (judged on the machine that dreams); provider options are not offered.
+     * accounts in [accounts] (judged on the machine that dreams) as separate pickers; provider
+     * options and the advisor are not offered.
      */
     fun agent(
         settings: MemorySettings,
@@ -120,6 +121,12 @@ object MemoryForm {
                 fast_mode = false,
                 fast_option_id = "",
                 account_blocked = false,
+                model_groups = emptyList(),
+                advisor_groups = emptyList(),
+                advisor_model = "",
+                advisor_account_id = "",
+                advisor_label = "",
+                advisor_enabled = false,
             )
 
     /**
@@ -132,7 +139,7 @@ object MemoryForm {
         choice: AgentChoice,
         accounts: AgentAccounts = AgentAccounts(),
     ): MemorySettings {
-        if (choice.option != null) return settings
+        if (choice.option != null || choice.advisor != null) return settings
         val next =
             runCatching {
                 AgentControls(selection(settings), harnesses, accounts = accounts).choosing(choice)
@@ -145,7 +152,7 @@ object MemoryForm {
             // A provider account belongs to the agent it was chosen for.
             account_id =
                 when {
-                    choice.account != null -> next.account_id
+                    choice.account != null || choice.model_account != null -> next.account_id
                     next.provider == settings.harness -> settings.account_id
                     else -> ""
                 },

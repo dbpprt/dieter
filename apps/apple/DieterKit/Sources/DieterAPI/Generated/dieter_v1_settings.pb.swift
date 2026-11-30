@@ -58,11 +58,46 @@ public nonisolated struct Dieter_V1_Harness: Sendable {
 
   public var options: [Dieter_V1_ProviderOption] = []
 
+  /// The models each provider account signed in on this machine offers, as
+  /// the provider's own tool lists them (Claude Code's model list, Codex's
+  /// model/list). Oh My Pi's are its accounts' models that it can run, under
+  /// its selectors ("anthropic/…", "openai-codex/…"). Accounts without a list
+  /// yet use `models`, which also stays what older clients read. Empty for
+  /// harnesses without accounts.
+  public var accountModels: [Dieter_V1_HarnessAccountModels] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _effort: Dieter_V1_EffortConfig? = nil
+}
+
+/// One provider account's models on one machine.
+public nonisolated struct Dieter_V1_HarnessAccountModels: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// A provider-accounts KV key.
+  public var accountID: String = String()
+
+  /// In the provider's order: current models first.
+  public var models: [Dieter_V1_HarnessModel] = []
+
+  /// The model the provider recommends for this account; empty when it names
+  /// none.
+  public var defaultModel: String = String()
+
+  /// RFC 3339 time the provider listed them.
+  public var fetchedAt: String = String()
+
+  /// The last refresh failed and these are the last models listed.
+  public var stale: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 public nonisolated struct Dieter_V1_ProviderOption: Sendable {
@@ -133,6 +168,19 @@ public nonisolated struct Dieter_V1_HarnessModel: Sendable {
   public var defaultEffort: String = String()
 
   public var efforts: [String] = []
+
+  /// The provider's one-line description, e.g. "For complex work and
+  /// everyday tasks"; empty when it gives none.
+  public var description_p: String = String()
+
+  /// An earlier version of a model the account also offers in a newer one;
+  /// pickers fold these under "Older models".
+  public var older: Bool = false
+
+  /// The model takes no effort setting (e.g. Haiku 4.5): offer only the
+  /// provider's default. Empty `efforts` without it means every effort the
+  /// harness offers.
+  public var noEffort: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -363,7 +411,7 @@ nonisolated extension Dieter_V1_HarnessCatalog: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension Dieter_V1_Harness: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Harness"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}default_model\0\u{1}models\0\u{1}effort\0\u{1}capabilities\0\u{1}options\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}default_model\0\u{1}models\0\u{1}effort\0\u{1}capabilities\0\u{1}options\0\u{3}account_models\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -378,6 +426,7 @@ nonisolated extension Dieter_V1_Harness: SwiftProtobuf.Message, SwiftProtobuf._M
       case 5: try { try decoder.decodeSingularMessageField(value: &self._effort) }()
       case 6: try { try decoder.decodeRepeatedMessageField(value: &self.capabilities) }()
       case 7: try { try decoder.decodeRepeatedMessageField(value: &self.options) }()
+      case 8: try { try decoder.decodeRepeatedMessageField(value: &self.accountModels) }()
       default: break
       }
     }
@@ -409,6 +458,9 @@ nonisolated extension Dieter_V1_Harness: SwiftProtobuf.Message, SwiftProtobuf._M
     if !self.options.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.options, fieldNumber: 7)
     }
+    if !self.accountModels.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.accountModels, fieldNumber: 8)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -420,6 +472,57 @@ nonisolated extension Dieter_V1_Harness: SwiftProtobuf.Message, SwiftProtobuf._M
     if lhs._effort != rhs._effort {return false}
     if lhs.capabilities != rhs.capabilities {return false}
     if lhs.options != rhs.options {return false}
+    if lhs.accountModels != rhs.accountModels {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Dieter_V1_HarnessAccountModels: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".HarnessAccountModels"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}account_id\0\u{1}models\0\u{3}default_model\0\u{3}fetched_at\0\u{1}stale\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.accountID) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.models) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.defaultModel) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.fetchedAt) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.stale) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.accountID.isEmpty {
+      try visitor.visitSingularStringField(value: self.accountID, fieldNumber: 1)
+    }
+    if !self.models.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.models, fieldNumber: 2)
+    }
+    if !self.defaultModel.isEmpty {
+      try visitor.visitSingularStringField(value: self.defaultModel, fieldNumber: 3)
+    }
+    if !self.fetchedAt.isEmpty {
+      try visitor.visitSingularStringField(value: self.fetchedAt, fieldNumber: 4)
+    }
+    if self.stale != false {
+      try visitor.visitSingularBoolField(value: self.stale, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Dieter_V1_HarnessAccountModels, rhs: Dieter_V1_HarnessAccountModels) -> Bool {
+    if lhs.accountID != rhs.accountID {return false}
+    if lhs.models != rhs.models {return false}
+    if lhs.defaultModel != rhs.defaultModel {return false}
+    if lhs.fetchedAt != rhs.fetchedAt {return false}
+    if lhs.stale != rhs.stale {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -562,7 +665,7 @@ nonisolated extension Dieter_V1_HarnessCapability: SwiftProtobuf.Message, SwiftP
 
 nonisolated extension Dieter_V1_HarnessModel: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".HarnessModel"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}context_window\0\u{3}default_effort\0\u{1}efforts\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}context_window\0\u{3}default_effort\0\u{1}efforts\0\u{1}description\0\u{1}older\0\u{3}no_effort\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -575,6 +678,9 @@ nonisolated extension Dieter_V1_HarnessModel: SwiftProtobuf.Message, SwiftProtob
       case 3: try { try decoder.decodeSingularInt32Field(value: &self.contextWindow) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.defaultEffort) }()
       case 5: try { try decoder.decodeRepeatedStringField(value: &self.efforts) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.description_p) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self.older) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.noEffort) }()
       default: break
       }
     }
@@ -596,6 +702,15 @@ nonisolated extension Dieter_V1_HarnessModel: SwiftProtobuf.Message, SwiftProtob
     if !self.efforts.isEmpty {
       try visitor.visitRepeatedStringField(value: self.efforts, fieldNumber: 5)
     }
+    if !self.description_p.isEmpty {
+      try visitor.visitSingularStringField(value: self.description_p, fieldNumber: 6)
+    }
+    if self.older != false {
+      try visitor.visitSingularBoolField(value: self.older, fieldNumber: 7)
+    }
+    if self.noEffort != false {
+      try visitor.visitSingularBoolField(value: self.noEffort, fieldNumber: 8)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -605,6 +720,9 @@ nonisolated extension Dieter_V1_HarnessModel: SwiftProtobuf.Message, SwiftProtob
     if lhs.contextWindow != rhs.contextWindow {return false}
     if lhs.defaultEffort != rhs.defaultEffort {return false}
     if lhs.efforts != rhs.efforts {return false}
+    if lhs.description_p != rhs.description_p {return false}
+    if lhs.older != rhs.older {return false}
+    if lhs.noEffort != rhs.noEffort {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

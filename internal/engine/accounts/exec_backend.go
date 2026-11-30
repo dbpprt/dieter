@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	agentharness "github.com/dbpprt/dieter/internal/harness"
 	"github.com/dbpprt/dieter/internal/harness/agentexec"
 	"github.com/dbpprt/dieter/internal/harness/codexrpc"
 	"github.com/dbpprt/dieter/internal/platform/fault"
@@ -168,7 +170,7 @@ func (b *execBackend) SignOutClaude(ctx context.Context, configDir string) error
 	return err
 }
 
-func (b *execBackend) ProbeClaudeUsage(ctx context.Context, configDir string) (ClaudeProbe, error) {
+func (b *execBackend) ProbeClaudeUsage(ctx context.Context, configDir string, models bool) (ClaudeProbe, error) {
 	runtime, err := b.runtime(ctx)
 	if err != nil {
 		return ClaudeProbe{}, err
@@ -177,7 +179,11 @@ func (b *execBackend) ProbeClaudeUsage(ctx context.Context, configDir string) (C
 	if err != nil {
 		return ClaudeProbe{}, err
 	}
-	output, err := runCapped(ctx, node, []string{filepath.Join(runtime, "usage-claude.mjs")}, b.claudeEnv(configDir), runtime)
+	args := []string{filepath.Join(runtime, "usage-claude.mjs")}
+	if models {
+		args = append(args, "--models")
+	}
+	output, err := runCapped(ctx, node, args, b.claudeEnv(configDir), runtime)
 	if err != nil {
 		return ClaudeProbe{}, err
 	}
@@ -281,17 +287,108 @@ func (b *execBackend) RefreshCodex(ctx context.Context, home CodexAuthHome) erro
 	})
 }
 
-func (b *execBackend) ProbeCodexUsage(ctx context.Context, home CodexAuthHome) (Usage, error) {
-	var usage Usage
+func (b *execBackend) ProbeCodexUsage(ctx context.Context, home CodexAuthHome, models bool) (CodexProbe, error) {
+	var probe CodexProbe
 	err := b.withCodex(ctx, home, func(client *codexrpc.Client) error {
 		var limits codexRateLimits
 		if err := client.Request(ctx, "account/rateLimits/read", map[string]any{"excludeResetCreditDetails": true}, &limits); err != nil {
 			return err
 		}
-		usage = codexUsage(limits)
+		probe.Usage = codexUsage(limits)
+		if models {
+			probe.Models, probe.ModelsErr = listCodexModels(ctx, client, home.Dir)
+		}
 		return nil
 	})
-	return usage, err
+	return probe, err
+}
+
+// codexModelPages bounds model/list paging.
+const (
+	codexModelPages    = 8
+	codexModelsPerPage = 100
+)
+
+// codexModelList is model/list's result.
+type codexModelList struct {
+	Data []struct {
+		ID                        string `json:"id"`
+		Model                     string `json:"model"`
+		DisplayName               string `json:"displayName"`
+		Description               string `json:"description"`
+		Hidden                    bool   `json:"hidden"`
+		IsDefault                 bool   `json:"isDefault"`
+		DefaultReasoningEffort    string `json:"defaultReasoningEffort"`
+		SupportedReasoningEfforts []struct {
+			ReasoningEffort string `json:"reasoningEffort"`
+		} `json:"supportedReasoningEfforts"`
+	} `json:"data"`
+	NextCursor *string `json:"nextCursor"`
+}
+
+// listCodexModels reads the login's models through model/list (every page,
+// without hidden ones). When Codex cannot list them, the home's
+// models_cache.json, Codex's own copy of that answer, stands in. Context
+// windows come from that cache.
+func listCodexModels(ctx context.Context, client *codexrpc.Client, home string) ([]CodexModel, error) {
+	cached, cacheErr := codexCachedModels(home)
+	windows := map[string]int{}
+	for _, model := range cached {
+		windows[model.ID] = model.ContextWindow
+	}
+	var models []CodexModel
+	cursor := ""
+	for page := 0; page < codexModelPages; page++ {
+		params := map[string]any{"includeHidden": false, "limit": codexModelsPerPage}
+		if cursor != "" {
+			params["cursor"] = cursor
+		}
+		var list codexModelList
+		if err := client.Request(ctx, "model/list", params, &list); err != nil {
+			if len(cached) > 0 {
+				return cached, nil
+			}
+			return nil, errors.Join(fmt.Errorf("Codex could not list its models: %w", err), cacheErr)
+		}
+		for _, item := range list.Data {
+			// The model slug is what a turn passes; the preset ID names it
+			// when Codex reports no slug.
+			id := item.Model
+			if id == "" {
+				id = item.ID
+			}
+			model := CodexModel{
+				ID: id, Name: item.DisplayName, Description: item.Description, Hidden: item.Hidden, IsDefault: item.IsDefault,
+				DefaultEffort: item.DefaultReasoningEffort, ContextWindow: windows[id],
+			}
+			for _, effort := range item.SupportedReasoningEfforts {
+				model.Efforts = append(model.Efforts, effort.ReasoningEffort)
+			}
+			models = append(models, model)
+		}
+		if list.NextCursor == nil || *list.NextCursor == "" || *list.NextCursor == cursor {
+			break
+		}
+		cursor = *list.NextCursor
+	}
+	return models, nil
+}
+
+// codexCachedModels reads the visible models of a home's models_cache.json.
+func codexCachedModels(home string) ([]CodexModel, error) {
+	data, err := os.ReadFile(filepath.Join(home, "models_cache.json"))
+	if err != nil {
+		return nil, err
+	}
+	listed, err := agentharness.ParseCodexModelsCache(data)
+	if err != nil {
+		return nil, fmt.Errorf("read Codex's models cache: %w", err)
+	}
+	models := make([]CodexModel, 0, len(listed))
+	for _, model := range listed {
+		models = append(models, CodexModel{ID: model.ID, Name: model.Name, DefaultEffort: model.DefaultEffort, Efforts: model.Efforts, ContextWindow: model.ContextWindow})
+	}
+	return models, nil
 }
 
 func (b *execBackend) ConsumeCodexReset(ctx context.Context, home CodexAuthHome, idempotencyKey, creditID string) (string, error) {
