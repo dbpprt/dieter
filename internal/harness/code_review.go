@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 )
 
@@ -19,8 +20,11 @@ const (
 	maxCodeReviewResultBytes = 256 << 10
 )
 
+// validCodeReviewCall rejects a frame that breaks the worker protocol; that
+// ends the turn. Oversized input is answered as the tool's error instead, so
+// the agent can shorten it.
 func validCodeReviewCall(call *ProcessCall) error {
-	if call == nil || call.ID == "" || len(call.ID) > 128 || len(call.Arguments) > maxCodeReviewInputBytes {
+	if call == nil || call.ID == "" || len(call.ID) > 128 {
 		return errors.New("invalid code review host call")
 	}
 	return nil
@@ -35,7 +39,9 @@ func replyCodeReview(ctx context.Context, writer io.Writer, handler CodeReviewHa
 		Result json.RawMessage `json:"result,omitempty"`
 		Error  string          `json:"error,omitempty"`
 	}{Type: "code-review-result", ID: call.ID}
-	if handler == nil {
+	if len(call.Arguments) > maxCodeReviewInputBytes {
+		response.Error = fmt.Sprintf("the request_code_review input is %d bytes, more than the %d bytes allowed: shorten it and call again", len(call.Arguments), maxCodeReviewInputBytes)
+	} else if handler == nil {
 		response.Error = "the code reviewer is not available for this conversation"
 	} else {
 		result, err := handler(ctx, call)

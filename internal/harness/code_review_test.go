@@ -46,6 +46,16 @@ func TestCodeReviewHostCallReplies(t *testing.T) {
 	if got := reply(func(context.Context, ProcessCall) (json.RawMessage, error) { return huge, nil }); got["error"] != "invalid code review result" {
 		t.Fatalf("oversized result reply=%#v", got)
 	}
+	// Oversized input is the agent's to fix: the tool answers with an error
+	// and the handler never runs.
+	call.Arguments = json.RawMessage(`"` + strings.Repeat("a", maxCodeReviewInputBytes) + `"`)
+	if got := reply(func(context.Context, ProcessCall) (json.RawMessage, error) {
+		t.Fatal("the handler ran for an oversized request")
+		return nil, nil
+	}); !strings.Contains(got["error"].(string), "shorten it") {
+		t.Fatalf("oversized input reply=%#v", got)
+	}
+	call.Arguments = json.RawMessage(`{}`)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	var out bytes.Buffer
@@ -61,10 +71,9 @@ func TestCodeReviewHostCallReplies(t *testing.T) {
 func TestCodeReviewHostCallValidation(t *testing.T) {
 	t.Parallel()
 	for name, call := range map[string]*ProcessCall{
-		"nil":      nil,
-		"no id":    {Arguments: json.RawMessage(`{}`)},
-		"long id":  {ID: strings.Repeat("x", 129)},
-		"too long": {ID: "x", Arguments: json.RawMessage(`"` + strings.Repeat("a", maxCodeReviewInputBytes) + `"`)},
+		"nil":     nil,
+		"no id":   {Arguments: json.RawMessage(`{}`)},
+		"long id": {ID: strings.Repeat("x", 129)},
 	} {
 		if validCodeReviewCall(call) == nil {
 			t.Errorf("%s: invalid call accepted", name)
