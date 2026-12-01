@@ -10,6 +10,14 @@ copy the **Unreleased** notes into a section named after that exact version
 
 Nothing yet.
 
+## 0.7.465
+
+### Fixed
+
+- Claude sign-in now shows the full link when Claude Code prints it on the next
+  line. Previously, Dieter could time out with “Claude Code did not show a
+  sign-in link” before you could open the browser.
+
 ## 0.7.464
 
 ### Changed

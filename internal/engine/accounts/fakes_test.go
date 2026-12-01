@@ -82,7 +82,8 @@ func fakeClaude(args []string) int {
 		_ = exec.Command(browser, local).Run()
 	}
 	fmt.Println("Opening browser to sign in…")
-	fmt.Println("If the browser didn't open, visit: https://claude.ai/oauth/authorize?code=true&state=S1&redirect_uri=" + url.QueryEscape("https://platform.claude.com/oauth/code/callback"))
+	fmt.Println("If the browser didn't open, visit:")
+	fmt.Println("https://claude.ai/oauth/authorize?code=true&state=S1&redirect_uri=" + url.QueryEscape("https://platform.claude.com/oauth/code/callback"))
 	fmt.Print("Paste code here if prompted > ")
 	go func() {
 		reader := bufio.NewReader(os.Stdin)
