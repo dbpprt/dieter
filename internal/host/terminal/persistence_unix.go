@@ -98,7 +98,7 @@ func (b *unixBackend) createPersistent(
 ) (Session, error) {
 	id := randomID()
 	tmuxName := "dieter_" + strings.TrimPrefix(id, "term_")
-	if err := b.persistence.create(tmuxName, shell, workingDirectory, columns, rows); err != nil {
+	if err := b.persistence.create(tmuxName, shell, input.Script, workingDirectory, columns, rows); err != nil {
 		return Session{}, err
 	}
 	now := time.Now().UTC()
@@ -114,11 +114,11 @@ func (b *unixBackend) createPersistent(
 		_ = b.persistence.close(tmuxName, id)
 		return Session{}, err
 	}
-	if err := b.persistence.start(tmuxName); err != nil {
+	if err := b.persistence.save(tmuxName, value); err != nil {
 		_ = b.persistence.close(tmuxName, id)
 		return Session{}, err
 	}
-	if err := b.persistence.save(tmuxName, value); err != nil {
+	if err := b.persistence.start(tmuxName); err != nil {
 		_ = b.persistence.close(tmuxName, id)
 		return Session{}, err
 	}
@@ -127,11 +127,6 @@ func (b *unixBackend) createPersistent(
 		durable: tmuxName, owner: b,
 	}
 	b.mu.Lock()
-	if len(b.sessions) >= maxSessions {
-		b.mu.Unlock()
-		_ = b.persistence.close(tmuxName, id)
-		return Session{}, ErrLimitReached
-	}
 	b.sessions[id] = session
 	b.monitorWG.Add(2)
 	b.mu.Unlock()
@@ -176,6 +171,7 @@ func (b *unixBackend) restorePersistent() {
 			value.Status = StatusRunning
 			value.ExitCode = nil
 		} else {
+			b.persistence.drain(record.Name, value.ID)
 			value.Status = StatusExited
 			value.PID = 0
 			value.ExitCode = &exitCode
@@ -220,31 +216,29 @@ func (b *unixBackend) monitorPersistentOutput(session *unixSession) {
 	ticker := time.NewTicker(persistentTerminalOutputPollInterval)
 	defer ticker.Stop()
 	for range ticker.C {
-		session.mu.RLock()
-		if session.closed {
-			session.mu.RUnlock()
-			return
-		}
-		id, offset, identity := session.value.ID, session.logOffset, session.logIdentity
-		session.mu.RUnlock()
-		data, nextOffset, nextIdentity, reset, err := b.persistence.readLog(id, offset, identity)
-		if err != nil || (len(data) == 0 && !reset) {
-			continue
-		}
 		session.mu.Lock()
-		if session.closed {
+		if session.closed || session.value.Status == StatusExited {
 			session.mu.Unlock()
 			return
 		}
-		session.logOffset = nextOffset
-		session.logIdentity = nextIdentity
-		if reset {
-			session.resetLocked(data)
-		} else {
-			session.advanceLocked(data)
-		}
+		b.readPersistentOutputLocked(session)
 		session.mu.Unlock()
 	}
+}
+
+func (b *unixBackend) readPersistentOutputLocked(session *unixSession) bool {
+	data, offset, identity, reset, err := b.persistence.readLog(session.value.ID, session.logOffset, session.logIdentity)
+	if err != nil || (len(data) == 0 && !reset) {
+		return false
+	}
+	session.logOffset = offset
+	session.logIdentity = identity
+	if reset {
+		session.resetLocked(data)
+	} else {
+		session.advanceLocked(data)
+	}
+	return true
 }
 
 func (b *unixBackend) monitorPersistent(session *unixSession) {
@@ -252,7 +246,7 @@ func (b *unixBackend) monitorPersistent(session *unixSession) {
 	defer ticker.Stop()
 	for range ticker.C {
 		session.mu.RLock()
-		closed, name := session.closed, session.durable
+		closed, name, id := session.closed, session.durable, session.value.ID
 		session.mu.RUnlock()
 		if closed {
 			return
@@ -265,6 +259,9 @@ func (b *unixBackend) monitorPersistent(session *unixSession) {
 				continue
 			}
 			running, pid, exitCode = false, 0, -1
+		}
+		if !running {
+			b.persistence.drain(name, id)
 		}
 		session.mu.Lock()
 		if session.closed {
@@ -280,6 +277,11 @@ func (b *unixBackend) monitorPersistent(session *unixSession) {
 			session.value.PID = pid
 			session.value.ExitCode = nil
 		} else if session.value.Status == StatusRunning {
+			for range maxScrollbackBytes/maxFrameBytes + 1 {
+				if !b.readPersistentOutputLocked(session) {
+					break
+				}
+			}
 			session.value.Status = StatusExited
 			session.value.PID = 0
 			session.value.ExitCode = &exitCode
@@ -299,14 +301,19 @@ func (b *unixBackend) monitorPersistent(session *unixSession) {
 	}
 }
 
-func (p *tmuxPersistence) create(name, shell, directory string, columns, rows int) error {
+func (p *tmuxPersistence) create(name, shell, script, directory string, columns, rows int) error {
 	// Hold the requested shell behind one line of PTY input. This lets Dieter
 	// install pipe-pane first, so the shell's initial prompt is never lost.
-	command := persistentServerCommand(
-		p.systemdScope, p.executable, "-L", p.label, "new-session", "-d", "-s", name,
-		"-x", strconv.Itoa(columns), "-y", strconv.Itoa(rows), "-c", directory,
-		"/bin/sh", "-c", `IFS= read -r _; exec "$1" -l`, "dieter-terminal", shell,
-	)
+	args := []string{"-L", p.label, "new-session", "-d", "-s", name,
+		"-x", strconv.Itoa(columns), "-y", strconv.Itoa(rows), "-c", directory}
+	if script == "" {
+		args = append(args, "/bin/sh", "-c", `IFS= read -r _; exec "$1" -l`, "dieter-terminal", shell)
+	} else {
+		// tmux parses an argument ending in ";" as a command separator.
+		// Use a suffix removed by the wrapper before handing the script to the interpreter.
+		args = append(args, "/bin/sh", "-c", `IFS= read -r _; exec "$1" -c "${2%.}"`, "dieter-terminal", shell, script+".")
+	}
+	command := persistentServerCommand(p.systemdScope, p.executable, args...)
 	command.Env = terminalEnvironment(os.Environ())
 	if output, err := command.CombinedOutput(); err != nil {
 		return fmt.Errorf("start persistent terminal: %s: %w", strings.TrimSpace(string(output)), err)
@@ -350,6 +357,14 @@ func (p *tmuxPersistence) pipe(name, id string) error {
 			return err
 		}
 	}
+	pending, err := os.CreateTemp(p.directory, id+".pipe-*")
+	if err != nil {
+		return err
+	}
+	if err := pending.Close(); err != nil {
+		_ = os.Remove(pending.Name())
+		return err
+	}
 	quotedLog := shellQuote(logPath)
 	script := fmt.Sprintf(`
 	umask 077
@@ -367,12 +382,44 @@ while :; do
 	  fi
 done
 rm -f "$chunk" "$next"
-`, quotedLog, maxFrameBytes, maxScrollbackBytes, maxScrollbackBytes)
+rm -f %s
+`, quotedLog, maxFrameBytes, maxScrollbackBytes, maxScrollbackBytes, shellQuote(pending.Name()))
 	output, err := p.run("pipe-pane", "-O", "-t", name, script)
 	if err != nil {
+		_ = os.Remove(pending.Name())
 		return fmt.Errorf("capture persistent terminal output: %s: %w", strings.TrimSpace(string(output)), err)
 	}
 	return nil
+}
+
+// A dead pane with remain-on-exit can still hold the pipe open. Close its end and
+// wait for the output writer to acknowledge EOF before publishing the exit status.
+func (p *tmuxPersistence) drain(name, id string) {
+	_, _ = p.run("pipe-pane", "-t", name)
+	p.waitForPipe(id)
+}
+
+func (p *tmuxPersistence) waitForPipe(id string) {
+	deadline := time.Now().Add(time.Second)
+	for _, path := range p.pendingPipes(id) {
+		for time.Now().Before(deadline) {
+			if _, err := os.Stat(path); err != nil {
+				break
+			}
+			time.Sleep(persistentTerminalOutputPollInterval)
+		}
+	}
+}
+
+func (p *tmuxPersistence) pendingPipes(id string) []string {
+	entries, _ := os.ReadDir(p.directory)
+	var pending []string
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), id+".pipe-") {
+			pending = append(pending, filepath.Join(p.directory, entry.Name()))
+		}
+	}
+	return pending
 }
 
 func (p *tmuxPersistence) logBaseline(id string) ([]byte, int64, uint64, error) {
@@ -492,14 +539,16 @@ func (p *tmuxPersistence) status(name string) (bool, int64, int, error) {
 }
 
 func (p *tmuxPersistence) close(name, id string) error {
-	return errors.Join(p.kill(name), p.remove(id))
+	err := p.kill(name)
+	p.waitForPipe(id)
+	return errors.Join(err, p.remove(id))
 }
 
 func (p *tmuxPersistence) remove(id string) error {
 	var result error
-	for _, path := range []string{
-		p.recordPath(id), p.logPath(id), p.logPath(id) + ".chunk", p.logPath(id) + ".next",
-	} {
+	for _, path := range append(p.pendingPipes(id),
+		p.recordPath(id), p.logPath(id), p.logPath(id)+".chunk", p.logPath(id)+".next",
+	) {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			result = errors.Join(result, err)
 		}

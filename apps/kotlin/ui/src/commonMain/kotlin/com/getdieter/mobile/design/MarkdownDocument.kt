@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -53,6 +54,9 @@ import com.getdieter.mobile.platform.MarkdownDiagram
 
 /** Tables list this many rows until the reader asks for all of them; widths come from them. */
 private const val TABLE_ROWS = 200
+
+internal val LocalMarkdownShellAction =
+    compositionLocalOf<((shell: String, script: String) -> Unit)?> { null }
 
 /** Where links go. [linkable] decides which links render as links at all. */
 @Stable
@@ -314,6 +318,9 @@ private fun AnnotatedString.Builder.link(
 
 @Composable
 private fun CodeView(block: MarkdownBlock.Code, style: MarkdownStyle) {
+    val clipboard = LocalClipboardManager.current
+    val run = LocalMarkdownShellAction.current
+    val shell = block.shell
     val highlighted =
         remember(block, style) {
             val language = Markdown.codeLanguage(block.language)
@@ -333,13 +340,32 @@ private fun CodeView(block: MarkdownBlock.Code, style: MarkdownStyle) {
             .background(style.inset)
             .border(.5.dp, style.separator.copy(alpha = .4f), shape)
     ) {
-        if (block.language.isNotEmpty())
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 block.language,
-                Modifier.padding(start = 12.dp, top = 8.dp, end = 12.dp),
+                Modifier.weight(1f).padding(start = 4.dp),
                 style = style.type.caption.copy(fontWeight = FontWeight.Medium),
                 color = style.secondary,
             )
+            if (run != null && shell != null)
+                DButton(
+                    "Run in Terminal",
+                    { run(shell, block.text) },
+                    Modifier.testTag("code-run-in-terminal"),
+                    kind = ButtonKind.PLAIN,
+                    glyph = Glyph.PLAY,
+                )
+            DButton(
+                "Copy",
+                { clipboard.setText(AnnotatedString(block.text)) },
+                Modifier.testTag("code-copy"),
+                kind = ButtonKind.PLAIN,
+                glyph = Glyph.COPY,
+            )
+        }
         Text(
             highlighted,
             Modifier.horizontalScroll(rememberScrollState()).padding(12.dp),

@@ -95,7 +95,7 @@ func seedE2EFixture(data *boardstore.Store, project model.Project, board model.B
 		}
 		text := "## Ready to review\n\nCheck the board, the keyboard and both native layouts.\n\n| Platform | Presentation |\n| --- | --- |\n| Android | Material and Sora |\n| iOS | System type and Liquid Glass |"
 		if title == "Markdown code fences" {
-			text = "Markdown regression\n\n```text\nfenced line one\nfenced line two\n```\n\nFence complete."
+			text = "Markdown regression\n\n```sh\ncat <<'EOF'\nfenced line one\nfenced line two\nEOF\n```\n\nFence complete."
 		}
 		messages := []model.UIMessage{{ID: "chat-" + chat.ID, Role: "assistant", Parts: []model.UIMessagePart{{Type: "text", Text: text}}}}
 		if title == "Ideas for the next iteration" {

@@ -330,7 +330,10 @@ type CreateTerminalRequest struct {
 	CardId           string                 `protobuf:"bytes,7,opt,name=card_id,json=cardId,proto3" json:"card_id,omitempty"`
 	// machine_home creates a host-scoped shell rooted in the daemon user's home
 	// directory. It is mutually exclusive with project_id and card_id.
-	MachineHome   bool `protobuf:"varint,8,opt,name=machine_home,json=machineHome,proto3" json:"machine_home,omitempty"`
+	MachineHome bool `protobuf:"varint,8,opt,name=machine_home,json=machineHome,proto3" json:"machine_home,omitempty"`
+	// When nonempty, run this script in the PTY and retain its output and exit
+	// status. The interpreter defaults to sh and can be set with shell.
+	Script        string `protobuf:"bytes,9,opt,name=script,proto3" json:"script,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -426,6 +429,13 @@ func (x *CreateTerminalRequest) GetMachineHome() bool {
 		return x.MachineHome
 	}
 	return false
+}
+
+func (x *CreateTerminalRequest) GetScript() string {
+	if x != nil {
+		return x.Script
+	}
+	return ""
 }
 
 type WatchTerminalRequest struct {
@@ -766,7 +776,7 @@ const file_dieter_v1_terminals_proto_rawDesc = "" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x17\n" +
 	"\acard_id\x18\x02 \x01(\tR\x06cardId\"F\n" +
 	"\x11TerminalsResponse\x121\n" +
-	"\tterminals\x18\x01 \x03(\v2\x13.dieter.v1.TerminalR\tterminals\"\x98\x02\n" +
+	"\tterminals\x18\x01 \x03(\v2\x13.dieter.v1.TerminalR\tterminals\"\xb0\x02\n" +
 	"\x15CreateTerminalRequest\x12\x1f\n" +
 	"\vcheckout_id\x182 \x01(\tR\n" +
 	"checkoutId\x12\x1d\n" +
@@ -778,7 +788,8 @@ const file_dieter_v1_terminals_proto_rawDesc = "" +
 	"\acolumns\x18\x05 \x01(\x05R\acolumns\x12\x12\n" +
 	"\x04rows\x18\x06 \x01(\x05R\x04rows\x12\x17\n" +
 	"\acard_id\x18\a \x01(\tR\x06cardId\x12!\n" +
-	"\fmachine_home\x18\b \x01(\bR\vmachineHome\"\x81\x01\n" +
+	"\fmachine_home\x18\b \x01(\bR\vmachineHome\x12\x16\n" +
+	"\x06script\x18\t \x01(\tR\x06script\"\x81\x01\n" +
 	"\x14WatchTerminalRequest\x12\x1f\n" +
 	"\vterminal_id\x18\x01 \x01(\tR\n" +
 	"terminalId\x12%\n" +

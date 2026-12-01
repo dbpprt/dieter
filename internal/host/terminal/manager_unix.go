@@ -35,6 +35,7 @@ const (
 
 type unixBackend struct {
 	options     Options
+	createMu    sync.Mutex
 	mu          sync.RWMutex
 	sessions    map[string]*unixSession
 	persistence *tmuxPersistence
@@ -86,18 +87,27 @@ func (b *unixBackend) List(projectID string) []Session {
 func (b *unixBackend) Get(id string) (Session, error) { return b.snapshot(id) }
 
 func (b *unixBackend) Create(input CreateInput) (Session, error) {
-	b.mu.Lock()
-	if len(b.sessions) >= maxSessions {
-		b.mu.Unlock()
+	b.createMu.Lock()
+	defer b.createMu.Unlock()
+	b.mu.RLock()
+	full := len(b.sessions) >= maxSessions
+	b.mu.RUnlock()
+	if full {
 		return Session{}, ErrLimitReached
 	}
-	b.mu.Unlock()
 
 	columns, rows, err := dimensions(input.Columns, input.Rows)
 	if err != nil {
 		return Session{}, err
 	}
-	shell, err := resolveShell(input.Shell, b.options.Shell)
+	fallback := b.options.Shell
+	if input.Script != "" {
+		if len(input.Script) > maxInputBytes || strings.ContainsRune(input.Script, '\x00') {
+			return Session{}, fault.Invalidf("terminal script must be at most %d KiB and contain no NUL bytes", maxInputBytes>>10)
+		}
+		fallback = "sh"
+	}
+	shell, err := resolveShell(input.Shell, fallback)
 	if err != nil {
 		return Session{}, err
 	}
@@ -118,6 +128,9 @@ func (b *unixBackend) Create(input CreateInput) (Session, error) {
 	}
 
 	command := exec.Command(shell, "-l")
+	if input.Script != "" {
+		command = exec.Command(shell, "-c", input.Script)
+	}
 	command.Dir = workingDirectory
 	command.Env = terminalEnvironment(os.Environ())
 	pseudoTerminal, err := pty.StartWithSize(command, &pty.Winsize{Cols: uint16(columns), Rows: uint16(rows)})
@@ -133,13 +146,6 @@ func (b *unixBackend) Create(input CreateInput) (Session, error) {
 	}
 	session := &unixSession{value: value, pty: pseudoTerminal, process: command.Process, changed: make(chan struct{}), owner: b}
 	b.mu.Lock()
-	if len(b.sessions) >= maxSessions {
-		b.mu.Unlock()
-		_ = pseudoTerminal.Close()
-		_ = command.Process.Kill()
-		_, _ = command.Process.Wait()
-		return Session{}, ErrLimitReached
-	}
 	b.sessions[value.ID] = session
 	b.mu.Unlock()
 	go session.capture(command)
@@ -297,6 +303,8 @@ func (b *unixBackend) Close(id string) error {
 }
 
 func (b *unixBackend) Shutdown(ctx context.Context) {
+	b.createMu.Lock()
+	defer b.createMu.Unlock()
 	b.mu.Lock()
 	values := make([]*unixSession, 0, len(b.sessions))
 	for id, session := range b.sessions {

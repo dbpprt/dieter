@@ -332,6 +332,7 @@ class Terminals(
         workingDirectory: String? = null,
         columns: Int = 120,
         rows: Int = 36,
+        script: String = "",
     ): Terminal {
         val target =
             view.value.scope
@@ -343,6 +344,7 @@ class Terminals(
                     CreateTerminalRequest(
                         name = name,
                         shell = shell,
+                        script = script,
                         working_directory = workingDirectory.orEmpty(),
                         columns = columns,
                         rows = rows,
@@ -354,6 +356,7 @@ class Terminals(
                         checkout_id = target.checkoutId,
                         name = name,
                         shell = shell,
+                        script = script,
                         working_directory = workingDirectory.orEmpty(),
                         columns = columns,
                         rows = rows,
@@ -364,6 +367,7 @@ class Terminals(
                         card_id = target.cardId,
                         name = name,
                         shell = shell,
+                        script = script,
                         working_directory = workingDirectory ?: ".",
                         columns = columns,
                         rows = rows,

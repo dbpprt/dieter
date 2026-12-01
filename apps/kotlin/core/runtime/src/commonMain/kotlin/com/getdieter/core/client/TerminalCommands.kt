@@ -22,6 +22,7 @@ internal suspend fun Terminals.execute(
                 request.working_directory.ifEmpty { null },
                 request.columns.takeIf { it > 0 } ?: 120,
                 request.rows.takeIf { it > 0 } ?: 36,
+                script = request.script,
             )
         return Result(terminal = created)
     }
