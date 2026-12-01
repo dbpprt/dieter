@@ -15,9 +15,9 @@ import (
 	"github.com/dbpprt/dieter/internal/platform/fault"
 )
 
-// manualURL is the URL `claude auth login` prints for the manual (paste
-// code) flow: "If the browser didn't open, visit: https://…".
-var manualURL = regexp.MustCompile(`visit: (https://\S+)`)
+// Claude Code prints the manual sign-in URL beside "visit:" or on the next
+// line. Require the trailing whitespace so a pipe read mid-URL can't truncate it.
+var manualURL = regexp.MustCompile(`visit:\s+(https://\S+)\s`)
 
 // redactOAuth hides OAuth parameters in tool output before it reaches a
 // message.

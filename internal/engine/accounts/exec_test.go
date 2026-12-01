@@ -29,6 +29,24 @@ func execHarness(t *testing.T, scenario string, options ...option) *harness {
 	return newHarness(t, "d_one", options...)
 }
 
+func TestClaudeManualURLAcrossWrites(t *testing.T) {
+	const prefix = "https://claude.ai/oauth/authorize?code=true"
+	const query = "&state=S1&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback"
+	for _, separator := range []string{" ", "\n", "\r\n"} {
+		output := newWatchedOutput(manualURL)
+		_, _ = output.Write([]byte("If the browser didn't open, visit:" + separator + prefix))
+		_, _ = output.Write([]byte(query + "\nPaste code here if prompted > "))
+		select {
+		case got := <-output.found:
+			if got != prefix+query {
+				t.Errorf("separator %q: got %q, want the complete sign-in URL", separator, got)
+			}
+		default:
+			t.Errorf("separator %q: no sign-in URL", separator)
+		}
+	}
+}
+
 func TestExecClaudePasteCode(t *testing.T) {
 	t.Parallel()
 	h := execHarness(t, "")
