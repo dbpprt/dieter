@@ -204,6 +204,8 @@ export async function createLocalSandboxProvider({ root, projectPath, workDir = 
         return true;
       } catch (error) {
         if (error?.code === "ESRCH") return false;
+        // A denied signal-0 probe is not evidence that the group exited.
+        if (error?.code === "EPERM") return true;
         throw error;
       }
     };
@@ -256,8 +258,12 @@ export async function createLocalSandboxProvider({ root, projectPath, workDir = 
       return killPromise;
     };
     if (abortSignal) {
-      if (abortSignal.aborted) void kill();
-      else abortSignal.addEventListener("abort", () => void kill(), { once: true });
+      // Abort is best-effort; explicit kill() still reports signal failures.
+      const onAbort = () => {
+        void kill().catch(() => {});
+      };
+      if (abortSignal.aborted) onAbort();
+      else abortSignal.addEventListener("abort", onAbort, { once: true });
     }
     processHandle = {
       pid: child.pid,

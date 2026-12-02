@@ -42,6 +42,38 @@ test("observes a process that exits before wait is called", async () => {
   }
 });
 
+test(
+  "a denied group probe preserves the leader exit status and a denied abort does not crash the worker",
+  { skip: process.platform === "win32" },
+  async (t) => {
+    const base = await mkdtemp(join(tmpdir(), "board-local-sandbox-"));
+    try {
+      const provider = await createLocalSandboxProvider({
+        root: join(base, "runtime"),
+        projectPath: base,
+      });
+      const session = await provider.createSession();
+      const controller = new AbortController();
+      const handle = await session.spawn({ command: "exit 7", abortSignal: controller.signal });
+      const denied = Object.assign(new Error("kill EPERM"), { code: "EPERM" });
+      const originalKill = process.kill;
+      const signals = [];
+      t.mock.method(process, "kill", (pid, signal) => {
+        if (pid !== -handle.pid) return originalKill(pid, signal);
+        signals.push(signal);
+        throw denied;
+      });
+      assert.equal((await handle.wait()).exitCode, 7);
+      controller.abort();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.deepEqual(signals, [0, 0, "SIGTERM"]);
+      await assert.rejects(handle.kill(), denied);
+    } finally {
+      await rm(base, { recursive: true, force: true });
+    }
+  },
+);
+
 test("only trusts the bootstrap marker for the currently materialized recipe", async () => {
   const base = await mkdtemp(join(tmpdir(), "board-local-sandbox-"));
   try {
