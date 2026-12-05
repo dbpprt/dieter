@@ -23,9 +23,15 @@ Install `tmux` on the host to retain terminal processes across daemon restarts.
 Without it, persistence covers client disconnects only. Reconnection resumes
 bounded sequenced output; it does not recreate unlimited historical scrollback.
 
+On iOS and Android, use **Copy** on a code block to copy its contents. Choose
+**Run in Terminal** on a shell block and confirm to run it in a new terminal on
+the conversation's machine, in its workspace. The terminal retains the output
+and exit status.
+
 ```sh
 dieter terminal list --format jsonl
 dieter terminal create --home --name shell --format id
+dieter terminal create --card CARD_ID --script-file script.sh --format id
 dieter --machine MACHINE_ID terminal list --format jsonl
 ```
 

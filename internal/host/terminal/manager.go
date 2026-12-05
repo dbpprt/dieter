@@ -49,6 +49,7 @@ type CreateInput struct {
 	CardID           string
 	Name             string
 	Shell            string
+	Script           string
 	WorkingDirectory string
 	Columns          int
 	Rows             int

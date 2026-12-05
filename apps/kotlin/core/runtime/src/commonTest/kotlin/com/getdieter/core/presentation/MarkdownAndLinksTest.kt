@@ -11,13 +11,23 @@ import kotlin.test.assertTrue
 
 class MarkdownAndLinksTest {
     @Test
+    fun onlyClosedShellScriptFencesSupplyAnInterpreter() {
+        fun shell(source: String) =
+            assertIs<MarkdownBlock.Code>(Markdown.parse(source).single()).shell
+        assertEquals("sh", shell("```SH\nprintf 'hello'\n```"))
+        assertEquals("bash", shell("~~~bash\nprintf 'hello'\n~~~"))
+        assertNull(shell("```sh\nprintf 'still streaming'"))
+        assertNull(shell("```console\n\$ printf 'hello'\nhello\n```"))
+    }
+
+    @Test
     fun fencesResetTheirBufferAndKeepMarkdownLinesLiteral() {
         assertEquals(
             listOf(
                 MarkdownBlock.Code("", "text"),
                 MarkdownBlock.Code("# literal heading\n- literal bullet\n\nlast line", "kotlin"),
                 MarkdownBlock.Paragraph("between"),
-                MarkdownBlock.Code("unfinished", ""),
+                MarkdownBlock.Code("unfinished", "", closed = false),
             ),
             Markdown.parse(
                 "```text\n```\n```kotlin\n# literal heading\n- literal bullet\n\nlast line\n```\nbetween\n```\nunfinished"
@@ -99,7 +109,7 @@ class MarkdownAndLinksTest {
             "escaped and code-span pipes stay in their cell",
         )
         assertEquals(
-            listOf(MarkdownBlock.Code("open", "")),
+            listOf(MarkdownBlock.Code("open", "", closed = false)),
             Markdown.parse("```\nopen"),
             "an unclosed fence runs to the end",
         )
