@@ -88,8 +88,17 @@ struct ConversationTitleRow: View {
                 .foregroundStyle(DieterTheme.text)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                .textSelection(.enabled)
                 .layoutPriority(1)
                 .help(card?.title ?? "")
+                .contextMenu {
+                    if let title = card?.title, !title.isEmpty {
+                        Button("Copy Full Title") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(title, forType: .string)
+                        }
+                    }
+                }
             StatusPill(runtime: status, showsDot: false)
                 .accessibilityIdentifier("conversation.status")
                 .e2eTarget("conversation.status")
