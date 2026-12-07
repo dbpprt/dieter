@@ -450,13 +450,11 @@ struct AgentModelGroupsMenuContent: View {
     private func items(_ models: [ClientAgentPickerItem], in group: ClientAgentModelGroup) -> some View {
         ForEach(models, id: \.id) { item in
             let selected = item.id == selectedModel && group.accountID == selectedAccountID
-            Toggle(isOn: Binding(get: { selected }, set: { _ in pick(item.id, group.accountID) })) {
-                Text(item.name)
-                if !item.detail.isEmpty {
-                    Text(item.detail)
-                }
-            }
-            .disabled(!group.ready || (!modelEnabled && item.id != selectedModel))
+            Toggle(item.name, isOn: Binding(get: { selected }, set: { _ in pick(item.id, group.accountID) }))
+                // Quick Task's form uses switches. A native menu needs checkmark items.
+                .toggleStyle(.automatic)
+                .help(item.detail)
+                .disabled(!group.ready || (!modelEnabled && item.id != selectedModel))
         }
     }
 }
@@ -497,7 +495,9 @@ struct AgentAdvisorField: View {
                     "Off",
                     isOn: Binding(
                         get: { controls.advisorModel == Self.off },
-                        set: { _ in choose(.advisor(.with { $0.model = Self.off })) }))
+                        set: { _ in choose(.advisor(.with { $0.model = Self.off })) })
+                )
+                .toggleStyle(.automatic)
                 AgentModelGroupsMenuContent(
                     groups: controls.advisorGroups, selectedModel: controls.advisorModel,
                     selectedAccountID: controls.advisorAccountID
@@ -510,9 +510,9 @@ struct AgentAdvisorField: View {
                             }))
                 }
             } label: {
-                Text(controls.advisorLabel)
+                Text(controls.advisorLabel).lineLimit(1)
             }
-            .fixedSize()
+            .help(controls.advisorLabel)
         }
         .disabled(!controls.advisorEnabled)
         .quickHelp("Advisor")
