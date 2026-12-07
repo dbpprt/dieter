@@ -51,6 +51,7 @@ struct AgentPickerFields: View {
             }
             .disabled(!controls.modelEnabled)
         } else {
+            let title = AgentModelMenuText.title(controls)
             LabeledContent("Model") {
                 Menu {
                     AgentModelGroupsMenuContent(
@@ -65,9 +66,9 @@ struct AgentPickerFields: View {
                                 }))
                     }
                 } label: {
-                    Text(AgentModelMenuText.title(controls))
+                    Text(title).lineLimit(1)
                 }
-                .fixedSize()
+                .help(title)
             }
             .disabled(!AgentModelMenuText.enabled(controls))
             .accessibilityIdentifier("agent-fields.model")

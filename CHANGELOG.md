@@ -10,6 +10,20 @@ copy the **Unreleased** notes into a section named after that exact version
 
 Nothing yet.
 
+## 0.7.466
+
+### Changed
+
+- Copy the conversation title from its header in the Mac app.
+
+### Fixed
+
+- The Mac Quick Task model picker lets you select models for signed-in accounts.
+  Long account names fit inside Task settings, and model descriptions appear on
+  hover.
+- Harness workers handle permission-denied process group probes when cleaning up
+  after local commands.
+
 ## 0.7.465
 
 ### Fixed

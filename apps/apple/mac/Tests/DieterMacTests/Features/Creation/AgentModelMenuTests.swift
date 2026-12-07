@@ -129,6 +129,34 @@ struct AgentModelMenuTests {
         #expect(AgentModelMenuText.header(ready) == "Work", "no plan or usage known")
     }
 
+    @Test func quickTaskSwitchStyleLeavesNativeModelItemsActionable() throws {
+        _ = NSApplication.shared
+        let controls = Self.controls()
+        var groups = controls.modelGroups
+        groups[0].models[1].detail = "A description for Haiku"
+        var pickedModel: String?
+        var pickedAccount: String?
+        let menu = NSHostingMenu(
+            rootView: AgentModelGroupsMenuContent(
+                groups: groups, selectedModel: controls.selection.model, selectedAccountID: controls.selection.accountID
+            ) { model, account in
+                pickedModel = model
+                pickedAccount = account
+            }
+            .toggleStyle(.switch))
+        menu.update()
+
+        #expect(menu.item(withTitle: "Opus 5.5")?.state == .on)
+        #expect(menu.item(withTitle: "Sonnet")?.isEnabled == false)
+        let haiku = try #require(menu.item(withTitle: "Haiku 5.5"))
+        #expect(haiku.isEnabled)
+        #expect(haiku.toolTip == "A description for Haiku")
+        #expect(menu.item(withTitle: "A description for Haiku") == nil)
+        menu.performActionForItem(at: menu.index(of: haiku))
+        #expect(pickedModel == "haiku")
+        #expect(pickedAccount == Self.work)
+    }
+
     @Test func groupedPickersLayOutInFormsAndTheComposer() {
         let controls = Self.controls()
         let root = NSHostingView(
