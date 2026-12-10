@@ -10,6 +10,16 @@ copy the **Unreleased** notes into a section named after that exact version
 
 Nothing yet.
 
+## 0.7.467
+
+### Changed
+
+- Bundled agents are up to date: Claude Code 2.1.337 (Claude Agent SDK
+  0.3.337), Codex 0.174.0, Pi 1.8.0 and Oh My Pi 19.4.4.
+- The daemon and gateway use newer WebRTC (ICE, TURN), SQLite and
+  system-metrics libraries.
+- Mac Markdown previews render diagrams with Mermaid 12.4.1.
+
 ## 0.7.466
 
 ### Changed
