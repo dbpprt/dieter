@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "markdown-it": "15.0.3",
-    "mermaid": "12.3.0",
+    "mermaid": "12.4.1",
     "turndown": "7.2.5",
     "turndown-plugin-gfm": "1.0.2",
     "vega": "6.4.0",
