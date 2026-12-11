@@ -204,6 +204,7 @@ private fun Transcript(
     var signingIn by rememberSaveable(selected) { mutableStateOf("") }
     var following by rememberSaveable(selected) { mutableStateOf(true) }
     var toolOutput by remember(selected) { mutableStateOf<ToolOutput?>(null) }
+    var pendingScript by remember(selected) { mutableStateOf<Pair<String, String>?>(null) }
     val list = rememberLazyListState()
     val coroutine = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -456,16 +457,27 @@ private fun Transcript(
                         }
                     }
                 items(view.timeline, key = { it.id }) { row ->
-                    TimelineRow(
-                        row,
-                        view,
-                        openUrl,
-                        onAttachment = preview,
-                        onTool = ::loadTool,
-                        onCopy = {
-                            clipboard.setText(AnnotatedString(rowText(row, view)))
-                        },
-                    )
+                    val runShell: ((String, String) -> Unit)? =
+                        if (
+                            !busy &&
+                                view.daemon_id.isNotEmpty() &&
+                                view.card != null &&
+                                !row.activity
+                        )
+                            { shell, script -> pendingScript = shell to script }
+                        else null
+                    CompositionLocalProvider(LocalMarkdownShellAction provides runShell) {
+                        TimelineRow(
+                            row,
+                            view,
+                            openUrl,
+                            onAttachment = preview,
+                            onTool = ::loadTool,
+                            onCopy = {
+                                clipboard.setText(AnnotatedString(rowText(row, view)))
+                            },
+                        )
+                    }
                 }
                 view.conversation
                     ?.task_plans
@@ -611,6 +623,21 @@ private fun Transcript(
         }
     toolOutput?.let { tool -> ToolOutputSheet(tool) { toolOutput = null } }
     if (signingIn.isNotEmpty()) SignInSheet(store, signingIn, openWeb) { signingIn = "" }
+    pendingScript?.let { (shell, script) ->
+        val session by store.session.slice.collectAsState()
+        val machine = session.machines.firstOrNull { it.id == view.daemon_id }?.display_name
+        val destination = machine?.ifBlank { null } ?: "the conversation’s machine"
+        ConfirmDialog(
+            "Run in Terminal?",
+            "The script will run on $destination in this conversation’s workspace.",
+            "Run",
+            {
+                pendingScript = null
+                store.runTerminalScript(selected, shell, script)
+            },
+            { pendingScript = null },
+        )
+    }
 }
 
 private fun rowText(row: TimelineItem, view: ConversationSlice) =

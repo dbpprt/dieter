@@ -6190,6 +6190,8 @@ public nonisolated struct ClientCreateTerminal: Sendable {
 
   public var rows: Int32 = 0
 
+  public var script: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -26858,7 +26860,7 @@ nonisolated extension ClientTerminalInput: SwiftProtobuf.Message, SwiftProtobuf.
 
 nonisolated extension ClientCreateTerminal: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CreateTerminal"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}shell\0\u{3}working_directory\0\u{1}columns\0\u{1}rows\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}shell\0\u{3}working_directory\0\u{1}columns\0\u{1}rows\0\u{1}script\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -26871,6 +26873,7 @@ nonisolated extension ClientCreateTerminal: SwiftProtobuf.Message, SwiftProtobuf
       case 3: try { try decoder.decodeSingularStringField(value: &self.workingDirectory) }()
       case 4: try { try decoder.decodeSingularInt32Field(value: &self.columns) }()
       case 5: try { try decoder.decodeSingularInt32Field(value: &self.rows) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.script) }()
       default: break
       }
     }
@@ -26892,6 +26895,9 @@ nonisolated extension ClientCreateTerminal: SwiftProtobuf.Message, SwiftProtobuf
     if self.rows != 0 {
       try visitor.visitSingularInt32Field(value: self.rows, fieldNumber: 5)
     }
+    if !self.script.isEmpty {
+      try visitor.visitSingularStringField(value: self.script, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -26901,6 +26907,7 @@ nonisolated extension ClientCreateTerminal: SwiftProtobuf.Message, SwiftProtobuf
     if lhs.workingDirectory != rhs.workingDirectory {return false}
     if lhs.columns != rhs.columns {return false}
     if lhs.rows != rhs.rows {return false}
+    if lhs.script != rhs.script {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

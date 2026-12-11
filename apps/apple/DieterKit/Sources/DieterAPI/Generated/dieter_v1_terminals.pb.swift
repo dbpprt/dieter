@@ -137,6 +137,10 @@ public nonisolated struct Dieter_V1_CreateTerminalRequest: Sendable {
   /// directory. It is mutually exclusive with project_id and card_id.
   public var machineHome: Bool = false
 
+  /// When nonempty, run this script in the PTY and retain its output and exit
+  /// status. The interpreter defaults to sh and can be set with shell.
+  public var script: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -450,7 +454,7 @@ nonisolated extension Dieter_V1_TerminalsResponse: SwiftProtobuf.Message, SwiftP
 
 nonisolated extension Dieter_V1_CreateTerminalRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CreateTerminalRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{1}name\0\u{1}shell\0\u{3}working_directory\0\u{1}columns\0\u{1}rows\0\u{3}card_id\0\u{3}machine_home\0\u{4}*checkout_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{1}name\0\u{1}shell\0\u{3}working_directory\0\u{1}columns\0\u{1}rows\0\u{3}card_id\0\u{3}machine_home\0\u{1}script\0\u{4})checkout_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -466,6 +470,7 @@ nonisolated extension Dieter_V1_CreateTerminalRequest: SwiftProtobuf.Message, Sw
       case 6: try { try decoder.decodeSingularInt32Field(value: &self.rows) }()
       case 7: try { try decoder.decodeSingularStringField(value: &self.cardID) }()
       case 8: try { try decoder.decodeSingularBoolField(value: &self.machineHome) }()
+      case 9: try { try decoder.decodeSingularStringField(value: &self.script) }()
       case 50: try { try decoder.decodeSingularStringField(value: &self.checkoutID) }()
       default: break
       }
@@ -497,6 +502,9 @@ nonisolated extension Dieter_V1_CreateTerminalRequest: SwiftProtobuf.Message, Sw
     if self.machineHome != false {
       try visitor.visitSingularBoolField(value: self.machineHome, fieldNumber: 8)
     }
+    if !self.script.isEmpty {
+      try visitor.visitSingularStringField(value: self.script, fieldNumber: 9)
+    }
     if !self.checkoutID.isEmpty {
       try visitor.visitSingularStringField(value: self.checkoutID, fieldNumber: 50)
     }
@@ -513,6 +521,7 @@ nonisolated extension Dieter_V1_CreateTerminalRequest: SwiftProtobuf.Message, Sw
     if lhs.rows != rhs.rows {return false}
     if lhs.cardID != rhs.cardID {return false}
     if lhs.machineHome != rhs.machineHome {return false}
+    if lhs.script != rhs.script {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

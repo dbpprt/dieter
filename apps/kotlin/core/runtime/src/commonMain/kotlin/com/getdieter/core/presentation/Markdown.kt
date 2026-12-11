@@ -58,7 +58,21 @@ sealed interface MarkdownBlock {
         val inlines: List<MarkdownInline> by lazy { Markdown.inline(text) }
     }
 
-    data class Code(val text: String, val language: String) : MarkdownBlock
+    data class Code(val text: String, val language: String, val closed: Boolean = true) :
+        MarkdownBlock {
+        /** Shell scripts can run once the fence closes. Console transcripts contain output too. */
+        val shell: String?
+            get() {
+                if (!closed || text.isBlank()) return null
+                return when (language.lowercase()) {
+                    "shell",
+                    "sh" -> "sh"
+                    "bash" -> "bash"
+                    "zsh" -> "zsh"
+                    else -> null
+                }
+            }
+    }
 
     data class Quote(val blocks: List<MarkdownBlock>) : MarkdownBlock
 
@@ -271,7 +285,8 @@ object Markdown {
                     code += dropIndent(lines[index], fence.indent)
                     index++
                 }
-                blocks += MarkdownBlock.Code(code.joinToString("\n"), fence.language)
+                blocks +=
+                    MarkdownBlock.Code(code.joinToString("\n"), fence.language, index < lines.size)
                 index++
                 continue
             }

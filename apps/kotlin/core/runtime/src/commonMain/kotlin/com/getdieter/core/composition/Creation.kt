@@ -488,26 +488,48 @@ object Creation {
 }
 
 /**
- * Creation choices remembered on this device: last agent, each provider's last account, workspace
- * mode, and per-project board and checkout.
+ * Creation choices remembered on this device: workspace mode and each project's last agent, board,
+ * and checkout.
  */
 class CreationMemory(private val storage: CoreStorage, private val logger: CoreLogger) {
     private val mutableState = MutableStateFlow(load())
     val state: StateFlow<CreationPreferences> = mutableState.asStateFlow()
 
-    private fun load(): CreationPreferences =
-        storage.read(FILE)?.let {
-            runCatching { CreationPreferences.ADAPTER.decode(it) }.getOrNull()
-        } ?: CreationPreferences(workspace_mode = WorkspaceMode.WORKTREE.wire)
+    private fun load(): CreationPreferences {
+        val saved =
+            storage.read(FILE)?.let {
+                runCatching { CreationPreferences.ADAPTER.decode(it) }.getOrNull()
+            } ?: CreationPreferences(workspace_mode = WorkspaceMode.WORKTREE.wire)
+        if (
+            saved.project_selections.isNotEmpty() ||
+                saved.project_id.isEmpty() ||
+                saved.provider.isEmpty()
+        )
+            return saved
+        val selection = legacySelection(saved)
+        return saved.copy(project_selections = mapOf(saved.project_id to selection))
+    }
 
-    /** The remembered agent, validated against [harnesses], with its provider's last account. */
-    fun selection(harnesses: List<Harness>): HarnessSelection? {
+    /** The last selection for this project, resolved against the destination's catalog. */
+    fun selection(harnesses: List<Harness>, projectId: String = ""): HarnessSelection? {
         val saved = state.value
-        return Selections.resolve(
-                HarnessSelection(saved.provider, saved.model, saved.effort, saved.provider_options),
-                harnesses,
-            )
-            ?.let { it.copy(account_id = account(it.provider, it.model)) }
+        if (projectId.isEmpty()) {
+            return Selections.resolve(legacySelection(saved), harnesses)?.let {
+                it.copy(account_id = account(it.provider, it.model))
+            }
+        }
+        val selection = saved.project_selections[projectId] ?: HarnessSelection()
+        val harness = Selections.harness(harnesses, selection.provider)
+        val listed = harness?.let { Selections.accountModels(it, selection.account_id) }
+        val model =
+            if (listed == null || listed.models.any { it.id == selection.model }) selection.model
+            else
+                listed.models.firstOrNull { it.id == listed.default_model }?.id
+                    ?: listed.models.firstOrNull { !it.older }?.id
+                    ?: listed.models.firstOrNull()?.id
+                    ?: selection.model
+        return Selections.resolve(selection.copy(model = model), harnesses)
+            ?: selection.takeIf { it.provider.isNotEmpty() }
     }
 
     /** The account last chosen for [harness]'s provider of [model]; "" for none. */
@@ -533,6 +555,9 @@ class CreationMemory(private val storage: CoreStorage, private val logger: CoreL
                     model = selection.model,
                     effort = selection.effort,
                     provider_options = selection.provider_options,
+                    project_selections =
+                        if (projectId.isNullOrEmpty()) next.project_selections
+                        else next.project_selections + (projectId to selection),
                 )
             // Each provider remembers its own account; choosing none keeps the last one.
             val key = accountKey(selection.provider, selection.model)
@@ -586,6 +611,15 @@ class CreationMemory(private val storage: CoreStorage, private val logger: CoreL
 
     private companion object {
         const val FILE = "creation.pb"
+
+        fun legacySelection(saved: CreationPreferences): HarnessSelection =
+            HarnessSelection(
+                saved.provider,
+                saved.model,
+                saved.effort,
+                saved.provider_options,
+                account_id = saved.accounts[accountKey(saved.provider, saved.model)].orEmpty(),
+            )
 
         /**
          * Where an account choice is remembered: per provider, apart for Oh My Pi, which may only
