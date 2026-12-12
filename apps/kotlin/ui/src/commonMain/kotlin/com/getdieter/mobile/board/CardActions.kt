@@ -25,6 +25,7 @@ internal fun cardMenuSections(
     card: Card,
     canFinish: Boolean = false,
     onEdit: ((Card) -> Unit)? = null,
+    copyId: ((String) -> Unit)? = null,
 ): List<MenuSection> {
     val workspace = store.workspace.slice.value
     val board = workspace.boards.firstOrNull { it.id == card.board_id }
@@ -104,7 +105,10 @@ internal fun cardMenuSections(
                 ),
             )
     val more =
-        listOf(
+        listOfNotNull(
+            if (!chat && card.id.isNotBlank() && copyId != null)
+                ChromeAction("copy-id-${card.id}", "Copy Card ID", Glyph.COPY) { copyId(card.id) }
+            else null,
             ChromeAction("fork-${card.id}", "Fork conversation", Glyph.FORK) {
                 store.action {
                     val fork =

@@ -64,6 +64,7 @@ internal fun ConversationScreen(store: MobileStore, cardId: String, openUrl: (St
     // The board already knows the title while the transcript loads.
     val known = card ?: workspace.cards.firstOrNull { it.id == cardId }
     val chat = known?.scope == "chat"
+    val clipboard = LocalClipboardManager.current
     val subagents = view.conversation?.subagents.orEmpty()
     val chrome =
         ScreenChrome(
@@ -83,7 +84,13 @@ internal fun ConversationScreen(store: MobileStore, cardId: String, openUrl: (St
                         "Conversation actions",
                         Glyph.MORE_HORIZONTAL,
                         menu =
-                            conversationMenu(store, view, cardId, subagents.size) {
+                            conversationMenu(
+                                store,
+                                view,
+                                cardId,
+                                subagents.size,
+                                copyId = { clipboard.setText(AnnotatedString(it)) },
+                            ) {
                                 editing = true
                             },
                     ),
@@ -113,9 +120,10 @@ private fun conversationMenu(
     view: ConversationSlice,
     cardId: String,
     subagents: Int,
+    copyId: (String) -> Unit,
     edit: () -> Unit,
 ): List<MenuSection> {
-    val card = view.card
+    val card = view.card?.takeIf { it.id == cardId }
     val panes =
         CardPane.entries.map { pane ->
             ChromeAction(
@@ -179,7 +187,7 @@ private fun conversationMenu(
                     MenuSection(
                         listOf(ChromeAction("edit-${it.id}", "Edit…", Glyph.EDIT) { edit() })
                     )
-                ) + cardMenuSections(store, it).drop(1)
+                ) + cardMenuSections(store, it, copyId = copyId).drop(1)
             }
             .orEmpty()
     return listOfNotNull(MenuSection(panes), MenuSection(agent), capabilities) + organize

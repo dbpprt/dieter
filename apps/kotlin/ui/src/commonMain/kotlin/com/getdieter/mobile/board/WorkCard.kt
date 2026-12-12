@@ -17,9 +17,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,7 +58,15 @@ internal fun WorkCard(
     val badge = WorkspaceBadge.of(card)
     val menu = rememberMenuState()
     var bounds by remember { mutableStateOf(Rect.Zero) }
-    val sections = { cardMenuSections(store, card, onEdit = onEdit) }
+    val clipboard = LocalClipboardManager.current
+    val sections = {
+        cardMenuSections(
+            store,
+            card,
+            onEdit = onEdit,
+            copyId = { clipboard.setText(AnnotatedString(it)) },
+        )
+    }
     val labels = board?.labels.orEmpty().filter { it.id in card.label_ids }
     val tone =
         when (flags?.tone) {
