@@ -26,6 +26,7 @@ struct ConversationActionsMenu: View {
     var body: some View {
         if let card = context.shownCard {
             Menu {
+                if !standalone { CopyCardIDButton(cardID: card.id) }
                 Button("Fork as new chat", systemImage: "arrow.triangle.branch") {
                     Task { await context.fork(card) }
                 }

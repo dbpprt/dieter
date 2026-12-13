@@ -627,6 +627,7 @@ private struct BoardCardMenuItems: View {
             Divider()
         }
         Button("Open conversation", action: open)
+        CopyCardIDButton(cardID: card.id)
         if flags.canStart || starting {
             Button(starting ? "Starting task…" : "Run task", systemImage: "play.fill") {
                 Task { await store.start(card) }
