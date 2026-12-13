@@ -8,7 +8,15 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- Updated the bundled Codex to 0.177.4 and Claude Code to 2.1.346 (Claude Agent
+  SDK 0.3.346). The Codex model picker offers GPT-6.3 Astra on eligible accounts.
+
+### Security
+
+- Updated Go to 1.27.5 and `golang.org/x/net` to 0.64.0 to fix HTTP/2
+  vulnerabilities GO-2026-7051 and GO-2026-7052.
 
 ## 0.7.467
 

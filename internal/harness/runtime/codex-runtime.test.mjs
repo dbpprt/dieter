@@ -99,7 +99,7 @@ for (const recoverMissingRollout of [false, true]) {
   test(
     recoverMissingRollout
       ? "bundled Codex replaces a missing rollout, persists the new thread, and resumes its history"
-      : "bundled Codex streams GPT-6.1 Sol Ultra and resumes the same session with the next selection",
+      : "bundled Codex resumes a GPT-6.1 Sol Ultra session with GPT-6.3 Astra Persistent",
     { timeout: 90000 },
     async (t) => {
       const root = await realpath(await mkdtemp(join(tmpdir(), "dieter-codex-runtime-")));
@@ -194,12 +194,14 @@ for (const recoverMissingRollout of [false, true]) {
       );
       assert.equal(notices.length, recoverMissingRollout ? 1 : 0);
       assert.doesNotMatch(first.stderr, /sandbox.*deprecated/);
+      const resumedModel = recoverMissingRollout ? "gpt-6-astra" : "gpt-6.3-astra";
+      const resumedEffort = recoverMissingRollout ? "medium" : "persistent";
       const second = await runWorker(
         {
           ...base,
           session: state,
-          model: "gpt-6-astra",
-          effort: "medium",
+          model: resumedModel,
+          effort: resumedEffort,
           options: { fast_mode: "false" },
           prompt: "Second isolated fixture turn.",
           responseMessageId: "second",
@@ -230,8 +232,8 @@ for (const recoverMissingRollout of [false, true]) {
       }
       assert.equal(requests[0].model, "gpt-6.1-sol");
       assert.equal(requests[0].service_tier, "priority");
-      assert.equal(requests[1].model, "gpt-6-astra");
-      assert.equal(requests[1].reasoning.effort, "medium");
+      assert.equal(requests[1].model, resumedModel);
+      if (recoverMissingRollout) assert.equal(requests[1].reasoning.effort, resumedEffort);
       assert.notEqual(requests[1].service_tier, "priority");
       assert.match(JSON.stringify(requests[1].input), /First isolated fixture turn/);
       assert.match(JSON.stringify(requests[1].input), /Fixture response 1/);
@@ -261,10 +263,9 @@ for (const recoverMissingRollout of [false, true]) {
       const turns = records
         .filter((record) => record.type === "turn_context")
         .map((record) => record.payload);
-      // Ultra is recorded by Codex itself. Its wire effort is an implementation
-      // detail of that orchestration mode, not an API enum Dieter should translate.
+      // Codex records the selected mode even when its wire effort differs.
       assert(turns.some((turn) => turn.model === "gpt-6.1-sol" && turn.effort === "ultra"));
-      assert(turns.some((turn) => turn.model === "gpt-6-astra" && turn.effort === "medium"));
+      assert(turns.some((turn) => turn.model === resumedModel && turn.effort === resumedEffort));
     },
   );
 }
