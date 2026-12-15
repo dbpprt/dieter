@@ -708,9 +708,14 @@ daemon restarts. Machine-home terminals do not require a registered project:
 dieter terminal list --card <card-id> --format jsonl
 dieter terminal create --card <card-id> --name validation --format id
 dieter --machine <machine-id> terminal create --home --name shell --format id
+dieter terminal create --card <card-id> --script-file script.sh --format id
 dieter terminal attach <terminal-id>
 dieter terminal close <terminal-id>
 ```
+
+`--script-file` runs the file in the new PTY using sh by default. Use
+`--shell` to choose another supported interpreter and `terminal watch` to read
+the retained output after it exits.
 
 Schedule occurrence records are authoritative. Running a schedule creates a
 real occurrence and may start an agent, so inspect the definition and recent

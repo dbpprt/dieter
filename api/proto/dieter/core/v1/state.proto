@@ -5,6 +5,7 @@ package dieter.core.v1;
 option java_package = "com.getdieter.core.v1";
 
 import "dieter/v1/cards.proto";
+import "dieter/v1/common.proto";
 
 // On-device state owned by the shared core. Never sent to a daemon.
 
@@ -81,6 +82,8 @@ message CreationPreferences {
   // Provider (claude, chatgpt) → the account last chosen for it; Oh My Pi
   // keeps its own ("omp/claude", "omp/chatgpt").
   map<string, string> accounts = 10;
+  // Project ID → the last agent, model, effort, options and account used there.
+  map<string, dieter.v1.HarnessSelection> project_selections = 11;
 }
 
 // Mail bodies kept on this device, least recently used first. Each body is a

@@ -2031,6 +2031,7 @@ Actions:
 
 Create scope is exactly one of --project PROJECT, --card CARD, or --home.
 --home starts in the target daemon user's home and works without a project.
+Use create --script-file FILE to run a script in the new PTY.
 ```
 
 ### dieter terminal list
@@ -2042,7 +2043,10 @@ Usage: dieter terminal list [--project PROJECT|--card CARD] [--format table|json
 ### dieter terminal create
 
 ```text
-Usage: dieter terminal create (--project PROJECT|--card CARD|--home) [--name NAME] [--shell PATH] [--directory PATH] [--columns N] [--rows N] [--format json|id]
+Usage: dieter terminal create (--project PROJECT|--card CARD|--home) [--name NAME] [--shell PATH] [--script-file FILE] [--directory PATH] [--columns N] [--rows N] [--format json|id]
+
+--script-file runs a script in a new PTY (up to 64 KiB, use - for stdin). The
+interpreter defaults to sh. Watch or attach to the returned terminal ID.
 ```
 
 ### dieter terminal attach

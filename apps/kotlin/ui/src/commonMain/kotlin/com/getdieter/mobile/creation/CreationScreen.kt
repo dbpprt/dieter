@@ -268,7 +268,13 @@ internal fun CreationScreen(store: MobileStore, chat: Boolean) {
                                 Glyph.FOLDER,
                             ) { id ->
                                 store.creation.update(
-                                    intent.copy(project_id = id, board_id = "", checkout_id = "")
+                                    intent.copy(
+                                        project_id = id,
+                                        board_id = "",
+                                        checkout_id = "",
+                                        label_ids = emptyList(),
+                                        selection = null,
+                                    )
                                 )
                             }
                         }
@@ -311,7 +317,9 @@ internal fun CreationScreen(store: MobileStore, chat: Boolean) {
                                 position,
                                 Glyph.MACHINE,
                             ) {
-                                store.creation.update(intent.copy(checkout_id = it))
+                                store.creation.update(
+                                    intent.copy(checkout_id = it, selection = null)
+                                )
                             }
                         }
                     }
@@ -325,7 +333,9 @@ internal fun CreationScreen(store: MobileStore, chat: Boolean) {
             }
             item("agent") {
                 SectionHeader("Agent")
-                AgentSettings(preview.agent) { choice -> store.creation.update(intent, choice) }
+                AgentSettings(preview.agent, separateAccount = !chat) { choice ->
+                    store.creation.update(intent, choice)
+                }
             }
             item("workspace") {
                 SectionHeader("Workspace")

@@ -17,19 +17,24 @@ import com.getdieter.api.v1.ProviderOption
 import com.getdieter.client.v1.*
 import com.getdieter.mobile.design.*
 
-/**
- * Agent, model, effort and provider options as grouped rows with menus. Agents with provider
- * accounts pick the model from sections per account, which picks the account too; Oh My Pi adds its
- * advisor.
- */
+/** Agent, model, effort and provider options as grouped rows with menus. */
 @Composable
-internal fun AgentSettings(agent: AgentControlsState?, onChoice: (AgentChoice) -> Unit) {
+internal fun AgentSettings(
+    agent: AgentControlsState?,
+    separateAccount: Boolean = false,
+    onChoice: (AgentChoice) -> Unit,
+) {
     if (agent == null) {
         Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) {
             Spinner()
         }
         return
     }
+    val selectedAccount = agent.selection?.account_id.orEmpty()
+    val modelGroups =
+        if (separateAccount) agent.model_groups.filter { it.account_id == selectedAccount }
+        else agent.model_groups
+    val standaloneAccounts = separateAccount && agent.model_groups.isNotEmpty()
     val rows =
         buildList<@Composable (Position) -> Unit> {
             add { position ->
@@ -45,8 +50,31 @@ internal fun AgentSettings(agent: AgentControlsState?, onChoice: (AgentChoice) -
                     onChoice(AgentChoice(provider = it))
                 }
             }
+            if (standaloneAccounts)
+                add { position ->
+                    GroupedPickerRow(
+                        "Account",
+                        agent.account_label,
+                        emptyList(),
+                        agent.provider_enabled,
+                        position,
+                        Glyph.KEY,
+                        leading =
+                            agent.model_groups.map { account ->
+                                PickerChoice(
+                                    account.account_id,
+                                    account.label,
+                                    if (account.ready) account.detail else account.reason,
+                                    selected = account.account_id == selectedAccount,
+                                    enabled = account.ready,
+                                )
+                            },
+                    ) { _, account ->
+                        onChoice(AgentChoice(account = account))
+                    }
+                }
             add { position ->
-                if (agent.model_groups.isEmpty())
+                if (modelGroups.isEmpty())
                     PickerRow(
                         "Model",
                         agent.model_label,
@@ -61,14 +89,14 @@ internal fun AgentSettings(agent: AgentControlsState?, onChoice: (AgentChoice) -
                 else
                     GroupedPickerRow(
                         "Model",
-                        modelTitle(agent),
+                        if (separateAccount) agent.model_label else modelTitle(agent),
                         pickerGroups(
-                            agent.model_groups,
+                            modelGroups,
                             agent.selection?.model.orEmpty(),
-                            agent.selection?.account_id.orEmpty(),
+                            selectedAccount,
                             agent.model_enabled,
                         ),
-                        agent.model_enabled || agent.account_enabled,
+                        agent.model_enabled || (!separateAccount && agent.account_enabled),
                         position,
                         Glyph.CPU,
                     ) { account, model ->
@@ -116,7 +144,7 @@ internal fun AgentSettings(agent: AgentControlsState?, onChoice: (AgentChoice) -
                         onChoice(AgentChoice(account = it))
                     }
                 }
-            else if (agent.account_hint.isNotEmpty())
+            else if (!standaloneAccounts && agent.account_hint.isNotEmpty())
                 add { position ->
                     ListRow(
                         "Account",

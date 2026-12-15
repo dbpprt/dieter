@@ -122,6 +122,40 @@ internal constructor(
         )
 
     internal fun bindCard(daemonId: String, projectId: String, cardId: String) = context.action {
+        bindConversation(daemonId, projectId, cardId)
+        context.core.dispatch(
+            Command(terminals = TerminalsCommand(scope = MobileStore.TERMINAL_SCOPE, load = Step()))
+        )
+    }
+
+    internal suspend fun createScript(
+        daemonId: String,
+        projectId: String,
+        cardId: String,
+        shell: String,
+        script: String,
+    ): String {
+        bindConversation(daemonId, projectId, cardId)
+        return context.core
+            .dispatch(
+                Command(
+                    terminals =
+                        TerminalsCommand(
+                            scope = MobileStore.TERMINAL_SCOPE,
+                            create =
+                                CreateTerminal(
+                                    name = "Shell script",
+                                    shell = shell,
+                                    script = script,
+                                ),
+                        )
+                )
+            )
+            .terminal
+            ?.id ?: error("The terminal could not be created.")
+    }
+
+    private suspend fun bindConversation(daemonId: String, projectId: String, cardId: String) {
         context.core.dispatch(
             Command(
                 terminals =
@@ -136,9 +170,6 @@ internal constructor(
                             ),
                     )
             )
-        )
-        context.core.dispatch(
-            Command(terminals = TerminalsCommand(scope = MobileStore.TERMINAL_SCOPE, load = Step()))
         )
     }
 

@@ -277,4 +277,20 @@ class AgentAccountsTest {
             AgentAccountRules.forMachine(com.getdieter.core.providers.ProvidersView(), null),
         )
     }
+
+    @Test
+    fun creationRestoresEachProjectsOwnAccountAndModel() {
+        val storage = CoreStorage(FakeFileSystem(), "/state".toPath())
+        val old = HarnessSelection("claude-code", "opus", account_id = CLAUDE_WORK)
+        val other = HarnessSelection("codex", "sol", account_id = CHATGPT_TEAM)
+        val latest = old.copy(account_id = CLAUDE_HOME)
+        val memory = CreationMemory(storage, SilentLogger)
+        memory.remember(old, projectId = "work")
+        memory.remember(other, projectId = "side")
+        memory.remember(latest, projectId = "work")
+        val restored = CreationMemory(storage, SilentLogger)
+        assertEquals(latest, restored.selection(harnesses, "work"))
+        assertEquals(other, restored.selection(harnesses, "side"))
+        assertEquals("", restored.selection(harnesses, "new")?.account_id)
+    }
 }

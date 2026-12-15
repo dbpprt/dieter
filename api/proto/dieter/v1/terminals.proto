@@ -65,6 +65,9 @@ message CreateTerminalRequest {
   // machine_home creates a host-scoped shell rooted in the daemon user's home
   // directory. It is mutually exclusive with project_id and card_id.
   bool machine_home = 8;
+  // When nonempty, run this script in the PTY and retain its output and exit
+  // status. The interpreter defaults to sh and can be set with shell.
+  string script = 9;
 }
 
 message WatchTerminalRequest {

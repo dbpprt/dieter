@@ -1327,6 +1327,7 @@ message CreateTerminal {
   string working_directory = 3;
   int32 columns = 4;
   int32 rows = 5;
+  string script = 6;
 }
 
 message TerminalRename {

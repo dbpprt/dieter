@@ -127,6 +127,20 @@ class MobileStore(
         syncNavigation()
     }
 
+    internal fun runTerminalScript(cardId: String, shell: String, script: String) {
+        val origin = routes.value
+        action {
+            if (routes.value != origin) return@action
+            val view = conversation.slice.value
+            val projectId = view.card?.project_id.orEmpty()
+            check(view.card_id == cardId && projectId.isNotEmpty() && view.daemon_id.isNotEmpty()) {
+                "The conversation’s terminal is unavailable."
+            }
+            val id = terminals.createScript(view.daemon_id, projectId, cardId, shell, script)
+            if (routes.value == origin) push(MobileRoute.TerminalSession(id, cardId))
+        }
+    }
+
     /**
      * Opens [route] from the list [source]: anything already open after that list is replaced, so
      * selecting another row swaps the detail pane on tablets and is a plain push on phones.

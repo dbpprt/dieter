@@ -113,7 +113,7 @@ internal fun CoreRuntime.creationInput(intent: CreationIntent, chat: Boolean): C
         intent.selection
             ?.takeIf { it.provider.isNotEmpty() }
             ?.let { Selections.validated(it, harnesses) }
-            ?: creation.selection(harnesses)
+            ?: creation.selection(harnesses, project.id)
             ?: HarnessSelection()
     return CreationInput(
         project = project,
@@ -219,7 +219,9 @@ internal class CreationPreviewSurface(private val runtime: CoreRuntime) {
         var intent = command.intent ?: CreationIntent()
         command.choice?.let { choice ->
             val input = runtime.creationInput(intent, command.chat)
-            intent = intent.copy(selection = runtime.planCreation(input).controls.choosing(choice))
+            val controls = runtime.planCreation(input).controls
+            val selection = controls.choosing(choice, creating = true)
+            intent = intent.copy(project_id = input.project.id, selection = selection)
         }
         // Persist explicit form choices, even when the user closes without submitting.
         // Unset fields keep following defaults; a loading catalog must not replace them.
@@ -405,7 +407,10 @@ internal fun providerNotice(controls: AgentControls?): ProviderNotice? = control
  * conversation's provider, a model or effort its harness keeps, an immutable option) or that names
  * nothing they offer is rejected.
  */
-internal fun AgentControls.choosing(choice: AgentChoice): HarnessSelection {
+internal fun AgentControls.choosing(
+    choice: AgentChoice,
+    creating: Boolean = false,
+): HarnessSelection {
     choice.provider?.let { id ->
         if (!providerEnabled) invalid("A started conversation keeps its agent.")
         val next =
@@ -464,6 +469,18 @@ internal fun AgentControls.choosing(choice: AgentChoice): HarnessSelection {
         return settingOption(option.id, setting.option_value)
     }
     choice.account?.let { id ->
+        if (creating && id.isNotEmpty()) {
+            val group = modelGroups.firstOrNull { it.account.id == id }
+            if (group != null) {
+                val model =
+                    when {
+                        group.offers(selection.model) -> selection.model
+                        group.defaultModel.isNotEmpty() -> group.defaultModel
+                        else -> (group.models + group.older).firstOrNull()?.id ?: selection.model
+                    }
+                return choosingModelOn(model, id)
+            }
+        }
         if (accountOptions.isEmpty()) invalid("This agent has no provider accounts to choose.")
         if (accountOptions.none { it.id == id })
             invalid("That account is not available for this agent.")

@@ -779,7 +779,13 @@ class CoreRuntime(val platform: Platform, val config: RuntimeConfig) {
         val card =
             if (captureId != null) submitCapture(captureId, request, input.chat)
             else outbox.createConversation(request, input.chat, submissionId)
-        creation.remember(plan.input)
+        creation.remember(
+            plan.input.copy(
+                selection =
+                    plan.controls.account?.let { plan.input.selection.copy(account_id = it.id) }
+                        ?: plan.input.selection
+            )
+        )
         card
     }
 
