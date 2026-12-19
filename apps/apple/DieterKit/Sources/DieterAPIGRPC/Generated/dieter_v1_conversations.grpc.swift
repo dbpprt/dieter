@@ -20,6 +20,19 @@ public enum Dieter_V1_ConversationService: Sendable {
     public static let descriptor = GRPCCore.ServiceDescriptor(fullyQualifiedService: "dieter.v1.ConversationService")
     /// Namespace for method metadata.
     public enum Method: Sendable {
+        /// Namespace for "MCPReconnect" metadata.
+        public enum MCPReconnect: Sendable {
+            /// Request type for "MCPReconnect".
+            public typealias Input = Dieter_V1_MCPReconnectRequest
+            /// Response type for "MCPReconnect".
+            public typealias Output = Dieter_V1_MCPConnections
+            /// Descriptor for "MCPReconnect".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "dieter.v1.ConversationService"),
+                method: "MCPReconnect",
+                type: .unary
+            )
+        }
         /// Namespace for "GetConversation" metadata.
         public enum GetConversation: Sendable {
             /// Request type for "GetConversation".
@@ -139,6 +152,7 @@ public enum Dieter_V1_ConversationService: Sendable {
         }
         /// Descriptors for all methods in the "dieter.v1.ConversationService" service.
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
+            MCPReconnect.descriptor,
             GetConversation.descriptor,
             PollConversation.descriptor,
             WatchConversation.descriptor,
@@ -171,6 +185,25 @@ extension Dieter_V1_ConversationService {
     /// >
     /// > Conversation transcripts, messages and turns.
     public protocol ClientProtocol: Sendable {
+        /// Call the "MCPReconnect" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Dieter_V1_MCPReconnectRequest` message.
+        ///   - serializer: A serializer for `Dieter_V1_MCPReconnectRequest` messages.
+        ///   - deserializer: A deserializer for `Dieter_V1_MCPConnections` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func mcpReconnect<Result>(
+            request: GRPCCore.ClientRequest<Dieter_V1_MCPReconnectRequest>,
+            serializer: some GRPCCore.MessageSerializer<Dieter_V1_MCPReconnectRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Dieter_V1_MCPConnections>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_V1_MCPConnections>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
         /// Call the "GetConversation" method.
         ///
         /// - Parameters:
@@ -376,6 +409,36 @@ extension Dieter_V1_ConversationService {
         ///   - client: A `GRPCCore.GRPCClient` providing a communication channel to the service.
         public init(wrapping client: GRPCCore.GRPCClient<Transport>) {
             self.client = client
+        }
+
+        /// Call the "MCPReconnect" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Dieter_V1_MCPReconnectRequest` message.
+        ///   - serializer: A serializer for `Dieter_V1_MCPReconnectRequest` messages.
+        ///   - deserializer: A deserializer for `Dieter_V1_MCPConnections` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func mcpReconnect<Result>(
+            request: GRPCCore.ClientRequest<Dieter_V1_MCPReconnectRequest>,
+            serializer: some GRPCCore.MessageSerializer<Dieter_V1_MCPReconnectRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Dieter_V1_MCPConnections>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_V1_MCPConnections>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Dieter_V1_ConversationService.Method.MCPReconnect.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
         }
 
         /// Call the "GetConversation" method.
@@ -666,6 +729,31 @@ extension Dieter_V1_ConversationService {
 // Helpers providing default arguments to 'ClientProtocol' methods.
 @available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 extension Dieter_V1_ConversationService.ClientProtocol {
+    /// Call the "MCPReconnect" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Dieter_V1_MCPReconnectRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func mcpReconnect<Result>(
+        request: GRPCCore.ClientRequest<Dieter_V1_MCPReconnectRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_V1_MCPConnections>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.mcpReconnect(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Dieter_V1_MCPReconnectRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Dieter_V1_MCPConnections>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
     /// Call the "GetConversation" method.
     ///
     /// - Parameters:
@@ -908,6 +996,35 @@ extension Dieter_V1_ConversationService.ClientProtocol {
 // Helpers providing sugared APIs for 'ClientProtocol' methods.
 @available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 extension Dieter_V1_ConversationService.ClientProtocol {
+    /// Call the "MCPReconnect" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func mcpReconnect<Result>(
+        _ message: Dieter_V1_MCPReconnectRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_V1_MCPConnections>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Dieter_V1_MCPReconnectRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.mcpReconnect(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
     /// Call the "GetConversation" method.
     ///
     /// - Parameters:

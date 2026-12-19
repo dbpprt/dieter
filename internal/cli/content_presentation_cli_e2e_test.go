@@ -42,6 +42,10 @@ func assertContentPresentationCLI(t *testing.T, client *CLI, output *bytes.Buffe
 		if err != nil {
 			t.Fatal(err)
 		}
+		var connections dieterv1.MCPConnections
+		if err := protojson.Unmarshal([]byte(runDaemonCLI(t, client, output, scope, "mcp", card.ID)), &connections); err != nil || len(connections.Connections) != 0 {
+			t.Fatal("unexpected MCP connections on fixture runner")
+		}
 		raw := runDaemonCLI(t, client, output, scope, "present", card.ID, "--path", "README.md", "--line", "2", "--title", "Deliverable")
 		var file dieterv1.ContentPresentation
 		if err := protojson.Unmarshal([]byte(raw), &file); err != nil {

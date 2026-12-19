@@ -10,6 +10,7 @@ import "dieter/v1/common.proto";
 
 // Conversation transcripts, messages and turns.
 service ConversationService {
+  rpc MCPReconnect(MCPReconnectRequest) returns (MCPConnections);
   rpc GetConversation(GetConversationRequest) returns (ConversationSnapshot);
   rpc PollConversation(PollConversationRequest) returns (ConversationUpdate);
   rpc WatchConversation(WatchConversationRequest) returns (stream ConversationUpdate);
@@ -173,4 +174,31 @@ message RemoveQueuedMessageRequest {
 message MarkConversationReadRequest {
   string card_id = 1;
   int64 response_seq = 2;
+}
+
+// Private, transient control plane. Never include these messages in conversation history.
+message MCPReconnectRequest {
+  string card_id = 1;
+  string action = 2;
+  string server = 3;
+  string login_id = 4;
+  string callback = 5;
+  MCPPendingCall pending = 6;
+  string approve_operation = 7;
+}
+message MCPPendingCall {
+  string operation_id = 1;
+  string tool = 2;
+  string arguments_json = 3;
+}
+message MCPConnections {
+  repeated MCPConnection connections = 1;
+}
+message MCPConnection {
+  string server = 1;
+  string status = 2;
+  string login_id = 3;
+  string authorization_url = 4;
+  MCPPendingCall pending = 5;
+  string operation_status = 6;
 }

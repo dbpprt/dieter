@@ -304,3 +304,27 @@ Harness workers run unsandboxed as the daemon user. Independent conversations
 can run concurrently; there is no global, harness, or board parallel-session cap.
 Each conversation has one active turn, and machine/storage/process resource
 bounds still apply. Read the [security model](/docs/security/).
+
+## Remote MCP reconnect
+
+On a Codex card, open **MCP connections** from the conversation actions menu
+on mobile or the link button beside the Mac composer. **Reconnect required**
+means Dieter has paused that profile’s connection after an authentication
+failure. Choose **Reconnect**, open the approval page, then paste the full
+localhost redirect into **Finish sign-in**, even if the browser reports that
+it cannot connect. Never send it in chat. You can close the sheet or interrupt
+the turn and return to the same card. The owning daemon holds the login for
+ten minutes. Cancel, expiry or daemon restart requires a new sign-in.
+
+This flow uses HTTP MCP servers in the agent's shared Dieter Codex home configuration,
+dynamic client registration, S256 PKCE and Codex’s own credential store.
+**Connected** indicates a successful OAuth-authenticated `whoami` call within
+five minutes. Servers without that tool cannot be verified by this flow.
+
+Use `dieter [--machine NAME] card mcp CARD` to check status. See
+`dieter card mcp --help` for starting, finishing and cancelling. An agent can
+attach an undispatched tool operation to a blocked connection using a stable
+operation ID. Review the arguments before approving it. The daemon claims that
+ID before calling the tool and never retries an uncertain outcome. Check the
+server before taking further action. Existing turns and previously dispatched
+tool calls are never automatically replayed.

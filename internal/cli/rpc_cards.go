@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"regexp"
@@ -34,6 +35,7 @@ Actions:
   cancel       Cancel the running turn
   move         Move a card to another lane
   labels       Replace a card's board labels
+  mcp          Check, start, finish or cancel private MCP sign-in
   present      Show a file or URL in the conversation's workspace pane
   review       Review the card's changes with the code reviewer
   reviews      List the card's code reviews, or show one
@@ -56,7 +58,7 @@ const chatHelp = `Usage: dieter chat <action>
 
 Actions:
   create, list, show, context, transcript, poll, watch, tool-output, send,
-  queue, cancel, present, review, reviews, reviewer, memory, read, rename,
+  queue, cancel, mcp, present, review, reviews, reviewer, memory, read, rename,
   update, fork, archive, unarchive, workspace, pin, unpin
 
 A standalone chat is a conversation without a board: it has no lanes or labels
@@ -106,6 +108,8 @@ func (c *CLI) rpcCard(args []string, chat bool) error {
 		return c.rpcCardWatch(args[1:])
 	case "tool-output":
 		return c.rpcCardToolOutput(args[1:])
+	case "mcp":
+		return c.rpcCardMCP(args[1:])
 	case "present":
 		return c.rpcCardPresent(args[1:])
 	case "review":
@@ -1187,4 +1191,80 @@ func (c *CLI) rpcCardRead(args []string) error {
 		return err
 	}
 	return protoJSONOut(c.Out, card)
+}
+
+func (c *CLI) rpcCardMCP(args []string) error {
+	const usage = `Usage: dieter card mcp [--action status|start|finish|cancel] [--server NAME] [--login ID] CARD
+
+Use --machine to target the owning daemon. Start returns a browser approval link
+only on a terminal. The card UI can reopen it. Finish reads the callback URL from private stdin only. Never
+paste it in chat or pass it as an argument. Finish and cancel require --login.
+A successful connection requires a verified whoami call. No turn is replayed.
+For a blocked connection, start with --tool NAME --operation UNIQUE_ID to hold
+one undispatched operation. Provide its JSON object on private stdin. Finish
+with --approve UNIQUE_ID only after reviewing the operation in the card UI.
+`
+	set := flags("card mcp")
+	action := set.String("action", "status", "operation")
+	server := set.String("server", "", "configured server")
+	login := set.String("login", "", "login ID")
+	tool := set.String("tool", "", "pending tool name")
+	operation := set.String("operation", "", "stable idempotency key")
+	approve := set.String("approve", "", "approve one pending operation")
+	help, err := parse(set, args, c.scoped(usage), c.Out)
+	if help || err != nil {
+		return err
+	}
+	if set.NArg() != 1 || !slices.Contains([]string{"status", "start", "finish", "cancel"}, *action) || *action != "status" && *server == "" || (*action == "finish" || *action == "cancel") && *login == "" {
+		return errors.New(usage)
+	}
+	req := &dieterv1.MCPReconnectRequest{CardId: set.Arg(0), Action: *action, Server: *server, LoginId: *login}
+	if (*tool == "") != (*operation == "") || *tool != "" && *action != "start" || *approve != "" && *action != "finish" {
+		return errors.New(usage)
+	}
+	if *action == "finish" || *tool != "" {
+		if c.In == nil {
+			return errors.New("private stdin required")
+		}
+		if file, ok := c.In.(*os.File); ok {
+			if info, e := file.Stat(); e != nil || info.Mode()&os.ModeCharDevice != 0 {
+				return errors.New("use a private pipe for the callback")
+			}
+		}
+		data, e := io.ReadAll(io.LimitReader(c.In, 16385))
+		if e != nil || len(data) > 16384 || len(data) == 0 {
+			return errors.New("invalid callback input")
+		}
+		if *action == "finish" {
+			req.Callback = strings.TrimSpace(string(data))
+			req.ApproveOperation = *approve
+		} else {
+			req.Pending = &dieterv1.MCPPendingCall{Tool: *tool, OperationId: *operation, ArgumentsJson: string(data)}
+		}
+	}
+	ctx, cancel := c.commandContext()
+	defer cancel()
+	client, rpcCtx, err := c.rpc(ctx)
+	if err != nil {
+		return err
+	}
+	value, err := client.MCPReconnect(rpcCtx, req)
+	if err != nil {
+		return err
+	}
+	interactive := false
+	if file, ok := c.Out.(*os.File); ok {
+		if info, e := file.Stat(); e == nil {
+			interactive = info.Mode()&os.ModeCharDevice != 0
+		}
+	}
+	for _, row := range value.Connections {
+		if row.Pending != nil {
+			row.Pending.ArgumentsJson = ""
+		}
+		if !interactive || *action != "start" || row.Server != *server {
+			row.AuthorizationUrl = ""
+		}
+	}
+	return protoJSONOut(c.Out, value)
 }

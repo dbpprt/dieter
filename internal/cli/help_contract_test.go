@@ -35,6 +35,7 @@ var rpcCommand = map[string]string{
 	"SetRemoteDesktopDisplayMode":        "screen resolution set",
 	"RestoreRemoteDesktopDisplayMode":    "screen resolution restore",
 	"ProbeRemoteDesktopPermissions":      "screen permissions",
+	"MCPReconnect":                       "card mcp",
 	"PresentConversationContent":         "card present",
 	"UpdateBoardHostnames":               "board hostnames",
 	"Health":                             "status", "GetRuntimeStatus": "status", "GetMachineInformation": "machine info", "PerformMachineOperation": "machine restart",

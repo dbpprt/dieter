@@ -43,7 +43,7 @@ Commands:
   memory       Agent memory: recall, save, forget, settings and dreams
   project      Create, browse, configure archive cleanup, relocate, and restore projects
   board        Manage boards, retirement/restore, hostnames, workflows, and labels
-  card         Create, edit, read, present files, merge, and manage board conversations
+  card         Create, edit, read, reconnect MCP, present files, merge, and manage board conversations
   chat         Manage standalone conversations and present files or URLs
   workspace    Inspect changes and run durable Git/SCM operations
   file         Browse, edit, copy and sync project/workspace files
@@ -1134,6 +1134,7 @@ Actions:
   cancel       Cancel the running turn
   move         Move a card to another lane
   labels       Replace a card's board labels
+  mcp          Check, start, finish or cancel private MCP sign-in
   present      Show a file or URL in the conversation's workspace pane
   review       Review the card's changes with the code reviewer
   reviews      List the card's code reviews, or show one
@@ -1150,6 +1151,20 @@ Actions:
 
 Messages sent with "card send" appear as the human's. Agents message each
 other with "dieter channel post" when agent channels are on.
+```
+
+### dieter card mcp
+
+```text
+Usage: dieter card mcp [--action status|start|finish|cancel] [--server NAME] [--login ID] CARD
+
+Use --machine to target the owning daemon. Start returns a browser approval link
+only on a terminal. The card UI can reopen it. Finish reads the callback URL from private stdin only. Never
+paste it in chat or pass it as an argument. Finish and cancel require --login.
+A successful connection requires a verified whoami call. No turn is replayed.
+For a blocked connection, start with --tool NAME --operation UNIQUE_ID to hold
+one undispatched operation. Provide its JSON object on private stdin. Finish
+with --approve UNIQUE_ID only after reviewing the operation in the card UI.
 ```
 
 ### dieter card present
@@ -1437,12 +1452,26 @@ Usage: dieter chat <action>
 
 Actions:
   create, list, show, context, transcript, poll, watch, tool-output, send,
-  queue, cancel, present, review, reviews, reviewer, memory, read, rename,
+  queue, cancel, mcp, present, review, reviews, reviewer, memory, read, rename,
   update, fork, archive, unarchive, workspace, pin, unpin
 
 A standalone chat is a conversation without a board: it has no lanes or labels
 and starts when created. Actions take the same options as their card versions
 (see dieter chat ACTION --help).
+```
+
+### dieter chat mcp
+
+```text
+Usage: dieter chat mcp [--action status|start|finish|cancel] [--server NAME] [--login ID] CHAT
+
+Use --machine to target the owning daemon. Start returns a browser approval link
+only on a terminal. The card UI can reopen it. Finish reads the callback URL from private stdin only. Never
+paste it in chat or pass it as an argument. Finish and cancel require --login.
+A successful connection requires a verified whoami call. No turn is replayed.
+For a blocked connection, start with --tool NAME --operation UNIQUE_ID to hold
+one undispatched operation. Provide its JSON object on private stdin. Finish
+with --approve UNIQUE_ID only after reviewing the operation in the card UI.
 ```
 
 ### dieter chat present

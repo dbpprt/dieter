@@ -129,6 +129,7 @@ final class ConversationContext {
     func attachPasteboard(_ pasteboard: NSPasteboard) -> Bool { onAttachPasteboard(pasteboard) }
     @ObservationIgnored var onStart: (Dieter_V1_Card) async -> Void = { _ in }
     func start(_ card: Dieter_V1_Card) async { await onStart(card) }
+    @ObservationIgnored var onMCP: (Dieter_V1_MCPReconnectRequest) async -> Dieter_V1_MCPConnections? = { _ in nil }
     @ObservationIgnored var onCancel: (Dieter_V1_Card) async -> Void = { _ in }
     func cancel(_ card: Dieter_V1_Card) async { await onCancel(card) }
     @ObservationIgnored var onCloseConversation: () -> Void = {}

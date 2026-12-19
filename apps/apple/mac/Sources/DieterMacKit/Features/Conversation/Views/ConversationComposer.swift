@@ -257,12 +257,22 @@ private struct ComposerContextUsage: View {
 
 /// Stop while the agent works, and send or queue the draft.
 private struct ComposerActions: View {
+    @State private var showMCP = false
+    private var conversationID: String { context.selectedCardID ?? context.selectedChatID ?? "" }
     @Environment(ConversationContext.self) private var context
     let submit: () -> Void
 
     var body: some View {
         let working = context.model.chrome.activeTurn
         HStack(spacing: 7) {
+            if (context.selectedCard ?? context.selectedDetail?.card)?.provider == "codex" {
+                Button("MCP connections", systemImage: "link") { showMCP = true }
+                    .labelStyle(.iconOnly)
+                    .help("MCP connections")
+                    .sheet(isPresented: $showMCP) {
+                        MCPConnectionsView(cardID: conversationID, context: context).id(conversationID)
+                    }
+            }
             if working {
                 Button {
                     if let card = context.selectedCard ?? context.selectedDetail?.card {
@@ -290,5 +300,95 @@ private struct ComposerActions: View {
             .e2eTarget("conversation.send")
         }
         .fixedSize()
+    }
+}
+
+private struct MCPConnectionsView: View {
+    let cardID: String
+    let context: ConversationContext
+    @Environment(\.dismiss) private var dismiss
+    @State private var rows: [Dieter_V1_MCPConnection] = []
+    @State private var busy = false
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("MCP connections").font(.headline)
+            if failed { Text("Couldn’t complete sign-in. Refresh to check the connection.") }
+            if busy { ProgressView() }
+            if rows.isEmpty && !busy && !failed { Text("No configured OAuth servers.") }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(rows, id: \.server) { row in
+                        Text(row.server + " · " + row.status)
+                        if !row.operationStatus.isEmpty { Text(row.operationStatus) }
+                        if !row.loginID.isEmpty, let url = URL(string: row.authorizationURL) {
+                            Link("Open approval page", destination: url)
+                            Text(
+                                "After approval, copy the full localhost address here even if the page fails to load. Keep it out of chat."
+                            )
+                            MCPCallbackView(row: row) { action, value in
+                                request(action, row, value)
+                            }.id(row.loginID)
+                        } else if row.status != "Connected" && row.status != "Sign-in in progress" {
+                            Button("Reconnect") { request("start", row) }
+                        }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.disabled(busy)
+            HStack {
+                Button("Refresh") { request("status") }.disabled(busy)
+                Spacer()
+                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 440, height: 360)
+        .task { request("status") }
+    }
+
+    private func request(_ action: String, _ row: Dieter_V1_MCPConnection = .init(), _ value: String = "") {
+        guard !busy else { return }
+        busy = true
+        failed = false
+        Task {
+            defer { busy = false }
+            let response = await context.onMCP(
+                .with {
+                    $0.cardID = cardID
+                    $0.action = action
+                    $0.server = row.server
+                    $0.loginID = row.loginID
+                    $0.callback = value
+                    if action == "finish" { $0.approveOperation = row.pending.operationID }
+                })
+            if let response { rows = response.connections } else { failed = true }
+        }
+    }
+}
+
+private struct MCPCallbackView: View {
+    let row: Dieter_V1_MCPConnection
+    @State private var approved = false
+    let submit: (String, String) -> Void
+    @State private var value = ""
+
+    var body: some View {
+        if row.hasPending {
+            Text("Pending operation · " + row.pending.tool)
+            Text(row.pending.argumentsJson).fixedSize(horizontal: false, vertical: true)
+            Toggle("Run this operation once after sign-in", isOn: $approved)
+        }
+        SecureField("Finish sign-in", text: $value)
+        HStack {
+            Button("Finish sign-in") {
+                submit("finish", value.trimmingCharacters(in: .whitespacesAndNewlines))
+                value = ""
+            }.disabled(value.isEmpty || (row.hasPending && !approved))
+            Button("Cancel sign-in") {
+                value = ""
+                submit("cancel", "")
+            }
+        }
     }
 }
