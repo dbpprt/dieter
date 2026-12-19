@@ -118,6 +118,8 @@ SwiftUI on macOS. Agents run unsandboxed with your user's permissions. Read the
 
 ## Documentation
 
+For [remote MCP reconnect](https://getdieter.com/docs/harnesses/#remote-mcp-reconnect), use **MCP connections** on the Codex card.
+
 - [User guides](https://getdieter.com/docs/): installation, projects and tasks,
   machines, screens, vault, CLI, self-hosting, troubleshooting
 - [CLI reference](https://getdieter.com/docs/cli-reference/) and

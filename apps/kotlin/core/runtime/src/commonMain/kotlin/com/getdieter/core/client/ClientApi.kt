@@ -247,6 +247,9 @@ class ClientApi(private val runtime: CoreRuntime, private val screenHost: Screen
             board { restore(card) }
             return done
         }
+        command.mcp_reconnect?.let {
+            return Result(mcp_connections = runtime.board.mcp(it))
+        }
         command.cancel_card?.let {
             val owner = runtime.conversations.session(it.card_id)?.owner
             board { cancel(it.card_id, owner) }

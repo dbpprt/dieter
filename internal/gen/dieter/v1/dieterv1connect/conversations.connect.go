@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// ConversationServiceMCPReconnectProcedure is the fully-qualified name of the ConversationService's
+	// MCPReconnect RPC.
+	ConversationServiceMCPReconnectProcedure = "/dieter.v1.ConversationService/MCPReconnect"
 	// ConversationServiceGetConversationProcedure is the fully-qualified name of the
 	// ConversationService's GetConversation RPC.
 	ConversationServiceGetConversationProcedure = "/dieter.v1.ConversationService/GetConversation"
@@ -64,6 +67,7 @@ const (
 
 // ConversationServiceClient is a client for the dieter.v1.ConversationService service.
 type ConversationServiceClient interface {
+	MCPReconnect(context.Context, *v1.MCPReconnectRequest) (*v1.MCPConnections, error)
 	GetConversation(context.Context, *v1.GetConversationRequest) (*v1.ConversationSnapshot, error)
 	PollConversation(context.Context, *v1.PollConversationRequest) (*v1.ConversationUpdate, error)
 	WatchConversation(context.Context, *v1.WatchConversationRequest) (*connect.ServerStreamForClient[v1.ConversationUpdate], error)
@@ -92,6 +96,12 @@ func NewConversationServiceClient(httpClient connect.HTTPClient, baseURL string,
 	baseURL = strings.TrimRight(baseURL, "/")
 	conversationServiceMethods := v1.File_dieter_v1_conversations_proto.Services().ByName("ConversationService").Methods()
 	return &conversationServiceClient{
+		mCPReconnect: connect.NewClient[v1.MCPReconnectRequest, v1.MCPConnections](
+			httpClient,
+			baseURL+ConversationServiceMCPReconnectProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("MCPReconnect")),
+			connect.WithClientOptions(opts...),
+		),
 		getConversation: connect.NewClient[v1.GetConversationRequest, v1.ConversationSnapshot](
 			httpClient,
 			baseURL+ConversationServiceGetConversationProcedure,
@@ -151,6 +161,7 @@ func NewConversationServiceClient(httpClient connect.HTTPClient, baseURL string,
 
 // conversationServiceClient implements ConversationServiceClient.
 type conversationServiceClient struct {
+	mCPReconnect                *connect.Client[v1.MCPReconnectRequest, v1.MCPConnections]
 	getConversation             *connect.Client[v1.GetConversationRequest, v1.ConversationSnapshot]
 	pollConversation            *connect.Client[v1.PollConversationRequest, v1.ConversationUpdate]
 	watchConversation           *connect.Client[v1.WatchConversationRequest, v1.ConversationUpdate]
@@ -160,6 +171,15 @@ type conversationServiceClient struct {
 	removeQueuedMessage         *connect.Client[v1.RemoveQueuedMessageRequest, v1.QueuedMessage]
 	markConversationRead        *connect.Client[v1.MarkConversationReadRequest, v1.Card]
 	updateConversationWorkspace *connect.Client[v1.UpdateConversationWorkspaceRequest, v1.Card]
+}
+
+// MCPReconnect calls dieter.v1.ConversationService.MCPReconnect.
+func (c *conversationServiceClient) MCPReconnect(ctx context.Context, req *v1.MCPReconnectRequest) (*v1.MCPConnections, error) {
+	response, err := c.mCPReconnect.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
 }
 
 // GetConversation calls dieter.v1.ConversationService.GetConversation.
@@ -241,6 +261,7 @@ func (c *conversationServiceClient) UpdateConversationWorkspace(ctx context.Cont
 
 // ConversationServiceHandler is an implementation of the dieter.v1.ConversationService service.
 type ConversationServiceHandler interface {
+	MCPReconnect(context.Context, *v1.MCPReconnectRequest) (*v1.MCPConnections, error)
 	GetConversation(context.Context, *v1.GetConversationRequest) (*v1.ConversationSnapshot, error)
 	PollConversation(context.Context, *v1.PollConversationRequest) (*v1.ConversationUpdate, error)
 	WatchConversation(context.Context, *v1.WatchConversationRequest, *connect.ServerStream[v1.ConversationUpdate]) error
@@ -265,6 +286,12 @@ type ConversationServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	conversationServiceMethods := v1.File_dieter_v1_conversations_proto.Services().ByName("ConversationService").Methods()
+	conversationServiceMCPReconnectHandler := connect.NewUnaryHandlerSimple(
+		ConversationServiceMCPReconnectProcedure,
+		svc.MCPReconnect,
+		connect.WithSchema(conversationServiceMethods.ByName("MCPReconnect")),
+		connect.WithHandlerOptions(opts...),
+	)
 	conversationServiceGetConversationHandler := connect.NewUnaryHandlerSimple(
 		ConversationServiceGetConversationProcedure,
 		svc.GetConversation,
@@ -321,6 +348,8 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 	)
 	return "/dieter.v1.ConversationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case ConversationServiceMCPReconnectProcedure:
+			conversationServiceMCPReconnectHandler.ServeHTTP(w, r)
 		case ConversationServiceGetConversationProcedure:
 			conversationServiceGetConversationHandler.ServeHTTP(w, r)
 		case ConversationServicePollConversationProcedure:
@@ -347,6 +376,10 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 
 // UnimplementedConversationServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedConversationServiceHandler struct{}
+
+func (UnimplementedConversationServiceHandler) MCPReconnect(context.Context, *v1.MCPReconnectRequest) (*v1.MCPConnections, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dieter.v1.ConversationService.MCPReconnect is not implemented"))
+}
 
 func (UnimplementedConversationServiceHandler) GetConversation(context.Context, *v1.GetConversationRequest) (*v1.ConversationSnapshot, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dieter.v1.ConversationService.GetConversation is not implemented"))

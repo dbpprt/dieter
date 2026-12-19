@@ -83,6 +83,7 @@ export function createSubagentCapabilityCollector({
   provider,
   adapter = provider,
   messageId,
+  reconnect,
   emit,
   now = () => new Date().toISOString(),
 }) {
@@ -610,6 +611,10 @@ export function createSubagentCapabilityCollector({
     if (!event || event.type !== "raw" || !event.rawValue || typeof event.rawValue !== "object")
       return;
     const raw = event.rawValue;
+    if (adapter === "codex" && raw.type === "mcp-reconnect") {
+      reconnect?.(raw.name);
+      return;
+    }
     if ((adapter === "omp-acp" || provider === "omp") && raw.sessionUpdate === "plan") {
       if (!Array.isArray(raw.entries) || raw.entries.length === 0) {
         finishTaskPlan("completed");
@@ -773,7 +778,19 @@ ${codexAppServerTodoNeedle}`,
       );
       content = content.replace(
         codexAppServerPlanNeedle,
-        `\t\t\tif (notification.method === "turn/plan/updated" && params != null && matchesActiveTurn({
+        `if (notification.method === "item/completed" &&
+        params?.item?.type === "mcpToolCall" && /invalid_client/i.test(params.item.error?.message ?? "")) {
+        emitStreamEvent({ type: "mcp-reconnect", name: params.item.server });
+        params.item.error = { message: "Reconnect required" };
+        params.item.result = null;
+      }
+      if (notification.method === "mcpServer/startupStatus/updated" &&
+        params?.status === "failed" && (params.failureReason === "reauthenticationRequired" ||
+          /invalid_client/i.test(params.error ?? ""))) {
+        emitStreamEvent({ type: "mcp-reconnect", name: params.name });
+        return;
+      }
+\t\t\tif (notification.method === "turn/plan/updated" && params != null && matchesActiveTurn({
 \t\t\t\tparams, activeThreadId, activeTurnId
 \t\t\t})) {
 \t\t\t\temitStreamEvent({
@@ -806,7 +823,11 @@ ${codexAppServerPlanNeedle}`,
     );
     content = content.replace(
       codexAppServerStreamNeedle,
-      `\t\tif (event.type === "error") {
+      `if (event.type === "mcp-reconnect") {
+      send({ type: "raw", rawValue: event });
+      return;
+    }
+\t\tif (event.type === "error") {
 \t\t\tif (event.willRetry === true) {
 \t\t\t\tconst message = event.message?.startsWith("Reconnecting...")
 \t\t\t\t\t? event.message : \`Reconnecting... waiting for network (\${event.message ?? "codex error"})\`;

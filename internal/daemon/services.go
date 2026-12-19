@@ -291,6 +291,7 @@ func (s *Services) Serve(ctx context.Context, listener net.Listener, activating 
 	if err := s.App.SuspendActiveTurns(shutdownCtx); err != nil {
 		logger.Warn("some active agent turns could not be suspended for restart", "error", err)
 	}
+	s.API.ShutdownMCP()
 	s.Accounts.Shutdown()
 	s.Terminals.Shutdown(shutdownCtx)
 	s.Executions.Shutdown(shutdownCtx)

@@ -34,6 +34,7 @@ import (
 )
 
 type Server struct {
+	mcp                  mcpLogins
 	privacyMu            sync.Mutex
 	privacyDriver        remotedesktop.PrivacyDriver
 	privacyBootID        func(context.Context) (string, error)

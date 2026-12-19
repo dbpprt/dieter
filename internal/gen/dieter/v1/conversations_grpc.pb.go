@@ -19,6 +19,7 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	ConversationService_MCPReconnect_FullMethodName                = "/dieter.v1.ConversationService/MCPReconnect"
 	ConversationService_GetConversation_FullMethodName             = "/dieter.v1.ConversationService/GetConversation"
 	ConversationService_PollConversation_FullMethodName            = "/dieter.v1.ConversationService/PollConversation"
 	ConversationService_WatchConversation_FullMethodName           = "/dieter.v1.ConversationService/WatchConversation"
@@ -36,6 +37,7 @@ const (
 //
 // Conversation transcripts, messages and turns.
 type ConversationServiceClient interface {
+	MCPReconnect(ctx context.Context, in *MCPReconnectRequest, opts ...grpc.CallOption) (*MCPConnections, error)
 	GetConversation(ctx context.Context, in *GetConversationRequest, opts ...grpc.CallOption) (*ConversationSnapshot, error)
 	PollConversation(ctx context.Context, in *PollConversationRequest, opts ...grpc.CallOption) (*ConversationUpdate, error)
 	WatchConversation(ctx context.Context, in *WatchConversationRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ConversationUpdate], error)
@@ -59,6 +61,16 @@ type conversationServiceClient struct {
 
 func NewConversationServiceClient(cc grpc.ClientConnInterface) ConversationServiceClient {
 	return &conversationServiceClient{cc}
+}
+
+func (c *conversationServiceClient) MCPReconnect(ctx context.Context, in *MCPReconnectRequest, opts ...grpc.CallOption) (*MCPConnections, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MCPConnections)
+	err := c.cc.Invoke(ctx, ConversationService_MCPReconnect_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *conversationServiceClient) GetConversation(ctx context.Context, in *GetConversationRequest, opts ...grpc.CallOption) (*ConversationSnapshot, error) {
@@ -166,6 +178,7 @@ func (c *conversationServiceClient) UpdateConversationWorkspace(ctx context.Cont
 //
 // Conversation transcripts, messages and turns.
 type ConversationServiceServer interface {
+	MCPReconnect(context.Context, *MCPReconnectRequest) (*MCPConnections, error)
 	GetConversation(context.Context, *GetConversationRequest) (*ConversationSnapshot, error)
 	PollConversation(context.Context, *PollConversationRequest) (*ConversationUpdate, error)
 	WatchConversation(*WatchConversationRequest, grpc.ServerStreamingServer[ConversationUpdate]) error
@@ -191,6 +204,9 @@ type ConversationServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedConversationServiceServer struct{}
 
+func (UnimplementedConversationServiceServer) MCPReconnect(context.Context, *MCPReconnectRequest) (*MCPConnections, error) {
+	return nil, status.Error(codes.Unimplemented, "method MCPReconnect not implemented")
+}
 func (UnimplementedConversationServiceServer) GetConversation(context.Context, *GetConversationRequest) (*ConversationSnapshot, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetConversation not implemented")
 }
@@ -237,6 +253,24 @@ func RegisterConversationServiceServer(s grpc.ServiceRegistrar, srv Conversation
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&ConversationService_ServiceDesc, srv)
+}
+
+func _ConversationService_MCPReconnect_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MCPReconnectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConversationServiceServer).MCPReconnect(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConversationService_MCPReconnect_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConversationServiceServer).MCPReconnect(ctx, req.(*MCPReconnectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _ConversationService_GetConversation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -401,6 +435,10 @@ var ConversationService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "dieter.v1.ConversationService",
 	HandlerType: (*ConversationServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "MCPReconnect",
+			Handler:    _ConversationService_MCPReconnect_Handler,
+		},
 		{
 			MethodName: "GetConversation",
 			Handler:    _ConversationService_GetConversation_Handler,

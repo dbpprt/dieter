@@ -89,16 +89,16 @@ func commandTable() []command {
 		{
 			name:        "card",
 			aliases:     []string{"cards"},
-			summary:     "Create, edit, read, present files, merge, and manage board conversations",
+			summary:     "Create, edit, read, reconnect MCP, present files, merge, and manage board conversations",
 			run:         func(c *CLI, args []string) error { return c.rpcCard(args, false) },
-			subcommands: []string{"present", "review", "reviews", "reviewer", "memory", "create", "list", "show", "context", "transcript", "poll", "watch", "tool-output", "fork", "send", "queue", "queue remove", "read", "merge", "move", "start", "labels", "cancel", "rename", "update", "archive", "unarchive", "workspace"},
+			subcommands: []string{"mcp", "present", "review", "reviews", "reviewer", "memory", "create", "list", "show", "context", "transcript", "poll", "watch", "tool-output", "fork", "send", "queue", "queue remove", "read", "merge", "move", "start", "labels", "cancel", "rename", "update", "archive", "unarchive", "workspace"},
 		},
 		{
 			name:        "chat",
 			aliases:     []string{"chats"},
 			summary:     "Manage standalone conversations and present files or URLs",
 			run:         func(c *CLI, args []string) error { return c.rpcCard(args, true) },
-			subcommands: []string{"present", "review", "reviews", "reviewer", "memory", "create", "list", "show", "context", "transcript", "poll", "watch", "tool-output", "fork", "send", "queue", "queue remove", "read", "cancel", "rename", "update", "archive", "unarchive", "workspace", "pin", "unpin"},
+			subcommands: []string{"mcp", "present", "review", "reviews", "reviewer", "memory", "create", "list", "show", "context", "transcript", "poll", "watch", "tool-output", "fork", "send", "queue", "queue remove", "read", "cancel", "rename", "update", "archive", "unarchive", "workspace", "pin", "unpin"},
 		},
 		{
 			name:        "workspace",

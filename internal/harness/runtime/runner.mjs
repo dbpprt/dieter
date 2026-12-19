@@ -222,6 +222,7 @@ const capabilityCollector = createSubagentCapabilityCollector({
   provider: request.harness,
   adapter,
   messageId: request.responseMessageId,
+  reconnect: (mcpServer) => send({ type: "mcp-reconnect", mcpServer }),
   emit: (capability) => send({ type: "capability", capability }),
 });
 let capabilityTailer;
@@ -450,7 +451,12 @@ switch (adapter) {
     harness = createLocalCodex({
       reasoningEffort: request.effort || undefined,
       webSearch: request.webSearch === true,
-      codexConfig: codexConfig(request),
+      codexConfig: {
+        ...codexConfig(request),
+        ...Object.fromEntries(
+          (request.blockedMCP ?? []).map((name) => [`mcp_servers.${name}.enabled`, false]),
+        ),
+      },
       ...providerAuth(request),
     });
     break;

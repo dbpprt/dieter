@@ -16,6 +16,10 @@ extension DieterStore {
         context.onArchive = { [weak self] card, archived in await self?.archive(card, archived: archived) }
         context.onAttachPasteboard = { [weak self] pasteboard in self?.attachPasteboard(pasteboard) ?? false }
         context.onStart = { [weak self] card in await self?.start(card) }
+        context.onMCP = { [weak self] request in
+            let result = await self?.perform { $0.mcpReconnect = request }
+            return result?.mcpConnections
+        }
         context.onCancel = { [weak self] card in await self?.cancel(card) }
         context.onCloseConversation = { [weak self] in self?.closeConversation() }
         context.onDiscardOutboxItem = { [weak self] id in await self?.discardOutboxItem(id) }

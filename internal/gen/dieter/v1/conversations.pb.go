@@ -1245,6 +1245,287 @@ func (x *MarkConversationReadRequest) GetResponseSeq() int64 {
 	return 0
 }
 
+// Private, transient control plane. Never include these messages in conversation history.
+type MCPReconnectRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	CardId           string                 `protobuf:"bytes,1,opt,name=card_id,json=cardId,proto3" json:"card_id,omitempty"`
+	Action           string                 `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
+	Server           string                 `protobuf:"bytes,3,opt,name=server,proto3" json:"server,omitempty"`
+	LoginId          string                 `protobuf:"bytes,4,opt,name=login_id,json=loginId,proto3" json:"login_id,omitempty"`
+	Callback         string                 `protobuf:"bytes,5,opt,name=callback,proto3" json:"callback,omitempty"`
+	Pending          *MCPPendingCall        `protobuf:"bytes,6,opt,name=pending,proto3" json:"pending,omitempty"`
+	ApproveOperation string                 `protobuf:"bytes,7,opt,name=approve_operation,json=approveOperation,proto3" json:"approve_operation,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *MCPReconnectRequest) Reset() {
+	*x = MCPReconnectRequest{}
+	mi := &file_dieter_v1_conversations_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPReconnectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPReconnectRequest) ProtoMessage() {}
+
+func (x *MCPReconnectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_v1_conversations_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPReconnectRequest.ProtoReflect.Descriptor instead.
+func (*MCPReconnectRequest) Descriptor() ([]byte, []int) {
+	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *MCPReconnectRequest) GetCardId() string {
+	if x != nil {
+		return x.CardId
+	}
+	return ""
+}
+
+func (x *MCPReconnectRequest) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *MCPReconnectRequest) GetServer() string {
+	if x != nil {
+		return x.Server
+	}
+	return ""
+}
+
+func (x *MCPReconnectRequest) GetLoginId() string {
+	if x != nil {
+		return x.LoginId
+	}
+	return ""
+}
+
+func (x *MCPReconnectRequest) GetCallback() string {
+	if x != nil {
+		return x.Callback
+	}
+	return ""
+}
+
+func (x *MCPReconnectRequest) GetPending() *MCPPendingCall {
+	if x != nil {
+		return x.Pending
+	}
+	return nil
+}
+
+func (x *MCPReconnectRequest) GetApproveOperation() string {
+	if x != nil {
+		return x.ApproveOperation
+	}
+	return ""
+}
+
+type MCPPendingCall struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OperationId   string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	Tool          string                 `protobuf:"bytes,2,opt,name=tool,proto3" json:"tool,omitempty"`
+	ArgumentsJson string                 `protobuf:"bytes,3,opt,name=arguments_json,json=argumentsJson,proto3" json:"arguments_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MCPPendingCall) Reset() {
+	*x = MCPPendingCall{}
+	mi := &file_dieter_v1_conversations_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPPendingCall) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPPendingCall) ProtoMessage() {}
+
+func (x *MCPPendingCall) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_v1_conversations_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPPendingCall.ProtoReflect.Descriptor instead.
+func (*MCPPendingCall) Descriptor() ([]byte, []int) {
+	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *MCPPendingCall) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *MCPPendingCall) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+func (x *MCPPendingCall) GetArgumentsJson() string {
+	if x != nil {
+		return x.ArgumentsJson
+	}
+	return ""
+}
+
+type MCPConnections struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Connections   []*MCPConnection       `protobuf:"bytes,1,rep,name=connections,proto3" json:"connections,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MCPConnections) Reset() {
+	*x = MCPConnections{}
+	mi := &file_dieter_v1_conversations_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPConnections) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPConnections) ProtoMessage() {}
+
+func (x *MCPConnections) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_v1_conversations_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPConnections.ProtoReflect.Descriptor instead.
+func (*MCPConnections) Descriptor() ([]byte, []int) {
+	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *MCPConnections) GetConnections() []*MCPConnection {
+	if x != nil {
+		return x.Connections
+	}
+	return nil
+}
+
+type MCPConnection struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Server           string                 `protobuf:"bytes,1,opt,name=server,proto3" json:"server,omitempty"`
+	Status           string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	LoginId          string                 `protobuf:"bytes,3,opt,name=login_id,json=loginId,proto3" json:"login_id,omitempty"`
+	AuthorizationUrl string                 `protobuf:"bytes,4,opt,name=authorization_url,json=authorizationUrl,proto3" json:"authorization_url,omitempty"`
+	Pending          *MCPPendingCall        `protobuf:"bytes,5,opt,name=pending,proto3" json:"pending,omitempty"`
+	OperationStatus  string                 `protobuf:"bytes,6,opt,name=operation_status,json=operationStatus,proto3" json:"operation_status,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *MCPConnection) Reset() {
+	*x = MCPConnection{}
+	mi := &file_dieter_v1_conversations_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPConnection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPConnection) ProtoMessage() {}
+
+func (x *MCPConnection) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_v1_conversations_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPConnection.ProtoReflect.Descriptor instead.
+func (*MCPConnection) Descriptor() ([]byte, []int) {
+	return file_dieter_v1_conversations_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *MCPConnection) GetServer() string {
+	if x != nil {
+		return x.Server
+	}
+	return ""
+}
+
+func (x *MCPConnection) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *MCPConnection) GetLoginId() string {
+	if x != nil {
+		return x.LoginId
+	}
+	return ""
+}
+
+func (x *MCPConnection) GetAuthorizationUrl() string {
+	if x != nil {
+		return x.AuthorizationUrl
+	}
+	return ""
+}
+
+func (x *MCPConnection) GetPending() *MCPPendingCall {
+	if x != nil {
+		return x.Pending
+	}
+	return nil
+}
+
+func (x *MCPConnection) GetOperationStatus() string {
+	if x != nil {
+		return x.OperationStatus
+	}
+	return ""
+}
+
 var File_dieter_v1_conversations_proto protoreflect.FileDescriptor
 
 const file_dieter_v1_conversations_proto_rawDesc = "" +
@@ -1374,8 +1655,30 @@ const file_dieter_v1_conversations_proto_rawDesc = "" +
 	"message_id\x18\x02 \x01(\tR\tmessageId\"Y\n" +
 	"\x1bMarkConversationReadRequest\x12\x17\n" +
 	"\acard_id\x18\x01 \x01(\tR\x06cardId\x12!\n" +
-	"\fresponse_seq\x18\x02 \x01(\x03R\vresponseSeq2\xa9\x06\n" +
-	"\x13ConversationService\x12U\n" +
+	"\fresponse_seq\x18\x02 \x01(\x03R\vresponseSeq\"\xf7\x01\n" +
+	"\x13MCPReconnectRequest\x12\x17\n" +
+	"\acard_id\x18\x01 \x01(\tR\x06cardId\x12\x16\n" +
+	"\x06action\x18\x02 \x01(\tR\x06action\x12\x16\n" +
+	"\x06server\x18\x03 \x01(\tR\x06server\x12\x19\n" +
+	"\blogin_id\x18\x04 \x01(\tR\aloginId\x12\x1a\n" +
+	"\bcallback\x18\x05 \x01(\tR\bcallback\x123\n" +
+	"\apending\x18\x06 \x01(\v2\x19.dieter.v1.MCPPendingCallR\apending\x12+\n" +
+	"\x11approve_operation\x18\a \x01(\tR\x10approveOperation\"n\n" +
+	"\x0eMCPPendingCall\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x12\n" +
+	"\x04tool\x18\x02 \x01(\tR\x04tool\x12%\n" +
+	"\x0earguments_json\x18\x03 \x01(\tR\rargumentsJson\"L\n" +
+	"\x0eMCPConnections\x12:\n" +
+	"\vconnections\x18\x01 \x03(\v2\x18.dieter.v1.MCPConnectionR\vconnections\"\xe7\x01\n" +
+	"\rMCPConnection\x12\x16\n" +
+	"\x06server\x18\x01 \x01(\tR\x06server\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12\x19\n" +
+	"\blogin_id\x18\x03 \x01(\tR\aloginId\x12+\n" +
+	"\x11authorization_url\x18\x04 \x01(\tR\x10authorizationUrl\x123\n" +
+	"\apending\x18\x05 \x01(\v2\x19.dieter.v1.MCPPendingCallR\apending\x12)\n" +
+	"\x10operation_status\x18\x06 \x01(\tR\x0foperationStatus2\xf4\x06\n" +
+	"\x13ConversationService\x12I\n" +
+	"\fMCPReconnect\x12\x1e.dieter.v1.MCPReconnectRequest\x1a\x19.dieter.v1.MCPConnections\x12U\n" +
 	"\x0fGetConversation\x12!.dieter.v1.GetConversationRequest\x1a\x1f.dieter.v1.ConversationSnapshot\x12U\n" +
 	"\x10PollConversation\x12\".dieter.v1.PollConversationRequest\x1a\x1d.dieter.v1.ConversationUpdate\x12Y\n" +
 	"\x11WatchConversation\x12#.dieter.v1.WatchConversationRequest\x1a\x1d.dieter.v1.ConversationUpdate0\x01\x12G\n" +
@@ -1399,7 +1702,7 @@ func file_dieter_v1_conversations_proto_rawDescGZIP() []byte {
 	return file_dieter_v1_conversations_proto_rawDescData
 }
 
-var file_dieter_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_dieter_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_dieter_v1_conversations_proto_goTypes = []any{
 	(*PresentConversationContentRequest)(nil),  // 0: dieter.v1.PresentConversationContentRequest
 	(*ConversationPage)(nil),                   // 1: dieter.v1.ConversationPage
@@ -1416,60 +1719,69 @@ var file_dieter_v1_conversations_proto_goTypes = []any{
 	(*UpdateConversationWorkspaceRequest)(nil), // 12: dieter.v1.UpdateConversationWorkspaceRequest
 	(*RemoveQueuedMessageRequest)(nil),         // 13: dieter.v1.RemoveQueuedMessageRequest
 	(*MarkConversationReadRequest)(nil),        // 14: dieter.v1.MarkConversationReadRequest
-	nil,                                        // 15: dieter.v1.SendMessageRequest.ProviderOptionsEntry
-	(*CardDetail)(nil),                         // 16: dieter.v1.CardDetail
-	(*Conversation)(nil),                       // 17: dieter.v1.Conversation
-	(*UiMessage)(nil),                          // 18: dieter.v1.UiMessage
-	(*PendingTool)(nil),                        // 19: dieter.v1.PendingTool
-	(*QueuedMessage)(nil),                      // 20: dieter.v1.QueuedMessage
-	(*Subagent)(nil),                           // 21: dieter.v1.Subagent
-	(*TaskPlan)(nil),                           // 22: dieter.v1.TaskPlan
-	(*MessagePart)(nil),                        // 23: dieter.v1.MessagePart
-	(*ContentPresentation)(nil),                // 24: dieter.v1.ContentPresentation
-	(*ProviderStatus)(nil),                     // 25: dieter.v1.ProviderStatus
-	(*Card)(nil),                               // 26: dieter.v1.Card
+	(*MCPReconnectRequest)(nil),                // 15: dieter.v1.MCPReconnectRequest
+	(*MCPPendingCall)(nil),                     // 16: dieter.v1.MCPPendingCall
+	(*MCPConnections)(nil),                     // 17: dieter.v1.MCPConnections
+	(*MCPConnection)(nil),                      // 18: dieter.v1.MCPConnection
+	nil,                                        // 19: dieter.v1.SendMessageRequest.ProviderOptionsEntry
+	(*CardDetail)(nil),                         // 20: dieter.v1.CardDetail
+	(*Conversation)(nil),                       // 21: dieter.v1.Conversation
+	(*UiMessage)(nil),                          // 22: dieter.v1.UiMessage
+	(*PendingTool)(nil),                        // 23: dieter.v1.PendingTool
+	(*QueuedMessage)(nil),                      // 24: dieter.v1.QueuedMessage
+	(*Subagent)(nil),                           // 25: dieter.v1.Subagent
+	(*TaskPlan)(nil),                           // 26: dieter.v1.TaskPlan
+	(*MessagePart)(nil),                        // 27: dieter.v1.MessagePart
+	(*ContentPresentation)(nil),                // 28: dieter.v1.ContentPresentation
+	(*ProviderStatus)(nil),                     // 29: dieter.v1.ProviderStatus
+	(*Card)(nil),                               // 30: dieter.v1.Card
 }
 var file_dieter_v1_conversations_proto_depIdxs = []int32{
-	16, // 0: dieter.v1.ConversationSnapshot.detail:type_name -> dieter.v1.CardDetail
-	17, // 1: dieter.v1.ConversationSnapshot.conversation:type_name -> dieter.v1.Conversation
+	20, // 0: dieter.v1.ConversationSnapshot.detail:type_name -> dieter.v1.CardDetail
+	21, // 1: dieter.v1.ConversationSnapshot.conversation:type_name -> dieter.v1.Conversation
 	1,  // 2: dieter.v1.ConversationSnapshot.page:type_name -> dieter.v1.ConversationPage
 	2,  // 3: dieter.v1.ConversationUpdate.snapshot:type_name -> dieter.v1.ConversationSnapshot
-	18, // 4: dieter.v1.ConversationUpdate.changed_messages:type_name -> dieter.v1.UiMessage
-	19, // 5: dieter.v1.ConversationUpdate.pending_tools:type_name -> dieter.v1.PendingTool
-	20, // 6: dieter.v1.ConversationUpdate.queue:type_name -> dieter.v1.QueuedMessage
-	16, // 7: dieter.v1.ConversationUpdate.detail:type_name -> dieter.v1.CardDetail
+	22, // 4: dieter.v1.ConversationUpdate.changed_messages:type_name -> dieter.v1.UiMessage
+	23, // 5: dieter.v1.ConversationUpdate.pending_tools:type_name -> dieter.v1.PendingTool
+	24, // 6: dieter.v1.ConversationUpdate.queue:type_name -> dieter.v1.QueuedMessage
+	20, // 7: dieter.v1.ConversationUpdate.detail:type_name -> dieter.v1.CardDetail
 	1,  // 8: dieter.v1.ConversationUpdate.page:type_name -> dieter.v1.ConversationPage
-	21, // 9: dieter.v1.ConversationUpdate.subagents:type_name -> dieter.v1.Subagent
-	22, // 10: dieter.v1.ConversationUpdate.task_plans:type_name -> dieter.v1.TaskPlan
-	23, // 11: dieter.v1.ConversationUpdate.draft_attachments:type_name -> dieter.v1.MessagePart
-	24, // 12: dieter.v1.ConversationUpdate.presented_content:type_name -> dieter.v1.ContentPresentation
-	25, // 13: dieter.v1.ConversationUpdate.provider_status:type_name -> dieter.v1.ProviderStatus
+	25, // 9: dieter.v1.ConversationUpdate.subagents:type_name -> dieter.v1.Subagent
+	26, // 10: dieter.v1.ConversationUpdate.task_plans:type_name -> dieter.v1.TaskPlan
+	27, // 11: dieter.v1.ConversationUpdate.draft_attachments:type_name -> dieter.v1.MessagePart
+	28, // 12: dieter.v1.ConversationUpdate.presented_content:type_name -> dieter.v1.ContentPresentation
+	29, // 13: dieter.v1.ConversationUpdate.provider_status:type_name -> dieter.v1.ProviderStatus
 	7,  // 14: dieter.v1.ConversationUpdate.kept:type_name -> dieter.v1.ConversationKept
-	23, // 15: dieter.v1.SendMessageRequest.parts:type_name -> dieter.v1.MessagePart
-	15, // 16: dieter.v1.SendMessageRequest.provider_options:type_name -> dieter.v1.SendMessageRequest.ProviderOptionsEntry
-	3,  // 17: dieter.v1.ConversationService.GetConversation:input_type -> dieter.v1.GetConversationRequest
-	5,  // 18: dieter.v1.ConversationService.PollConversation:input_type -> dieter.v1.PollConversationRequest
-	4,  // 19: dieter.v1.ConversationService.WatchConversation:input_type -> dieter.v1.WatchConversationRequest
-	8,  // 20: dieter.v1.ConversationService.GetToolOutput:input_type -> dieter.v1.GetToolOutputRequest
-	0,  // 21: dieter.v1.ConversationService.PresentConversationContent:input_type -> dieter.v1.PresentConversationContentRequest
-	10, // 22: dieter.v1.ConversationService.SendMessage:input_type -> dieter.v1.SendMessageRequest
-	13, // 23: dieter.v1.ConversationService.RemoveQueuedMessage:input_type -> dieter.v1.RemoveQueuedMessageRequest
-	14, // 24: dieter.v1.ConversationService.MarkConversationRead:input_type -> dieter.v1.MarkConversationReadRequest
-	12, // 25: dieter.v1.ConversationService.UpdateConversationWorkspace:input_type -> dieter.v1.UpdateConversationWorkspaceRequest
-	2,  // 26: dieter.v1.ConversationService.GetConversation:output_type -> dieter.v1.ConversationSnapshot
-	6,  // 27: dieter.v1.ConversationService.PollConversation:output_type -> dieter.v1.ConversationUpdate
-	6,  // 28: dieter.v1.ConversationService.WatchConversation:output_type -> dieter.v1.ConversationUpdate
-	9,  // 29: dieter.v1.ConversationService.GetToolOutput:output_type -> dieter.v1.ToolOutput
-	24, // 30: dieter.v1.ConversationService.PresentConversationContent:output_type -> dieter.v1.ContentPresentation
-	11, // 31: dieter.v1.ConversationService.SendMessage:output_type -> dieter.v1.SendMessageResponse
-	20, // 32: dieter.v1.ConversationService.RemoveQueuedMessage:output_type -> dieter.v1.QueuedMessage
-	26, // 33: dieter.v1.ConversationService.MarkConversationRead:output_type -> dieter.v1.Card
-	26, // 34: dieter.v1.ConversationService.UpdateConversationWorkspace:output_type -> dieter.v1.Card
-	26, // [26:35] is the sub-list for method output_type
-	17, // [17:26] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	27, // 15: dieter.v1.SendMessageRequest.parts:type_name -> dieter.v1.MessagePart
+	19, // 16: dieter.v1.SendMessageRequest.provider_options:type_name -> dieter.v1.SendMessageRequest.ProviderOptionsEntry
+	16, // 17: dieter.v1.MCPReconnectRequest.pending:type_name -> dieter.v1.MCPPendingCall
+	18, // 18: dieter.v1.MCPConnections.connections:type_name -> dieter.v1.MCPConnection
+	16, // 19: dieter.v1.MCPConnection.pending:type_name -> dieter.v1.MCPPendingCall
+	15, // 20: dieter.v1.ConversationService.MCPReconnect:input_type -> dieter.v1.MCPReconnectRequest
+	3,  // 21: dieter.v1.ConversationService.GetConversation:input_type -> dieter.v1.GetConversationRequest
+	5,  // 22: dieter.v1.ConversationService.PollConversation:input_type -> dieter.v1.PollConversationRequest
+	4,  // 23: dieter.v1.ConversationService.WatchConversation:input_type -> dieter.v1.WatchConversationRequest
+	8,  // 24: dieter.v1.ConversationService.GetToolOutput:input_type -> dieter.v1.GetToolOutputRequest
+	0,  // 25: dieter.v1.ConversationService.PresentConversationContent:input_type -> dieter.v1.PresentConversationContentRequest
+	10, // 26: dieter.v1.ConversationService.SendMessage:input_type -> dieter.v1.SendMessageRequest
+	13, // 27: dieter.v1.ConversationService.RemoveQueuedMessage:input_type -> dieter.v1.RemoveQueuedMessageRequest
+	14, // 28: dieter.v1.ConversationService.MarkConversationRead:input_type -> dieter.v1.MarkConversationReadRequest
+	12, // 29: dieter.v1.ConversationService.UpdateConversationWorkspace:input_type -> dieter.v1.UpdateConversationWorkspaceRequest
+	17, // 30: dieter.v1.ConversationService.MCPReconnect:output_type -> dieter.v1.MCPConnections
+	2,  // 31: dieter.v1.ConversationService.GetConversation:output_type -> dieter.v1.ConversationSnapshot
+	6,  // 32: dieter.v1.ConversationService.PollConversation:output_type -> dieter.v1.ConversationUpdate
+	6,  // 33: dieter.v1.ConversationService.WatchConversation:output_type -> dieter.v1.ConversationUpdate
+	9,  // 34: dieter.v1.ConversationService.GetToolOutput:output_type -> dieter.v1.ToolOutput
+	28, // 35: dieter.v1.ConversationService.PresentConversationContent:output_type -> dieter.v1.ContentPresentation
+	11, // 36: dieter.v1.ConversationService.SendMessage:output_type -> dieter.v1.SendMessageResponse
+	24, // 37: dieter.v1.ConversationService.RemoveQueuedMessage:output_type -> dieter.v1.QueuedMessage
+	30, // 38: dieter.v1.ConversationService.MarkConversationRead:output_type -> dieter.v1.Card
+	30, // 39: dieter.v1.ConversationService.UpdateConversationWorkspace:output_type -> dieter.v1.Card
+	30, // [30:40] is the sub-list for method output_type
+	20, // [20:30] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_dieter_v1_conversations_proto_init() }
@@ -1486,7 +1798,7 @@ func file_dieter_v1_conversations_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dieter_v1_conversations_proto_rawDesc), len(file_dieter_v1_conversations_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

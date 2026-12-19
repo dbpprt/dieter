@@ -14,7 +14,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -36,6 +39,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.getdieter.api.v1.MCPConnection
+import com.getdieter.api.v1.MCPReconnectRequest
 import com.getdieter.api.v1.MessagePart
 import com.getdieter.api.v1.ToolOutput
 import com.getdieter.client.v1.*
@@ -57,6 +62,7 @@ import kotlinx.coroutines.launch
 internal fun ConversationScreen(store: MobileStore, cardId: String, openUrl: (String) -> Unit) {
     val view by store.conversation.slice.collectAsState()
     val selected by store.conversation.selectedCard.collectAsState()
+    var mcp by remember(cardId) { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     val workspace by store.workspace.slice.collectAsState()
     val current = selected == cardId || view.card_id == cardId
@@ -89,6 +95,7 @@ internal fun ConversationScreen(store: MobileStore, cardId: String, openUrl: (St
                                 view,
                                 cardId,
                                 subagents.size,
+                                reconnect = { mcp = true },
                                 copyId = { clipboard.setText(AnnotatedString(it)) },
                             ) {
                                 editing = true
@@ -112,6 +119,7 @@ internal fun ConversationScreen(store: MobileStore, cardId: String, openUrl: (St
             openUrl,
         )
     }
+    if (mcp) MCPSheet(store, cardId, openUrl) { mcp = false }
     if (editing) card?.let { CardEditSheet(store, it) { editing = false } }
 }
 
@@ -120,6 +128,7 @@ private fun conversationMenu(
     view: ConversationSlice,
     cardId: String,
     subagents: Int,
+    reconnect: () -> Unit,
     copyId: (String) -> Unit,
     edit: () -> Unit,
 ): List<MenuSection> {
@@ -136,6 +145,8 @@ private fun conversationMenu(
             }
         }
     val agent = buildList {
+        if (card?.provider == "codex")
+            add(ChromeAction("mcp", "MCP connections", Glyph.REFRESH) { reconnect() })
         if (view.state?.can_start == true)
             add(ChromeAction("start", "Start agent", Glyph.PLAY) { store.conversation.start() })
         if (view.state?.can_halt == true)
@@ -809,5 +820,109 @@ private fun JumpToLatest(visible: Boolean, modifier: Modifier, content: @Composa
         exit = fadeOut() + scaleOut(targetScale = .8f),
     ) {
         content()
+    }
+}
+
+@Composable
+private fun MCPSheet(
+    store: MobileStore,
+    cardId: String,
+    openUrl: (String) -> Unit,
+    dismiss: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var rows by remember(cardId) { mutableStateOf<List<MCPConnection>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
+    fun request(action: String, row: MCPConnection? = null, callback: String = "") {
+        if (busy) return
+        busy = true
+        error = false
+        scope.launch {
+            try {
+                val input =
+                    MCPReconnectRequest(
+                        card_id = cardId,
+                        action = action,
+                        server = row?.server.orEmpty(),
+                        login_id = row?.login_id.orEmpty(),
+                        callback = callback,
+                        approve_operation =
+                            if (action == "finish") row?.pending?.operation_id.orEmpty() else "",
+                    )
+                rows =
+                    store.core
+                        .dispatch(Command(mcp_reconnect = input))
+                        .mcp_connections!!
+                        .connections
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                error = true
+            } finally {
+                busy = false
+            }
+        }
+    }
+    LaunchedEffect(cardId) { request("status") }
+    Sheet("MCP connections", dismiss) {
+        if (error) Text("Couldn’t complete sign-in. Refresh to check the connection.")
+        if (busy) Text("Checking…")
+        if (!busy && !error && rows.isEmpty()) Text("No configured OAuth servers.")
+        rows.forEach { row ->
+            key(row.server, row.login_id) {
+                Text(row.server + " · " + row.status)
+                if (row.operation_status.isNotEmpty()) Text(row.operation_status)
+                if (row.login_id.isNotEmpty()) {
+                    var value by remember { mutableStateOf("") }
+                    var approved by remember { mutableStateOf(false) }
+                    row.pending?.let { operation ->
+                        Text("Pending operation · " + operation.tool)
+                        Text(operation.arguments_json)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(approved, { approved = it })
+                            Text("Run this operation once after sign-in")
+                        }
+                    }
+                    TextButton({ openUrl(row.authorization_url) }) { Text("Open approval page") }
+                    Text(
+                        "After approval, copy the full localhost address here even if the page fails to load. Keep it out of chat."
+                    )
+                    OutlinedTextField(
+                        value,
+                        { value = it },
+                        singleLine = true,
+                        label = { Text("Finish sign-in") },
+                        visualTransformation =
+                            androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        keyboardOptions =
+                            androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+                            ),
+                    )
+                    TextButton(
+                        {
+                            request("finish", row, value.trim())
+                            value = ""
+                        },
+                        enabled = !busy && value.isNotBlank() && (row.pending == null || approved),
+                    ) {
+                        Text("Finish sign-in")
+                    }
+                    TextButton(
+                        {
+                            value = ""
+                            request("cancel", row)
+                        },
+                        enabled = !busy,
+                    ) {
+                        Text("Cancel sign-in")
+                    }
+                } else if (row.status != "Sign-in in progress" && row.status != "Connected") {
+                    TextButton({ request("start", row) }, enabled = !busy) { Text("Reconnect") }
+                }
+            }
+        }
+        TextButton({ request("status") }, enabled = !busy) { Text("Refresh") }
     }
 }

@@ -1640,3 +1640,22 @@ selection, session closure, receiver-liveness loss, and local display changes
 end the lease. A failed restoration retains its journal; reconnect a missing
 original monitor and retry. Never remove the journal or restart the operator's
 live daemon to exercise these options. Use isolated pipeline fixtures.
+
+### Private MCP sign-in
+
+Use `dieter [--machine NAME] card mcp CARD` on a Codex card. For **Reconnect
+required**, direct the user to **MCP connections** in the card and the private
+**Finish sign-in** field. Never ask for a callback in chat, run a separate
+login process or put codes, tokens or redirects in tool arguments or output.
+The owning daemon keeps sign-in alive for ten minutes independently of turns.
+Only a verified OAuth `whoami` call marks the connection connected.
+
+`card mcp --action start --server NAME CARD` creates a fresh registration.
+For one authorized, never dispatched pending call, add `--operation UNIQUE_ID
+--tool NAME` and supply the JSON argument object via private stdin. Keep the
+same ID across attempts. The user must review it and explicitly approve it
+before it runs. Never retry a possibly dispatched mutation. Use
+`--action cancel --server NAME --login ID` to abandon the login. A human
+using a private CLI can use `--action finish --server NAME --login ID` with
+the callback on a private stdin pipe and `--approve UNIQUE_ID` for a pending
+operation. Prefer the card UI for approval and completion.

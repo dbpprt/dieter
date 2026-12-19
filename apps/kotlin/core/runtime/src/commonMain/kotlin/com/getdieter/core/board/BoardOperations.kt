@@ -421,6 +421,11 @@ class BoardOperations(
     /** Account or gateway changed: the errors belong to the previous one. */
     fun reset() = mutableView.update { it.copy(errors = emptyMap()) }
 
+    suspend fun mcp(request: com.getdieter.api.v1.MCPReconnectRequest) =
+        sessions.call(owner(card(request.card_id)), 60.seconds) { client ->
+            client.MCPReconnect().execute(request)
+        }
+
     private fun card(id: String): Card =
         store.shownItem(id)
             ?: throw CoreException(FailureKind.PERMANENT, "The card is no longer available.")

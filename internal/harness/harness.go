@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/dbpprt/dieter/internal/platform/fault"
+	"github.com/dbpprt/dieter/internal/store/home"
 )
 
 type Model struct {
@@ -108,6 +109,8 @@ type Capability struct {
 }
 
 type Request struct {
+	BlockedMCP []string `json:"blockedMCP,omitempty"`
+
 	Harness           string            `json:"harness"`
 	Adapter           string            `json:"adapter"`
 	Model             string            `json:"model,omitempty"`
@@ -201,6 +204,8 @@ type Attachment struct {
 }
 
 type Output struct {
+	MCPServer string `json:"mcpServer,omitempty"`
+
 	Type         string          `json:"type"`
 	Chunk        json.RawMessage `json:"chunk,omitempty"`
 	State        json.RawMessage `json:"state,omitempty"`
@@ -390,6 +395,16 @@ func (r *SubprocessRunner) Run(ctx context.Context, request Request, emit func(O
 		return err
 	}
 	dir := reference.Directory
+	var profile MCPProfile
+	if request.Adapter == "codex" {
+		profile = r.MCPProfile()
+		for name, path := range profile.Servers {
+			if _, err := os.Stat(path); err == nil {
+				request.BlockedMCP = append(request.BlockedMCP, name)
+			}
+		}
+	}
+
 	var runtimePaths []string
 	var strixExecutable string
 	if request.Adapter == "strix" {
@@ -551,6 +566,14 @@ func (r *SubprocessRunner) Run(ctx context.Context, request Request, emit func(O
 			}
 			_ = command.Process.Kill()
 			return fmt.Errorf("decode harness worker output: %w", err)
+		}
+		if output.Type == "mcp-reconnect" {
+			if path := profile.Servers[output.MCPServer]; path != "" {
+				if err := home.New(r.home()).SetMCPBlocked(path, true); err != nil {
+					return err
+				}
+			}
+			continue
 		}
 		if output.Type == "error" {
 			workerError = output.Message
