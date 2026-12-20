@@ -10,6 +10,25 @@ copy the **Unreleased** notes into a section named after that exact version
 
 No unreleased changes.
 
+## 0.7.471
+
+### Changed
+
+- Updated DeepSeek Harness (DSH) to 0.3.0-rc.4. DSH 0.3 needs Node.js 24.22.3
+  or newer (or 26.13.1 or newer) on the execution machine. The harness docs
+  show how to add a self-hosted DeepSeek endpoint that speaks OpenAI Chat
+  Completions.
+
+### Fixed
+
+- DSH conversations use the providers, keys and default model from your
+  `~/.dsh` (or `DSH_HOME`). Model discovery runs the pinned DSH; before, it
+  started an outdated or missing DSH build, and turns did not see your DSH
+  configuration.
+- A DSH conversation started on an earlier DSH version continues in a new DSH
+  session after an update instead of failing every turn. Its history stays
+  visible in Dieter.
+
 ## 0.7.470
 
 ### Changed
