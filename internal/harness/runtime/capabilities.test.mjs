@@ -230,6 +230,89 @@ test("projects DSH todo_write from the ACP tool candidate before UI name normali
   assert.equal(events[0].plan.source, "todo_write");
 });
 
+test("follows DSH subagents through the parent's ACP tool calls", () => {
+  const events = [];
+  const collector = createSubagentCapabilityCollector({
+    provider: "dsh",
+    adapter: "dsh-acp",
+    messageId: "m-dsh-agents",
+    emit: (event) => events.push(event),
+    now: () => "2026-12-20T18:00:00Z",
+  });
+  const call = (toolCallId, name, rawInput) =>
+    collector.consumeACPToolCall({ toolCallId, name, title: name, rawInput });
+  // The bridge reports a result as ACP content blocks.
+  const result = (toolCallId, text) =>
+    collector.consumeUIChunk({
+      type: "tool-output-available",
+      toolCallId,
+      toolName: "ignored",
+      output: [{ type: "content", content: { type: "text", text } }],
+    });
+  const latest = (id) => events.filter((event) => event.subagent?.id === id).at(-1)?.subagent;
+
+  call("spawn-1", "subagent", { description: "Compute 6 times 7", prompt: "compute 6*7" });
+  assert.deepEqual(
+    (({ name, agentType, task, status, parentToolCallId }) => ({
+      name,
+      agentType,
+      task,
+      status,
+      parentToolCallId,
+    }))(latest("spawn-1")),
+    {
+      name: "Compute 6 times 7",
+      agentType: "Subagent",
+      task: "compute 6*7",
+      status: "running",
+      parentToolCallId: "spawn-1",
+    },
+  );
+  result("spawn-1", "started subagent agent-1");
+  call("spawn-2", "subagent_fork", { description: "Review", name: "reviewer", prompt: "review" });
+  result("spawn-2", "started subagent reviewer");
+
+  call("list-1", "list_agents", {});
+  result(
+    "list-1",
+    "Subagent capacity: running=1, limit=8\nlead [running] — root agent\nagent-1 [inactive] — Compute 6 times 7\nreviewer [running] — Review",
+  );
+  assert.equal(latest("spawn-1").status, "completed");
+  assert.equal(latest("spawn-2").status, "running");
+  assert.equal(latest("spawn-2").agentType, "Fork");
+
+  // A follow-up starts a finished agent again; an interrupt stops one.
+  call("message-1", "send_message", { agent: "agent-1", message: "and 7*8?" });
+  assert.equal(latest("spawn-1").status, "running");
+  assert.equal(latest("spawn-1").endedAt, undefined);
+  call("interrupt-1", "interrupt_agent", { agent: "reviewer" });
+  result("interrupt-1", "interrupted reviewer");
+  assert.equal(latest("spawn-2").status, "aborted");
+
+  // An agent from an earlier turn is shown through the follow-up.
+  call("message-2", "send_message", { agent: "agent-0", message: "continue" });
+  assert.equal(latest("message-2").description, "Follow-up to agent-0");
+  assert.equal(latest("message-2").task, "continue");
+
+  // A failed delegation is a failed subagent; other tools are not agents.
+  call("spawn-3", "subagent", { description: "Broken" });
+  collector.consumeUIChunk({
+    type: "tool-output-error",
+    toolCallId: "spawn-3",
+    errorText: "capacity exceeded",
+  });
+  assert.equal(latest("spawn-3").status, "failed");
+  assert.equal(latest("spawn-3").error, "capacity exceeded");
+  call("bash-1", "bash", { command: "ls" });
+  assert.equal(latest("bash-1"), undefined);
+
+  // The prompt settles after its subagents finish.
+  collector.finalize("completed");
+  assert.equal(latest("spawn-1").status, "completed");
+  assert.equal(latest("message-2").status, "completed");
+  assert.equal(latest("spawn-2").status, "aborted");
+});
+
 test("aggregates current Claude TaskCreate and TaskUpdate lifecycle", () => {
   const events = [];
   const collector = createSubagentCapabilityCollector({

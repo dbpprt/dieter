@@ -406,21 +406,14 @@ if (request.harness === "mock") {
 const [
   { HarnessAgent, getHarnessErrorMessage },
   { createPi },
-  { VERSION: acpPackageVersion, createACP },
+  { VERSION: acpPackageVersion },
   { tool, toUIMessageStream },
   { z },
   { createLocalCodex },
   { claudeInactiveBuiltinTools, createLocalClaudeCode },
-  {
-    codexConfig,
-    dshACPArgs,
-    dshHome,
-    dshPackageVersion,
-    ompACPArgs,
-    ompConversationConfig,
-    ompTurnFile,
-  },
+  { codexConfig, dshHome, ompACPArgs, ompConversationConfig, ompTurnFile },
   { createLocalOMP, ompSource },
+  { createLocalDSH, dshContextUsage, dshEffortVariable, dshUserHomeVariable },
   { harnessDiagnosticErrorMessage },
   { createContentPresentationTool, contentPresentationInstructions },
   { createBackgroundProcessTools, backgroundProcessInstructions },
@@ -445,6 +438,7 @@ const [
   import("./claude-runtime.mjs"),
   import("./provider-options.mjs"),
   import("./omp-runtime.mjs"),
+  import("./dsh-runtime.mjs"),
   import("./harness-errors.mjs"),
   import("./content-presentation.mjs"),
   import("./background-processes.mjs"),
@@ -524,15 +518,12 @@ switch (adapter) {
   case "dsh-acp": {
     // The bridge starts DSH with a private HOME; keep the user's DSH home.
     process.env.DSH_HOME = dshHome();
-    harness = createACP({
-      harnessId: "dsh",
-      source: {
-        type: "npm-simple",
-        packageName: "@deepseek-ai/dsh",
-        packageVersion: dshPackageVersion,
-      },
-      executable: "dsh",
-      args: dshACPArgs(),
+    // DSH's ACP launcher applies the turn's reasoning level before the
+    // session's first prompt; empty keeps the model's configured level.
+    process.env[dshEffortVariable] = request.effort || "";
+    // It also restores the user's home for DSH and the commands it runs.
+    process.env[dshUserHomeVariable] = process.env.HOME || homedir();
+    harness = createLocalDSH({
       // DSH reports implementation-owned tools through ACP's generic tool
       // surface. Mark them dynamic so the AI SDK UI converter does not try to
       // validate them against Dieter's host-tool catalog; retain the original
@@ -541,12 +532,11 @@ switch (adapter) {
         capabilityCollector.consumeACPToolCall(toolCall);
         return true;
       },
-      // DSH owns its provider catalog. Dieter's discovered RuntimeModel is the
-      // opaque value DSH advertised for this standard ACP option.
-      modelMapping: { type: "session-config-option", path: "model" },
       forwardEnv: [
         "HOME",
         "DSH_HOME",
+        dshEffortVariable,
+        dshUserHomeVariable,
         "DEEPSEEK_API_KEY",
         "DEEPSEEK_BASE_URL",
         "DEEPSEEK_SEARCH_BASE_URL",
@@ -743,6 +733,8 @@ try {
   const contextWindowTokens =
     request.contextWindow ||
     (adapter === "codex" ? await codexContextWindow(request.model) : undefined);
+  // DSH reports how full its context is itself.
+  let dshContext;
   let claudeDelegationSeen = false;
   let claudeFinalTextSeen = false;
   let claudeAuthRetried = false;
@@ -760,6 +752,7 @@ try {
     const messageMetadata = createMessageMetadataTracker({
       createdAt,
       contextWindowTokens,
+      ...(adapter === "dsh-acp" ? { contextUsage: () => dshContext } : {}),
       reportModelId: adapter === "claude-code",
     });
     const lostHostTool =
@@ -781,6 +774,7 @@ try {
     const stream = toUIMessageStream({
       stream: observeProviderUsage(result.stream, (part) => {
         if (part?.type === "error") summary.streamError = part.error;
+        if (adapter === "dsh-acp") dshContext = dshContextUsage(part) ?? dshContext;
         lostHostTool?.observe(part);
       }),
       onError: harnessErrorMessage,
@@ -1013,6 +1007,8 @@ try {
       // Stopping the session ends the Codex app-server and with it any child
       // agent the turn left running; do not leave those shown as running.
       if (adapter === "codex") capabilityCollector.finalize("aborted");
+      // A DSH prompt settles only after the subagents it started finish.
+      if (adapter === "dsh-acp") capabilityCollector.finalize("completed");
       capabilityCollector.finishTaskPlan("completed");
     }
   }

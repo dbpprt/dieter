@@ -55,9 +55,9 @@ model list; this page does not freeze a second copy of it.
 A new conversation uses the selected model's `defaultEffort` when defined.
 `--effort default` explicitly selects the provider's native default.
 
-Codex, Claude Code, Pi and Oh My Pi support model and effort changes between
-turns, and Codex, Claude Code and Oh My Pi also account changes. DSH supports
-model changes. Provider options appear only where the catalog advertises them.
+Codex, Claude Code, Pi, Oh My Pi and DSH support model and effort changes
+between turns, and Codex, Claude Code and Oh My Pi also account changes.
+Provider options appear only where the catalog advertises them.
 Supported Codex models expose mutable **Fast mode** with
 `--provider-option fast_mode=true`; it uses the provider's faster service tier
 at a higher usage rate.
@@ -72,6 +72,8 @@ conversation. Codex reports their lifecycle automatically when it delegates;
 there is no Dieter setting to enable. To try it, explicitly ask Codex to
 delegate two independent pieces of work to subagents. Claude Code's Agent calls
 appear there too, and so does each later resumption of one of those agents.
+DSH's subagents appear with their task and state; DSH does not report a
+subagent's own output.
 
 ## Runtime lifecycle
 
@@ -103,7 +105,8 @@ configuration and `dieter doctor` for host diagnostics.
 DSH reads its providers, keys and default model from the DSH home of the
 execution machine: `DSH_HOME`, or `~/.dsh` of the daemon's user. DSH 0.3 needs
 Node.js 24.22.3 or newer (or 26.13.1 or newer). The model picker lists the models
-DSH offers there.
+DSH offers there, and the thinking picker the reasoning levels of the selected
+model.
 
 To use a self-hosted or company endpoint that speaks OpenAI Chat Completions,
 put its key in `~/.dsh/.env` and add a provider for every DSH profile in
@@ -141,11 +144,13 @@ conversations:
 ```
 
 `thinkingFormat: deepseek` switches thinking on and off for DeepSeek V4 models
-behind an OpenAI-compatible server. The reasoning level comes from the provider's
-`reasoning` setting. DSH's own
+behind an OpenAI-compatible server. A model's `reasoningEfforts` are the levels
+the thinking picker offers (`off:` adds Off), and the provider's `reasoning`
+setting is the level a conversation starts with. DSH's own
 [provider guide](https://www.npmjs.com/package/@deepseek-ai/dsh) documents every
-field. DSH runs with a private home directory of its ACP bootstrap, so commands it
-runs do not see your `~/.gitconfig` or `~/.ssh`. A conversation started on an
+field. Commands DSH runs see your home directory, with your `~/.gitconfig`,
+`~/.ssh` and CLI logins. The context meter shows how full DSH reports the
+context. A conversation started on an
 earlier DSH version continues in a new DSH session after an update, without the
 earlier context. Its history stays visible in Dieter.
 

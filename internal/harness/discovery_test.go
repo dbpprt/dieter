@@ -280,6 +280,45 @@ func TestDiscoverDSHModelsPreservesOpaqueACPSelectors(t *testing.T) {
 	}
 }
 
+func TestDiscoverDSHModelsOfferEachModelsReasoningLevels(t *testing.T) {
+	catalog := StaticCatalog(false)
+	catalog.runDSHDiscovery = func(context.Context) ([]byte, error) {
+		return []byte(`{"models":[
+			{"id":"gx10/deep","name":"Deep · GX10","runtimeModel":"[\"gx10\",\"deep\"]","efforts":["off","high","max","high"],"defaultEffort":"high"},
+			{"id":"local/plain","name":"Plain · Local","runtimeModel":"[\"local\",\"plain\"]","defaultEffort":"high"}
+		]}`), nil
+	}
+	models, err := catalog.discoverModels(context.Background(), "dsh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deep, plain := models[0], models[1]
+	if strings.Join(deep.Efforts, ",") != "off,high,max" || deep.DefaultEffort != "high" || deep.NoEffort {
+		t.Fatalf("reasoning model=%#v", deep)
+	}
+	if len(plain.Efforts) != 0 || plain.DefaultEffort != "" || !plain.NoEffort {
+		t.Fatalf("model without reasoning levels=%#v", plain)
+	}
+
+	static, ok := catalog.ResolveAdapter("dsh")
+	if !ok {
+		t.Fatal("dsh is not in the catalog")
+	}
+	adapter := mergeDiscoveredAdapter(static, models)
+	if adapter.Effort == nil || len(adapter.Effort.Options) != 3 || adapter.Effort.Options[0].ID != "off" || adapter.Effort.Options[2].ID != "max" {
+		t.Fatalf("effort=%#v", adapter.Effort)
+	}
+	if effort, err := ResolveEffort(adapter, deep, "max"); err != nil || effort != "max" {
+		t.Fatalf("max: %q, %v", effort, err)
+	}
+	if _, err := ResolveEffort(adapter, deep, "low"); err == nil {
+		t.Fatal("accepted a level the model does not offer")
+	}
+	if effort, err := ResolveEffort(adapter, plain, "max"); err != nil || effort != "" {
+		t.Fatalf("model without reasoning levels ran at %q, %v", effort, err)
+	}
+}
+
 func TestDiscoverDSHModelsRejectsInvalidCatalog(t *testing.T) {
 	catalog := StaticCatalog(false)
 	catalog.runDSHDiscovery = func(context.Context) ([]byte, error) {
