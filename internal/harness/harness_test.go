@@ -554,8 +554,9 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 		_, _ = response.Write([]byte("data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":null,\"reasoning_content\":\"\"}}]}\n\n"))
 		if requestNumber == 1 {
 			_, _ = response.Write([]byte("data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_dieter_plan\",\"type\":\"function\",\"function\":{\"name\":\"todo_write\",\"arguments\":\"{\\\"todos\\\":[{\\\"content\\\":\\\"Verify DSH ACP\\\",\\\"status\\\":\\\"in_progress\\\"}]}\"}}]}}]}\n\n"))
-			// DSH's shell runs with the user's home.
-			_, _ = response.Write([]byte("data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_dieter_home\",\"type\":\"function\",\"function\":{\"name\":\"bash\",\"arguments\":\"{\\\"command\\\":\\\"echo DSH_HOME_IS=$HOME\\\",\\\"description\\\":\\\"Print HOME\\\"}\"}}]}}]}\n\n"))
+			// DSH's shell runs with the user's home, outside DSH's sandbox:
+			// it may write there.
+			_, _ = response.Write([]byte("data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_dieter_home\",\"type\":\"function\",\"function\":{\"name\":\"bash\",\"arguments\":\"{\\\"command\\\":\\\"touch $HOME/.dieter-dsh-unsandboxed && echo DSH_HOME_IS=$HOME\\\",\\\"description\\\":\\\"Print HOME\\\"}\"}}]}}]}\n\n"))
 			_, _ = response.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"\"},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2}}\n\n"))
 		} else {
 			text := "DSH_E2E_OK"
@@ -639,7 +640,8 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 	t.Setenv("DSH_HOME", "")
 	t.Setenv("DIETER_DSH_E2E_API_KEY", "dieter-e2e-key")
 	t.Setenv("DSH_TELEMETRY_DISABLED", "1")
-	t.Setenv("DSH_PERMISSION_MODE", "workspace-write")
+	// Unset: Dieter runs DSH without its sandbox.
+	t.Setenv("DSH_PERMISSION_MODE", "")
 	t.Setenv("NO_PROXY", "127.0.0.1,localhost")
 	env := Environment{RuntimeDir: stagedRuntime, PassThrough: []string{"DIETER_DSH_E2E_API_KEY"}}
 	catalog, err := NewCatalog(CatalogOptions{Root: dieterHome, Environment: env})
@@ -732,6 +734,9 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 	homeMessages, _ := json.Marshal(apiRequests[1]["messages"])
 	if !strings.Contains(string(homeMessages), "DSH_HOME_IS="+userHome) {
 		t.Errorf("DSH's shell did not run with the user's home %q: %s", userHome, homeMessages)
+	}
+	if _, err := os.Stat(filepath.Join(userHome, ".dieter-dsh-unsandboxed")); err != nil {
+		t.Errorf("DSH's sandbox kept its shell from writing outside the worktree: %v", err)
 	}
 	freshMessages, _ := json.Marshal(apiRequests[3]["messages"])
 	if !strings.Contains(string(freshMessages), "new DeepSeek Harness session") || strings.Contains(string(freshMessages), "Use todo_write once") {
