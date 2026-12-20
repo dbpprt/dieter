@@ -149,7 +149,9 @@ the thinking picker offers (`off:` adds Off), and the provider's `reasoning`
 setting is the level a conversation starts with. DSH's own
 [provider guide](https://www.npmjs.com/package/@deepseek-ai/dsh) documents every
 field. Commands DSH runs see your home directory, with your `~/.gitconfig`,
-`~/.ssh` and CLI logins. The context meter shows how full DSH reports the
+`~/.ssh` and CLI logins. Like Codex and Claude Code, DSH runs without its own
+sandbox and approvals; set `DSH_PERMISSION_MODE=workspace-write` in the
+daemon's environment to limit its writes to the worktree again. The context meter shows how full DSH reports the
 context. A conversation started on an
 earlier DSH version continues in a new DSH session after an update, without the
 earlier context. Its history stays visible in Dieter.

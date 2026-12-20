@@ -523,6 +523,11 @@ switch (adapter) {
     process.env[dshEffortVariable] = request.effort || "";
     // It also restores the user's home for DSH and the commands it runs.
     process.env[dshUserHomeVariable] = process.env.HOME || homedir();
+    // Like Codex and Claude Code in Dieter, DSH runs without its own sandbox
+    // (danger-full-access, no approvals) unless the daemon's environment
+    // sets DSH_PERMISSION_MODE.
+    process.env.DSH_PERMISSION_MODE =
+      process.env.DSH_PERMISSION_MODE?.trim() || "danger-full-access";
     harness = createLocalDSH({
       // DSH reports implementation-owned tools through ACP's generic tool
       // surface. Mark them dynamic so the AI SDK UI converter does not try to
