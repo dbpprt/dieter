@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 export const ompStreamTimeoutSeconds = 30 * 60;
 
@@ -124,8 +126,23 @@ export function ompACPArgs({ hookPath, configPath }) {
   return ["acp", "--config", configPath, "--hook", hookPath];
 }
 
-export const dshPackageVersion = "0.2.1-rc.5";
+export const dshPackageVersion = "0.3.0-rc.4";
 
 export function dshACPArgs(...extra) {
   return ["--profile", "acp", ...extra];
+}
+
+// DSH reads its profiles, providers and keys from DSH_HOME, by default ~/.dsh.
+// The ACP bridge starts install-command agents with a private HOME, so turns
+// and discovery name the user's DSH home explicitly.
+export function dshHome(env = process.env, home = homedir()) {
+  const configured = typeof env.DSH_HOME === "string" ? env.DSH_HOME.trim() : "";
+  return configured || join(home, ".dsh");
+}
+
+// Where the ACP bridge's install command puts the pinned DSH and the private
+// HOME it starts DSH with, below the harness state directory.
+export function dshBootstrapLaunch(stateDirectory) {
+  const home = join(stateDirectory, ".harness-bootstrap", "dsh", "home");
+  return { home, executable: join(home, ".local", "bin", "dsh") };
 }

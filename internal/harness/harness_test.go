@@ -557,8 +557,10 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 			_, _ = response.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"\"},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2}}\n\n"))
 		} else {
 			text := "DSH_E2E_OK"
-			if requestNumber > 2 {
+			if requestNumber == 3 {
 				text = "DSH_RESUME_OK"
+			} else if requestNumber > 3 {
+				text = "DSH_FRESH_OK"
 			}
 			chunk, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": map[string]any{"content": text}}}})
 			_, _ = response.Write([]byte("data: " + string(chunk) + "\n\n"))
@@ -568,8 +570,12 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 	}))
 	defer api.Close()
 
+	// Production shape: DSH reads ~/.dsh of the daemon's HOME, while the ACP
+	// bridge starts DSH with a private HOME. The provider row below exists
+	// only since DSH 0.3, so a stale DSH in discovery fails here too.
 	base := t.TempDir()
-	dshHome := filepath.Join(base, "dsh-home")
+	userHome := filepath.Join(base, "user-home")
+	dshHome := filepath.Join(userHome, ".dsh")
 	dieterHome := filepath.Join(base, "dieter-home")
 	runtimeRoot := filepath.Join(dieterHome, "runtime", "harness", "dsh-discovery")
 	repo := filepath.Join(base, "repo")
@@ -582,10 +588,11 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 	profilePatch := `- id: llm-deepseek
   disabled: true
 
-- id: llm-pi-ai
-  config:
-    providers:
-      fixture:
+- insert:
+    - id: llm-pi-ai-fixture
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: fixture
         displayName: Fixture
         apiKeyEnv: DIETER_DSH_E2E_API_KEY
         api: openai-completions
@@ -625,7 +632,8 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dshHome, "cordis.patch.yml"), []byte(profilePatch), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("DSH_HOME", dshHome)
+	t.Setenv("HOME", userHome)
+	t.Setenv("DSH_HOME", "")
 	t.Setenv("DIETER_DSH_E2E_API_KEY", "dieter-e2e-key")
 	t.Setenv("DSH_TELEMETRY_DISABLED", "1")
 	t.Setenv("DSH_PERMISSION_MODE", "workspace-write")
@@ -675,10 +683,20 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 	if err != nil || !strings.Contains(secondStream, "DSH_RESUME_OK") || !strings.Contains(string(resumedState), `"acpSessionId"`) {
 		t.Fatalf("resumed stream=%q state=%s err=%v", secondStream, resumedState, err)
 	}
+	// A conversation started by another DSH version cannot attach to this
+	// launch; the turn continues in a new DSH session instead of failing.
+	earlier := strings.Replace(string(resumedState), `"agentIdentity":"`, `"agentIdentity":"earlier-`, 1)
+	if earlier == string(resumedState) {
+		t.Fatalf("resumed state has no ACP agent identity: %s", resumedState)
+	}
+	freshStream, _, freshState, err := run("Continue after the DSH update.", "assistant_dsh_3", json.RawMessage(earlier))
+	if err != nil || !strings.Contains(freshStream, "DSH_FRESH_OK") || !strings.Contains(string(freshState), `"acpSessionId"`) || string(freshState) == string(resumedState) {
+		t.Fatalf("fresh stream=%q state=%s err=%v", freshStream, freshState, err)
+	}
 
 	apiMu.Lock()
 	defer apiMu.Unlock()
-	if len(apiRequests) != 3 {
+	if len(apiRequests) != 4 {
 		t.Fatalf("fixture API received %d requests: %#v", len(apiRequests), apiRequests)
 	}
 	for index, body := range apiRequests {
@@ -689,6 +707,10 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 		if apiAuthorization[index] != "Bearer dieter-e2e-key" {
 			t.Errorf("request %d authorization=%q", index+1, apiAuthorization[index])
 		}
+	}
+	freshMessages, _ := json.Marshal(apiRequests[3]["messages"])
+	if !strings.Contains(string(freshMessages), "new DeepSeek Harness session") || strings.Contains(string(freshMessages), "Use todo_write once") {
+		t.Errorf("fresh session request messages=%s", freshMessages)
 	}
 }
 

@@ -411,7 +411,15 @@ const [
   { z },
   { createLocalCodex },
   { claudeInactiveBuiltinTools, createLocalClaudeCode },
-  { codexConfig, dshACPArgs, dshPackageVersion, ompACPArgs, ompConversationConfig, ompTurnFile },
+  {
+    codexConfig,
+    dshACPArgs,
+    dshHome,
+    dshPackageVersion,
+    ompACPArgs,
+    ompConversationConfig,
+    ompTurnFile,
+  },
   { createLocalOMP, ompSource },
   { harnessDiagnosticErrorMessage },
   { createContentPresentationTool, contentPresentationInstructions },
@@ -514,6 +522,8 @@ switch (adapter) {
     break;
   }
   case "dsh-acp": {
+    // The bridge starts DSH with a private HOME; keep the user's DSH home.
+    process.env.DSH_HOME = dshHome();
     harness = createACP({
       harnessId: "dsh",
       source: {
@@ -703,22 +713,26 @@ try {
     const { continueFrom: _discardedTurn, ...resumeFrom } = request.session;
     sessionOptions.resumeFrom = resumeFrom;
   }
-  let ompFreshSession = false;
-  if (adapter === "omp-acp" && (sessionOptions.resumeFrom || sessionOptions.continueFrom)) {
+  const acpHarnessName =
+    adapter === "omp-acp" ? "Oh My Pi" : adapter === "dsh-acp" ? "DeepSeek Harness" : "";
+  let acpFreshSession = false;
+  if (acpHarnessName && (sessionOptions.resumeFrom || sessionOptions.continueFrom)) {
     try {
       session = await agent.createSession(sessionOptions);
     } catch (error) {
-      // An OMP session from before Dieter managed OMP (another agent
-      // directory and launch) cannot attach. Continue in a new session.
+      // A session from an earlier launch (another agent version, directory
+      // or launch arguments) cannot attach. Continue in a new session.
       if (!isACPImplementationMismatch(error) || request.continue) throw error;
-      console.error("OMP session from an earlier launch cannot resume; starting a new one");
+      console.error(
+        `${acpHarnessName} session from an earlier launch cannot resume; starting a new one`,
+      );
       const {
         resumeFrom: _oldSession,
         continueFrom: _oldContinuation,
         ...freshOptions
       } = sessionOptions;
       session = await agent.createSession(freshOptions);
-      ompFreshSession = true;
+      acpFreshSession = true;
     }
   } else {
     session = await agent.createSession(sessionOptions);
@@ -890,8 +904,8 @@ try {
     );
   } else {
     const mayNeedFreshCodexThread = adapter === "codex" && Boolean(sessionOptions.resumeFrom);
-    const prompt = ompFreshSession
-      ? "Dieter moved this conversation to a new Oh My Pi session. You do not have the earlier conversation context. If the latest request depends on missing context, ask the user for the specific information needed instead of guessing.\n\nLatest user message:\n" +
+    const prompt = acpFreshSession
+      ? `Dieter moved this conversation to a new ${acpHarnessName} session. You do not have the earlier conversation context. If the latest request depends on missing context, ask the user for the specific information needed instead of guessing.\n\nLatest user message:\n` +
         runtimePrompt
       : runtimePrompt;
     primarySummary = await streamPrompt(prompt, {
