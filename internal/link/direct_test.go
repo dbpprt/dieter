@@ -1,6 +1,7 @@
 package link
 
 import (
+	"bytes"
 	"context"
 	"crypto"
 	"crypto/ecdsa"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	gatewayv1 "github.com/dbpprt/dieter/internal/gen/dieter/gateway/v1"
+	dieterv1 "github.com/dbpprt/dieter/internal/gen/dieter/v1"
 	"github.com/dbpprt/dieter/internal/security/roster"
 	"github.com/dbpprt/dieter/internal/security/trust"
 	"github.com/dbpprt/dieter/internal/testkit"
@@ -26,6 +28,7 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/peer"
+	"google.golang.org/grpc/stats"
 	"google.golang.org/grpc/status"
 )
 
@@ -198,6 +201,56 @@ func TestDirectServerForwardsRosterDevicesWithFreshMetadata(t *testing.T) {
 		}
 		if len(forwarded.Get("x-dieter-turn-token")) != 0 {
 			t.Fatal("caller metadata reached the local API")
+		}
+	}
+}
+
+// Measure encoded response bytes on the authenticated hop, before TLS framing.
+type responseBytes struct{ wire atomic.Int64 }
+
+func (*responseBytes) TagRPC(ctx context.Context, _ *stats.RPCTagInfo) context.Context   { return ctx }
+func (*responseBytes) TagConn(ctx context.Context, _ *stats.ConnTagInfo) context.Context { return ctx }
+func (*responseBytes) HandleConn(context.Context, stats.ConnStats)                       {}
+func (b *responseBytes) HandleRPC(_ context.Context, event stats.RPCStats) {
+	if payload, ok := event.(*stats.InPayload); ok {
+		b.wire.Add(int64(payload.WireLength))
+	}
+}
+
+func TestDirectServerNegotiatesCompressionForSyncAndTranscripts(t *testing.T) {
+	t.Parallel()
+	f := newDirectFixture(t, nil)
+	var received responseBytes
+	conn, err := DialDaemon(f.app.certificate(t), f.daemonKey(t), TokenCredentials(f.token(t, f.app.id())),
+		TCPDialer(f.address), grpc.WithStatsHandler(&received))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	// The local handler echoes opaque bytes. Even a very compressible reply
+	// must stay plain for unrelated RPCs.
+	body := bytes.Repeat([]byte("item/identity placement summary updatedAt "), 4096)
+	for _, test := range []struct {
+		method     string
+		compressed bool
+	}{
+		{dieterv1.StateService_WatchChanges_FullMethodName, true},
+		{dieterv1.StateService_GetState_FullMethodName, true},
+		{dieterv1.ConversationService_WatchConversation_FullMethodName, true},
+		{dieterv1.ConversationService_GetConversation_FullMethodName, true},
+		{dieterv1.MachineService_Health_FullMethodName, false},
+	} {
+		var reply relay.RawMessage
+		received.wire.Store(0)
+		if err := conn.Invoke(t.Context(), test.method, &relay.RawMessage{Data: body}, &reply, grpc.ForceCodec(relay.RawCodec{})); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(reply.Data, body) {
+			t.Fatalf("%s changed the response", test.method)
+		}
+		size := int(received.wire.Load())
+		if size == 0 || (test.compressed && size >= len(body)/2) || (!test.compressed && size != len(body)+5) {
+			t.Fatalf("%s: got %d wire bytes for %d bytes", test.method, size, len(body))
 		}
 	}
 }

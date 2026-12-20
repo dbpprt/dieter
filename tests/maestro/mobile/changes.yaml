@@ -18,37 +18,16 @@ tags: [smoke]
 - tapOn:
     id: chrome-new-task
     waitToSettleTimeoutMs: 500
-# The conversation works in the project directory, not a worktree. The form
-# focuses the prompt, so a keyboard is open from the start; on small screens it
-# covers the choice. Android: answer the fresh emulator keyboard's contacts
-# prompt, close the keyboard, then choose and check the choice's caption.
+# Fill the fields while they are at the top of the form. After scrolling back
+# from the workspace picker on iPhone, the title can still be moving when
+# Maestro taps it, leaving the prompt focused for both inputs.
 - runFlow:
     when:
-      platform: Android
+      visible: ".*access your contacts.*"
     commands:
-      - runFlow:
-          when:
-            visible: ".*access your contacts.*"
-          commands:
-            - tapOn: "DON.T ALLOW|Don.t allow"
-      - hideKeyboard
-- scrollUntilVisible:
-    element:
-      id: workspace-mode-1
-    direction: DOWN
-    centerElement: true
-- tapOn:
-    id: workspace-mode-1
-    waitToSettleTimeoutMs: 500
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - assertVisible: "Use the registered project directory.*"
-- scrollUntilVisible:
-    element:
-      id: task-title
-    direction: UP
+      - tapOn: "DON.T ALLOW|Don.t allow"
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: task-title
     waitToSettleTimeoutMs: 500
@@ -63,6 +42,26 @@ tags: [smoke]
     id: task-prompt
     waitToSettleTimeoutMs: 500
 - inputText: "mock-concurrent-workspace-write"
+# Use the registered project directory. On small Android screens the keyboard
+# covers this choice.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: workspace-mode-1
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: workspace-mode-1
+    waitToSettleTimeoutMs: 500
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "Use the registered project directory.*"
 - tapOn:
     id: chrome-start-working
     waitToSettleTimeoutMs: 500
