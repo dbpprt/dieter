@@ -81,6 +81,9 @@ The public origin intentionally serves only:
 - `dieter.gateway.v1.GatewayService` and `DaemonLinkService`
 - `dieter.gateway.v1.RelayService`, whose tunnels carry encrypted connections
   from an account's devices to its own daemons
+- with `DIETER_MCP_ENABLED=1` only: `/mcp`, the OAuth metadata under
+  `/.well-known/`, and `/oauth/authorize`, `/oauth/connect`, `/oauth/token`
+  and `/oauth/revoke` ([MCP connectors](#mcp-connectors))
 
 **All other paths, including `/`, return 404.**
 
@@ -107,12 +110,39 @@ with coturn's REST authentication; the gateway derives ephemeral credentials
 instead of storing static TURN passwords. `DIETER_RTC_TTL` controls the signed
 configuration lifetime and defaults to five minutes.
 
+## MCP connectors
+
+Set `DIETER_MCP_ENABLED=1` to let your accounts add the gateway to Claude or
+ChatGPT as a [connector](/docs/connectors/). The gateway then acts as the
+OAuth 2.1 authorization server for `https://GATEWAY/mcp` and forwards each
+authorized call to one of the account's online machines, which runs the
+`dieter` CLI. With the deployment bundle, set `"mcpConnectors": true` in the
+settings instead.
+
+- Apps register through an OAuth client ID metadata document. Only documents
+  on `DIETER_MCP_CLIENT_HOSTS` (default `claude.ai,chatgpt.com`) are accepted;
+  there is no dynamic client registration. The gateway fetches each document
+  itself, without redirects, and caches it for an hour.
+- A connection needs the GitHub sign-in of an allowed account and an approval
+  code typed into `dieter connector approve` on one of the account's machines.
+  The approving machine signs the grant; every machine checks that signature
+  on each call.
+- Refresh tokens expire after `DIETER_MCP_REFRESH_TTL` without use (default
+  `720h`). Each account may run 16 calls at once, each connection 4 and 120 per
+  minute.
+- Connector traffic is not end-to-end encrypted: the app's TLS connection ends
+  at the gateway, which forwards the call over the machine's authenticated
+  link. Turn connectors on only on a gateway you trust with that traffic.
+
+The [environment reference](/docs/environment/#gateway) lists the variables.
+
 ## Storage
 
 The gateway owns a SQLite database under `DIETER_GATEWAY_HOME` plus its private
 signing and daemon-CA keys. The database holds account sessions, enrolled
 daemons, presence and routes, each account's device roster and its pending
-pairing requests. Provider accounts and usage replicate only between your
+pairing requests, and, with connectors on, connector requests, signed grants,
+token digests and each account's connector machine order. Provider accounts and usage replicate only between your
 daemons and never reach it. Roster entries are signed by the
 account's devices: the gateway checks every new entry and serves the list, but
 cannot write one, so it cannot add a device to an account. A pairing request

@@ -223,6 +223,62 @@ CREATE TABLE IF NOT EXISTS pairing_requests (
   UNIQUE(github_id, device_id)
 );
 CREATE INDEX IF NOT EXISTS pairing_requests_expiry ON pairing_requests(expires_at);
+-- Connectors (MCP): requests a person opened in the browser, grants a daemon
+-- signed, and OAuth tokens stored as HMAC digests. No tool call or result is
+-- ever stored here.
+CREATE TABLE IF NOT EXISTS connector_requests (
+  id TEXT PRIMARY KEY,
+  github_id INTEGER NOT NULL,
+  login TEXT NOT NULL,
+  code_hash TEXT NOT NULL UNIQUE,
+  browser_hash TEXT NOT NULL,
+  client_id TEXT NOT NULL,
+  client_name TEXT NOT NULL,
+  redirect_uri TEXT NOT NULL,
+  code_challenge TEXT NOT NULL,
+  resource TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  state TEXT NOT NULL,
+  status TEXT NOT NULL,
+  grant_id TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS connector_requests_account ON connector_requests(github_id, expires_at);
+CREATE TABLE IF NOT EXISTS connector_grants (
+  id TEXT PRIMARY KEY,
+  github_id INTEGER NOT NULL,
+  login TEXT NOT NULL,
+  client_id TEXT NOT NULL,
+  client_name TEXT NOT NULL,
+  approver_daemon_id TEXT NOT NULL,
+  statement BLOB NOT NULL,
+  signature BLOB NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_used_at INTEGER NOT NULL DEFAULT 0,
+  last_daemon_id TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS connector_grants_account ON connector_grants(github_id);
+CREATE TABLE IF NOT EXISTS connector_tokens (
+  token_hash TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  grant_id TEXT NOT NULL,
+  family_id TEXT NOT NULL,
+  github_id INTEGER NOT NULL,
+  client_id TEXT NOT NULL,
+  redirect_uri TEXT NOT NULL DEFAULT '',
+  code_challenge TEXT NOT NULL DEFAULT '',
+  resource TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  used_at INTEGER NOT NULL DEFAULT 0,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS connector_tokens_grant ON connector_tokens(grant_id);
+CREATE INDEX IF NOT EXISTS connector_tokens_expiry ON connector_tokens(expires_at);
+CREATE TABLE IF NOT EXISTS connector_routing (
+  github_id INTEGER PRIMARY KEY,
+  daemon_ids TEXT NOT NULL
+);
 PRAGMA user_version=1;
 COMMIT;
 `)

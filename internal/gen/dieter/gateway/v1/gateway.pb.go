@@ -261,6 +261,55 @@ func (RelayLane) EnumDescriptor() ([]byte, []int) {
 	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{3}
 }
 
+type TunnelTarget int32
+
+const (
+	// The daemon's mutually authenticated TLS endpoint (relay tunnels).
+	TunnelTarget_TUNNEL_TARGET_DAEMON_API TunnelTarget = 0
+	// The daemon's in-process connector (MCP) handler, which serves one HTTP
+	// exchange from the gateway under a signed connector grant.
+	TunnelTarget_TUNNEL_TARGET_CONNECTOR TunnelTarget = 1
+)
+
+// Enum value maps for TunnelTarget.
+var (
+	TunnelTarget_name = map[int32]string{
+		0: "TUNNEL_TARGET_DAEMON_API",
+		1: "TUNNEL_TARGET_CONNECTOR",
+	}
+	TunnelTarget_value = map[string]int32{
+		"TUNNEL_TARGET_DAEMON_API": 0,
+		"TUNNEL_TARGET_CONNECTOR":  1,
+	}
+)
+
+func (x TunnelTarget) Enum() *TunnelTarget {
+	p := new(TunnelTarget)
+	*p = x
+	return p
+}
+
+func (x TunnelTarget) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TunnelTarget) Descriptor() protoreflect.EnumDescriptor {
+	return file_dieter_gateway_v1_gateway_proto_enumTypes[4].Descriptor()
+}
+
+func (TunnelTarget) Type() protoreflect.EnumType {
+	return &file_dieter_gateway_v1_gateway_proto_enumTypes[4]
+}
+
+func (x TunnelTarget) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TunnelTarget.Descriptor instead.
+func (TunnelTarget) EnumDescriptor() ([]byte, []int) {
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{4}
+}
+
 type TunnelFrameKind int32
 
 const (
@@ -308,11 +357,11 @@ func (x TunnelFrameKind) String() string {
 }
 
 func (TunnelFrameKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_dieter_gateway_v1_gateway_proto_enumTypes[4].Descriptor()
+	return file_dieter_gateway_v1_gateway_proto_enumTypes[5].Descriptor()
 }
 
 func (TunnelFrameKind) Type() protoreflect.EnumType {
-	return &file_dieter_gateway_v1_gateway_proto_enumTypes[4]
+	return &file_dieter_gateway_v1_gateway_proto_enumTypes[5]
 }
 
 func (x TunnelFrameKind) Number() protoreflect.EnumNumber {
@@ -321,7 +370,7 @@ func (x TunnelFrameKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TunnelFrameKind.Descriptor instead.
 func (TunnelFrameKind) EnumDescriptor() ([]byte, []int) {
-	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{4}
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{5}
 }
 
 type DeviceKind int32
@@ -363,11 +412,11 @@ func (x DeviceKind) String() string {
 }
 
 func (DeviceKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_dieter_gateway_v1_gateway_proto_enumTypes[5].Descriptor()
+	return file_dieter_gateway_v1_gateway_proto_enumTypes[6].Descriptor()
 }
 
 func (DeviceKind) Type() protoreflect.EnumType {
-	return &file_dieter_gateway_v1_gateway_proto_enumTypes[5]
+	return &file_dieter_gateway_v1_gateway_proto_enumTypes[6]
 }
 
 func (x DeviceKind) Number() protoreflect.EnumNumber {
@@ -376,7 +425,7 @@ func (x DeviceKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DeviceKind.Descriptor instead.
 func (DeviceKind) EnumDescriptor() ([]byte, []int) {
-	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{5}
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{6}
 }
 
 type DeviceKeyAlgorithm int32
@@ -414,11 +463,11 @@ func (x DeviceKeyAlgorithm) String() string {
 }
 
 func (DeviceKeyAlgorithm) Descriptor() protoreflect.EnumDescriptor {
-	return file_dieter_gateway_v1_gateway_proto_enumTypes[6].Descriptor()
+	return file_dieter_gateway_v1_gateway_proto_enumTypes[7].Descriptor()
 }
 
 func (DeviceKeyAlgorithm) Type() protoreflect.EnumType {
-	return &file_dieter_gateway_v1_gateway_proto_enumTypes[6]
+	return &file_dieter_gateway_v1_gateway_proto_enumTypes[7]
 }
 
 func (x DeviceKeyAlgorithm) Number() protoreflect.EnumNumber {
@@ -427,7 +476,7 @@ func (x DeviceKeyAlgorithm) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DeviceKeyAlgorithm.Descriptor instead.
 func (DeviceKeyAlgorithm) EnumDescriptor() ([]byte, []int) {
-	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{6}
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{7}
 }
 
 type DeviceRosterOperation int32
@@ -467,11 +516,11 @@ func (x DeviceRosterOperation) String() string {
 }
 
 func (DeviceRosterOperation) Descriptor() protoreflect.EnumDescriptor {
-	return file_dieter_gateway_v1_gateway_proto_enumTypes[7].Descriptor()
+	return file_dieter_gateway_v1_gateway_proto_enumTypes[8].Descriptor()
 }
 
 func (DeviceRosterOperation) Type() protoreflect.EnumType {
-	return &file_dieter_gateway_v1_gateway_proto_enumTypes[7]
+	return &file_dieter_gateway_v1_gateway_proto_enumTypes[8]
 }
 
 func (x DeviceRosterOperation) Number() protoreflect.EnumNumber {
@@ -480,7 +529,7 @@ func (x DeviceRosterOperation) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DeviceRosterOperation.Descriptor instead.
 func (DeviceRosterOperation) EnumDescriptor() ([]byte, []int) {
-	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{7}
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{8}
 }
 
 type Account struct {
@@ -2346,8 +2395,10 @@ type DaemonLinkFrame struct {
 	SessionId        string             `protobuf:"bytes,29,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	PushDestinations []*PushDestination `protobuf:"bytes,33,rep,name=push_destinations,json=pushDestinations,proto3" json:"push_destinations,omitempty"`
 	Attention        *AttentionPresence `protobuf:"bytes,34,opt,name=attention,proto3" json:"attention,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// TUNNEL_OPEN: where the daemon ends the tunnel.
+	TunnelTarget  TunnelTarget `protobuf:"varint,35,opt,name=tunnel_target,json=tunnelTarget,proto3,enum=dieter.gateway.v1.TunnelTarget" json:"tunnel_target,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DaemonLinkFrame) Reset() {
@@ -2511,6 +2562,13 @@ func (x *DaemonLinkFrame) GetAttention() *AttentionPresence {
 		return x.Attention
 	}
 	return nil
+}
+
+func (x *DaemonLinkFrame) GetTunnelTarget() TunnelTarget {
+	if x != nil {
+		return x.TunnelTarget
+	}
+	return TunnelTarget_TUNNEL_TARGET_DAEMON_API
 }
 
 // TunnelFrame is one frame of a relay tunnel. Each side may have at most
@@ -3255,6 +3313,459 @@ func (x *PairingRequestRef) GetId() string {
 	return ""
 }
 
+// A pending connector request, found by the code its consent page shows.
+type ConnectorCodeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectorCodeRequest) Reset() {
+	*x = ConnectorCodeRequest{}
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectorCodeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectorCodeRequest) ProtoMessage() {}
+
+func (x *ConnectorCodeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectorCodeRequest.ProtoReflect.Descriptor instead.
+func (*ConnectorCodeRequest) Descriptor() ([]byte, []int) {
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *ConnectorCodeRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+type ConnectorRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The OAuth client_id: the URL of the AI app's client metadata document.
+	ClientId string `protobuf:"bytes,2,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	// The host of client_id, which is what a person should check.
+	ClientHost string `protobuf:"bytes,3,opt,name=client_host,json=clientHost,proto3" json:"client_host,omitempty"`
+	// The self-declared client name from the metadata document.
+	ClientName  string `protobuf:"bytes,4,opt,name=client_name,json=clientName,proto3" json:"client_name,omitempty"`
+	RedirectUri string `protobuf:"bytes,5,opt,name=redirect_uri,json=redirectUri,proto3" json:"redirect_uri,omitempty"`
+	// The GitHub login that signed in on the consent page.
+	Login         string `protobuf:"bytes,6,opt,name=login,proto3" json:"login,omitempty"`
+	CreatedAt     string `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ExpiresAt     string `protobuf:"bytes,8,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectorRequest) Reset() {
+	*x = ConnectorRequest{}
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectorRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectorRequest) ProtoMessage() {}
+
+func (x *ConnectorRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectorRequest.ProtoReflect.Descriptor instead.
+func (*ConnectorRequest) Descriptor() ([]byte, []int) {
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *ConnectorRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ConnectorRequest) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *ConnectorRequest) GetClientHost() string {
+	if x != nil {
+		return x.ClientHost
+	}
+	return ""
+}
+
+func (x *ConnectorRequest) GetClientName() string {
+	if x != nil {
+		return x.ClientName
+	}
+	return ""
+}
+
+func (x *ConnectorRequest) GetRedirectUri() string {
+	if x != nil {
+		return x.RedirectUri
+	}
+	return ""
+}
+
+func (x *ConnectorRequest) GetLogin() string {
+	if x != nil {
+		return x.Login
+	}
+	return ""
+}
+
+func (x *ConnectorRequest) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *ConnectorRequest) GetExpiresAt() string {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return ""
+}
+
+type ApproveConnectorRequestRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Code  string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	// The approving daemon's grant statement (JSON) and its Ed25519 signature
+	// with the daemon's roster key. Daemons verify both on every connector call.
+	GrantStatement []byte `protobuf:"bytes,2,opt,name=grant_statement,json=grantStatement,proto3" json:"grant_statement,omitempty"`
+	GrantSignature []byte `protobuf:"bytes,3,opt,name=grant_signature,json=grantSignature,proto3" json:"grant_signature,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ApproveConnectorRequestRequest) Reset() {
+	*x = ApproveConnectorRequestRequest{}
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApproveConnectorRequestRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApproveConnectorRequestRequest) ProtoMessage() {}
+
+func (x *ApproveConnectorRequestRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApproveConnectorRequestRequest.ProtoReflect.Descriptor instead.
+func (*ApproveConnectorRequestRequest) Descriptor() ([]byte, []int) {
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *ApproveConnectorRequestRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *ApproveConnectorRequestRequest) GetGrantStatement() []byte {
+	if x != nil {
+		return x.GrantStatement
+	}
+	return nil
+}
+
+func (x *ApproveConnectorRequestRequest) GetGrantSignature() []byte {
+	if x != nil {
+		return x.GrantSignature
+	}
+	return nil
+}
+
+type ConnectorGrant struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ClientId         string                 `protobuf:"bytes,2,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientHost       string                 `protobuf:"bytes,3,opt,name=client_host,json=clientHost,proto3" json:"client_host,omitempty"`
+	ClientName       string                 `protobuf:"bytes,4,opt,name=client_name,json=clientName,proto3" json:"client_name,omitempty"`
+	ApproverDaemonId string                 `protobuf:"bytes,5,opt,name=approver_daemon_id,json=approverDaemonId,proto3" json:"approver_daemon_id,omitempty"`
+	Login            string                 `protobuf:"bytes,6,opt,name=login,proto3" json:"login,omitempty"`
+	CreatedAt        string                 `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	LastUsedAt       string                 `protobuf:"bytes,8,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
+	LastDaemonId     string                 `protobuf:"bytes,9,opt,name=last_daemon_id,json=lastDaemonId,proto3" json:"last_daemon_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ConnectorGrant) Reset() {
+	*x = ConnectorGrant{}
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectorGrant) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectorGrant) ProtoMessage() {}
+
+func (x *ConnectorGrant) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectorGrant.ProtoReflect.Descriptor instead.
+func (*ConnectorGrant) Descriptor() ([]byte, []int) {
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *ConnectorGrant) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ConnectorGrant) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *ConnectorGrant) GetClientHost() string {
+	if x != nil {
+		return x.ClientHost
+	}
+	return ""
+}
+
+func (x *ConnectorGrant) GetClientName() string {
+	if x != nil {
+		return x.ClientName
+	}
+	return ""
+}
+
+func (x *ConnectorGrant) GetApproverDaemonId() string {
+	if x != nil {
+		return x.ApproverDaemonId
+	}
+	return ""
+}
+
+func (x *ConnectorGrant) GetLogin() string {
+	if x != nil {
+		return x.Login
+	}
+	return ""
+}
+
+func (x *ConnectorGrant) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *ConnectorGrant) GetLastUsedAt() string {
+	if x != nil {
+		return x.LastUsedAt
+	}
+	return ""
+}
+
+func (x *ConnectorGrant) GetLastDaemonId() string {
+	if x != nil {
+		return x.LastDaemonId
+	}
+	return ""
+}
+
+type ListConnectorGrantsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Grants        []*ConnectorGrant      `protobuf:"bytes,1,rep,name=grants,proto3" json:"grants,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListConnectorGrantsResponse) Reset() {
+	*x = ListConnectorGrantsResponse{}
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListConnectorGrantsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListConnectorGrantsResponse) ProtoMessage() {}
+
+func (x *ListConnectorGrantsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListConnectorGrantsResponse.ProtoReflect.Descriptor instead.
+func (*ListConnectorGrantsResponse) Descriptor() ([]byte, []int) {
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *ListConnectorGrantsResponse) GetGrants() []*ConnectorGrant {
+	if x != nil {
+		return x.Grants
+	}
+	return nil
+}
+
+type ConnectorGrantRef struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectorGrantRef) Reset() {
+	*x = ConnectorGrantRef{}
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectorGrantRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectorGrantRef) ProtoMessage() {}
+
+func (x *ConnectorGrantRef) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectorGrantRef.ProtoReflect.Descriptor instead.
+func (*ConnectorGrantRef) Descriptor() ([]byte, []int) {
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *ConnectorGrantRef) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+// The order in which online daemons serve connector calls. Empty: the daemon
+// connected longest serves.
+type ConnectorRouting struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DaemonIds     []string               `protobuf:"bytes,1,rep,name=daemon_ids,json=daemonIds,proto3" json:"daemon_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectorRouting) Reset() {
+	*x = ConnectorRouting{}
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectorRouting) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectorRouting) ProtoMessage() {}
+
+func (x *ConnectorRouting) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectorRouting.ProtoReflect.Descriptor instead.
+func (*ConnectorRouting) Descriptor() ([]byte, []int) {
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *ConnectorRouting) GetDaemonIds() []string {
+	if x != nil {
+		return x.DaemonIds
+	}
+	return nil
+}
+
 // Registers this native session's APNs route. Empty token unregisters it.
 type SetPushDeviceRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -3271,7 +3782,7 @@ type SetPushDeviceRequest struct {
 
 func (x *SetPushDeviceRequest) Reset() {
 	*x = SetPushDeviceRequest{}
-	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[39]
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3283,7 +3794,7 @@ func (x *SetPushDeviceRequest) String() string {
 func (*SetPushDeviceRequest) ProtoMessage() {}
 
 func (x *SetPushDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[39]
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3296,7 +3807,7 @@ func (x *SetPushDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPushDeviceRequest.ProtoReflect.Descriptor instead.
 func (*SetPushDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{39}
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SetPushDeviceRequest) GetToken() string {
@@ -3343,7 +3854,7 @@ type SetPushDeviceResponse struct {
 
 func (x *SetPushDeviceResponse) Reset() {
 	*x = SetPushDeviceResponse{}
-	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[40]
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3355,7 +3866,7 @@ func (x *SetPushDeviceResponse) String() string {
 func (*SetPushDeviceResponse) ProtoMessage() {}
 
 func (x *SetPushDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[40]
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3368,7 +3879,7 @@ func (x *SetPushDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPushDeviceResponse.ProtoReflect.Descriptor instead.
 func (*SetPushDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{40}
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *SetPushDeviceResponse) GetAvailable() bool {
@@ -3391,7 +3902,7 @@ type PushDestination struct {
 
 func (x *PushDestination) Reset() {
 	*x = PushDestination{}
-	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[41]
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3403,7 +3914,7 @@ func (x *PushDestination) String() string {
 func (*PushDestination) ProtoMessage() {}
 
 func (x *PushDestination) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[41]
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3416,7 +3927,7 @@ func (x *PushDestination) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushDestination.ProtoReflect.Descriptor instead.
 func (*PushDestination) Descriptor() ([]byte, []int) {
-	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{41}
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *PushDestination) GetId() string {
@@ -3458,7 +3969,7 @@ type SealedAttention struct {
 
 func (x *SealedAttention) Reset() {
 	*x = SealedAttention{}
-	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[42]
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3470,7 +3981,7 @@ func (x *SealedAttention) String() string {
 func (*SealedAttention) ProtoMessage() {}
 
 func (x *SealedAttention) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[42]
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3483,7 +3994,7 @@ func (x *SealedAttention) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SealedAttention.ProtoReflect.Descriptor instead.
 func (*SealedAttention) Descriptor() ([]byte, []int) {
-	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{42}
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *SealedAttention) GetDestinationId() string {
@@ -3510,7 +4021,7 @@ type AttentionPresence struct {
 
 func (x *AttentionPresence) Reset() {
 	*x = AttentionPresence{}
-	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[43]
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3522,7 +4033,7 @@ func (x *AttentionPresence) String() string {
 func (*AttentionPresence) ProtoMessage() {}
 
 func (x *AttentionPresence) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[43]
+	mi := &file_dieter_gateway_v1_gateway_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3535,7 +4046,7 @@ func (x *AttentionPresence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttentionPresence.ProtoReflect.Descriptor instead.
 func (*AttentionPresence) Descriptor() ([]byte, []int) {
-	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{43}
+	return file_dieter_gateway_v1_gateway_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *AttentionPresence) GetCount() uint32 {
@@ -3711,7 +4222,7 @@ const file_dieter_gateway_v1_gateway_proto_rawDesc = "" +
 	"\fqueued_bytes\x18\x05 \x01(\x04R\vqueuedBytes\x12%\n" +
 	"\x0erejected_calls\x18\x06 \x01(\x04R\rrejectedCalls\x12(\n" +
 	"\x10last_response_at\x18\a \x01(\tR\x0elastResponseAt\x12#\n" +
-	"\rwrite_stalled\x18\b \x01(\bR\fwriteStalled\"\xa2\n" +
+	"\rwrite_stalled\x18\b \x01(\bR\fwriteStalled\"\xe8\n" +
 	"\n" +
 	"\x0fDaemonLinkFrame\x12:\n" +
 	"\x04kind\x18\x01 \x01(\x0e2&.dieter.gateway.v1.DaemonLinkFrameKindR\x04kind\x12\x1b\n" +
@@ -3738,7 +4249,8 @@ const file_dieter_gateway_v1_gateway_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x1d \x01(\tR\tsessionId\x12O\n" +
 	"\x11push_destinations\x18! \x03(\v2\".dieter.gateway.v1.PushDestinationR\x10pushDestinations\x12B\n" +
-	"\tattention\x18\" \x01(\v2$.dieter.gateway.v1.AttentionPresenceR\tattentionJ\x04\b\x05\x10\x06J\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"\tattention\x18\" \x01(\v2$.dieter.gateway.v1.AttentionPresenceR\tattention\x12D\n" +
+	"\rtunnel_target\x18# \x01(\x0e2\x1f.dieter.gateway.v1.TunnelTargetR\ftunnelTargetJ\x04\b\x05\x10\x06J\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
 	"J\x04\b\f\x10\rJ\x04\b\x1e\x10\x1fJ\x04\b\x1f\x10 J\x04\b \x10!J\x04\b\x12\x10\x13J\x04\b\x14\x10\x1aR\x06methodR\x0epayload_sha256R\x14delegation_assertionR\x14deadline_unix_millisR\bmetadataR\fpayload_sizeR\x0epayload_offsetR\vapi_versionR provider_account_correlation_keyR\x11provider_accountsR\x1eprovider_quota_refresh_requestR\x1dprovider_quota_refresh_resultR\x1cprovider_quota_reset_requestR\x1bprovider_quota_reset_result\"\x88\x02\n" +
 	"\vTunnelFrame\x126\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\".dieter.gateway.v1.TunnelFrameKindR\x04kind\x12\x1b\n" +
@@ -3795,7 +4307,47 @@ const file_dieter_gateway_v1_gateway_proto_rawDesc = "" +
 	"\x1bListPairingRequestsResponse\x12=\n" +
 	"\brequests\x18\x01 \x03(\v2!.dieter.gateway.v1.PairingRequestR\brequests\"#\n" +
 	"\x11PairingRequestRef\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xa0\x01\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"*\n" +
+	"\x14ConnectorCodeRequest\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\"\xf8\x01\n" +
+	"\x10ConnectorRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\tclient_id\x18\x02 \x01(\tR\bclientId\x12\x1f\n" +
+	"\vclient_host\x18\x03 \x01(\tR\n" +
+	"clientHost\x12\x1f\n" +
+	"\vclient_name\x18\x04 \x01(\tR\n" +
+	"clientName\x12!\n" +
+	"\fredirect_uri\x18\x05 \x01(\tR\vredirectUri\x12\x14\n" +
+	"\x05login\x18\x06 \x01(\tR\x05login\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\a \x01(\tR\tcreatedAt\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\b \x01(\tR\texpiresAt\"\x86\x01\n" +
+	"\x1eApproveConnectorRequestRequest\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12'\n" +
+	"\x0fgrant_statement\x18\x02 \x01(\fR\x0egrantStatement\x12'\n" +
+	"\x0fgrant_signature\x18\x03 \x01(\fR\x0egrantSignature\"\xaa\x02\n" +
+	"\x0eConnectorGrant\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\tclient_id\x18\x02 \x01(\tR\bclientId\x12\x1f\n" +
+	"\vclient_host\x18\x03 \x01(\tR\n" +
+	"clientHost\x12\x1f\n" +
+	"\vclient_name\x18\x04 \x01(\tR\n" +
+	"clientName\x12,\n" +
+	"\x12approver_daemon_id\x18\x05 \x01(\tR\x10approverDaemonId\x12\x14\n" +
+	"\x05login\x18\x06 \x01(\tR\x05login\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\a \x01(\tR\tcreatedAt\x12 \n" +
+	"\flast_used_at\x18\b \x01(\tR\n" +
+	"lastUsedAt\x12$\n" +
+	"\x0elast_daemon_id\x18\t \x01(\tR\flastDaemonId\"X\n" +
+	"\x1bListConnectorGrantsResponse\x129\n" +
+	"\x06grants\x18\x01 \x03(\v2!.dieter.gateway.v1.ConnectorGrantR\x06grants\"#\n" +
+	"\x11ConnectorGrantRef\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"1\n" +
+	"\x10ConnectorRouting\x12\x1d\n" +
+	"\n" +
+	"daemon_ids\x18\x01 \x03(\tR\tdaemonIds\"\xa0\x01\n" +
 	"\x14SetPushDeviceRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1d\n" +
 	"\n" +
@@ -3844,7 +4396,10 @@ const file_dieter_gateway_v1_gateway_proto_rawDesc = "" +
 	"\x12RELAY_LANE_CONTROL\x10\x00\x12\x1a\n" +
 	"\x16RELAY_LANE_REPLICATION\x10\x01\x12\x16\n" +
 	"\x12RELAY_LANE_COMMAND\x10\x02\x12\x1b\n" +
-	"\x17RELAY_LANE_SUBSCRIPTION\x10\x03*\xc5\x01\n" +
+	"\x17RELAY_LANE_SUBSCRIPTION\x10\x03*I\n" +
+	"\fTunnelTarget\x12\x1c\n" +
+	"\x18TUNNEL_TARGET_DAEMON_API\x10\x00\x12\x1b\n" +
+	"\x17TUNNEL_TARGET_CONNECTOR\x10\x01*\xc5\x01\n" +
 	"\x0fTunnelFrameKind\x12!\n" +
 	"\x1dTUNNEL_FRAME_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16TUNNEL_FRAME_KIND_OPEN\x10\x01\x12\x1c\n" +
@@ -3866,7 +4421,7 @@ const file_dieter_gateway_v1_gateway_proto_rawDesc = "" +
 	"#DEVICE_ROSTER_OPERATION_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fDEVICE_ROSTER_OPERATION_GENESIS\x10\x01\x12\x1f\n" +
 	"\x1bDEVICE_ROSTER_OPERATION_ADD\x10\x02\x12\"\n" +
-	"\x1eDEVICE_ROSTER_OPERATION_REVOKE\x10\x032\xb0\x10\n" +
+	"\x1eDEVICE_ROSTER_OPERATION_REVOKE\x10\x032\xf3\x14\n" +
 	"\x0eGatewayService\x12b\n" +
 	"\rSetPushDevice\x12'.dieter.gateway.v1.SetPushDeviceRequest\x1a(.dieter.gateway.v1.SetPushDeviceResponse\x12e\n" +
 	"\x10GetCompatibility\x12'.dieter.gateway.v1.CompatibilityRequest\x1a(.dieter.gateway.v1.CompatibilityResponse\x12@\n" +
@@ -3890,7 +4445,13 @@ const file_dieter_gateway_v1_gateway_proto_rawDesc = "" +
 	"\x12PostPairingRequest\x12,.dieter.gateway.v1.PostPairingRequestRequest\x1a!.dieter.gateway.v1.PairingRequest\x12]\n" +
 	"\x13ListPairingRequests\x12\x16.google.protobuf.Empty\x1a..dieter.gateway.v1.ListPairingRequestsResponse\x12k\n" +
 	"\x15ConfirmPairingRequest\x12/.dieter.gateway.v1.ConfirmPairingRequestRequest\x1a!.dieter.gateway.v1.PairingRequest\x12T\n" +
-	"\x14DeletePairingRequest\x12$.dieter.gateway.v1.PairingRequestRef\x1a\x16.google.protobuf.Empty2`\n" +
+	"\x14DeletePairingRequest\x12$.dieter.gateway.v1.PairingRequestRef\x1a\x16.google.protobuf.Empty\x12f\n" +
+	"\x16ReviewConnectorRequest\x12'.dieter.gateway.v1.ConnectorCodeRequest\x1a#.dieter.gateway.v1.ConnectorRequest\x12o\n" +
+	"\x17ApproveConnectorRequest\x121.dieter.gateway.v1.ApproveConnectorRequestRequest\x1a!.dieter.gateway.v1.ConnectorGrant\x12]\n" +
+	"\x13ListConnectorGrants\x12\x16.google.protobuf.Empty\x1a..dieter.gateway.v1.ListConnectorGrantsResponse\x12T\n" +
+	"\x14RevokeConnectorGrant\x12$.dieter.gateway.v1.ConnectorGrantRef\x1a\x16.google.protobuf.Empty\x12R\n" +
+	"\x13GetConnectorRouting\x12\x16.google.protobuf.Empty\x1a#.dieter.gateway.v1.ConnectorRouting\x12_\n" +
+	"\x13SetConnectorRouting\x12#.dieter.gateway.v1.ConnectorRouting\x1a#.dieter.gateway.v1.ConnectorRouting2`\n" +
 	"\fRelayService\x12P\n" +
 	"\n" +
 	"OpenTunnel\x12\x1e.dieter.gateway.v1.TunnelFrame\x1a\x1e.dieter.gateway.v1.TunnelFrame(\x010\x012j\n" +
@@ -3910,152 +4471,174 @@ func file_dieter_gateway_v1_gateway_proto_rawDescGZIP() []byte {
 	return file_dieter_gateway_v1_gateway_proto_rawDescData
 }
 
-var file_dieter_gateway_v1_gateway_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_dieter_gateway_v1_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_dieter_gateway_v1_gateway_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_dieter_gateway_v1_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
 var file_dieter_gateway_v1_gateway_proto_goTypes = []any{
 	(CompatibilityComponent)(0),             // 0: dieter.gateway.v1.CompatibilityComponent
 	(CompatibilityStatus)(0),                // 1: dieter.gateway.v1.CompatibilityStatus
 	(DaemonLinkFrameKind)(0),                // 2: dieter.gateway.v1.DaemonLinkFrameKind
 	(RelayLane)(0),                          // 3: dieter.gateway.v1.RelayLane
-	(TunnelFrameKind)(0),                    // 4: dieter.gateway.v1.TunnelFrameKind
-	(DeviceKind)(0),                         // 5: dieter.gateway.v1.DeviceKind
-	(DeviceKeyAlgorithm)(0),                 // 6: dieter.gateway.v1.DeviceKeyAlgorithm
-	(DeviceRosterOperation)(0),              // 7: dieter.gateway.v1.DeviceRosterOperation
-	(*Account)(nil),                         // 8: dieter.gateway.v1.Account
-	(*DaemonRef)(nil),                       // 9: dieter.gateway.v1.DaemonRef
-	(*Daemon)(nil),                          // 10: dieter.gateway.v1.Daemon
-	(*RemoteDesktopPresence)(nil),           // 11: dieter.gateway.v1.RemoteDesktopPresence
-	(*ListDaemonsResponse)(nil),             // 12: dieter.gateway.v1.ListDaemonsResponse
-	(*GatewayInformation)(nil),              // 13: dieter.gateway.v1.GatewayInformation
-	(*CompatibilityPolicy)(nil),             // 14: dieter.gateway.v1.CompatibilityPolicy
-	(*CompatibilityRequest)(nil),            // 15: dieter.gateway.v1.CompatibilityRequest
-	(*CompatibilityResponse)(nil),           // 16: dieter.gateway.v1.CompatibilityResponse
-	(*WatchDaemonsRequest)(nil),             // 17: dieter.gateway.v1.WatchDaemonsRequest
-	(*DaemonPresenceUpdate)(nil),            // 18: dieter.gateway.v1.DaemonPresenceUpdate
-	(*BeginDaemonEnrollmentRequest)(nil),    // 19: dieter.gateway.v1.BeginDaemonEnrollmentRequest
-	(*DaemonEnrollment)(nil),                // 20: dieter.gateway.v1.DaemonEnrollment
-	(*CompleteDaemonEnrollmentRequest)(nil), // 21: dieter.gateway.v1.CompleteDaemonEnrollmentRequest
-	(*UnenrollDaemonRequest)(nil),           // 22: dieter.gateway.v1.UnenrollDaemonRequest
-	(*DaemonRecoveryRef)(nil),               // 23: dieter.gateway.v1.DaemonRecoveryRef
-	(*DaemonRecoveryState)(nil),             // 24: dieter.gateway.v1.DaemonRecoveryState
-	(*RecoverDaemonRequest)(nil),            // 25: dieter.gateway.v1.RecoverDaemonRequest
-	(*DaemonCredential)(nil),                // 26: dieter.gateway.v1.DaemonCredential
-	(*RenameDaemonRequest)(nil),             // 27: dieter.gateway.v1.RenameDaemonRequest
-	(*ExchangeDaemonTokenRequest)(nil),      // 28: dieter.gateway.v1.ExchangeDaemonTokenRequest
-	(*DaemonAccessToken)(nil),               // 29: dieter.gateway.v1.DaemonAccessToken
-	(*DirectCandidate)(nil),                 // 30: dieter.gateway.v1.DirectCandidate
-	(*DaemonRoute)(nil),                     // 31: dieter.gateway.v1.DaemonRoute
-	(*RTCIceServer)(nil),                    // 32: dieter.gateway.v1.RTCIceServer
-	(*RTCConfiguration)(nil),                // 33: dieter.gateway.v1.RTCConfiguration
-	(*RelayLaneStatus)(nil),                 // 34: dieter.gateway.v1.RelayLaneStatus
-	(*DaemonLinkFrame)(nil),                 // 35: dieter.gateway.v1.DaemonLinkFrame
-	(*TunnelFrame)(nil),                     // 36: dieter.gateway.v1.TunnelFrame
-	(*DeviceDescriptor)(nil),                // 37: dieter.gateway.v1.DeviceDescriptor
-	(*DeviceRosterEntry)(nil),               // 38: dieter.gateway.v1.DeviceRosterEntry
-	(*DeviceRoster)(nil),                    // 39: dieter.gateway.v1.DeviceRoster
-	(*GetDeviceRosterRequest)(nil),          // 40: dieter.gateway.v1.GetDeviceRosterRequest
-	(*AppendDeviceRosterRequest)(nil),       // 41: dieter.gateway.v1.AppendDeviceRosterRequest
-	(*PostPairingRequestRequest)(nil),       // 42: dieter.gateway.v1.PostPairingRequestRequest
-	(*PairingRequest)(nil),                  // 43: dieter.gateway.v1.PairingRequest
-	(*ConfirmPairingRequestRequest)(nil),    // 44: dieter.gateway.v1.ConfirmPairingRequestRequest
-	(*ListPairingRequestsResponse)(nil),     // 45: dieter.gateway.v1.ListPairingRequestsResponse
-	(*PairingRequestRef)(nil),               // 46: dieter.gateway.v1.PairingRequestRef
-	(*SetPushDeviceRequest)(nil),            // 47: dieter.gateway.v1.SetPushDeviceRequest
-	(*SetPushDeviceResponse)(nil),           // 48: dieter.gateway.v1.SetPushDeviceResponse
-	(*PushDestination)(nil),                 // 49: dieter.gateway.v1.PushDestination
-	(*SealedAttention)(nil),                 // 50: dieter.gateway.v1.SealedAttention
-	(*AttentionPresence)(nil),               // 51: dieter.gateway.v1.AttentionPresence
-	(*emptypb.Empty)(nil),                   // 52: google.protobuf.Empty
+	(TunnelTarget)(0),                       // 4: dieter.gateway.v1.TunnelTarget
+	(TunnelFrameKind)(0),                    // 5: dieter.gateway.v1.TunnelFrameKind
+	(DeviceKind)(0),                         // 6: dieter.gateway.v1.DeviceKind
+	(DeviceKeyAlgorithm)(0),                 // 7: dieter.gateway.v1.DeviceKeyAlgorithm
+	(DeviceRosterOperation)(0),              // 8: dieter.gateway.v1.DeviceRosterOperation
+	(*Account)(nil),                         // 9: dieter.gateway.v1.Account
+	(*DaemonRef)(nil),                       // 10: dieter.gateway.v1.DaemonRef
+	(*Daemon)(nil),                          // 11: dieter.gateway.v1.Daemon
+	(*RemoteDesktopPresence)(nil),           // 12: dieter.gateway.v1.RemoteDesktopPresence
+	(*ListDaemonsResponse)(nil),             // 13: dieter.gateway.v1.ListDaemonsResponse
+	(*GatewayInformation)(nil),              // 14: dieter.gateway.v1.GatewayInformation
+	(*CompatibilityPolicy)(nil),             // 15: dieter.gateway.v1.CompatibilityPolicy
+	(*CompatibilityRequest)(nil),            // 16: dieter.gateway.v1.CompatibilityRequest
+	(*CompatibilityResponse)(nil),           // 17: dieter.gateway.v1.CompatibilityResponse
+	(*WatchDaemonsRequest)(nil),             // 18: dieter.gateway.v1.WatchDaemonsRequest
+	(*DaemonPresenceUpdate)(nil),            // 19: dieter.gateway.v1.DaemonPresenceUpdate
+	(*BeginDaemonEnrollmentRequest)(nil),    // 20: dieter.gateway.v1.BeginDaemonEnrollmentRequest
+	(*DaemonEnrollment)(nil),                // 21: dieter.gateway.v1.DaemonEnrollment
+	(*CompleteDaemonEnrollmentRequest)(nil), // 22: dieter.gateway.v1.CompleteDaemonEnrollmentRequest
+	(*UnenrollDaemonRequest)(nil),           // 23: dieter.gateway.v1.UnenrollDaemonRequest
+	(*DaemonRecoveryRef)(nil),               // 24: dieter.gateway.v1.DaemonRecoveryRef
+	(*DaemonRecoveryState)(nil),             // 25: dieter.gateway.v1.DaemonRecoveryState
+	(*RecoverDaemonRequest)(nil),            // 26: dieter.gateway.v1.RecoverDaemonRequest
+	(*DaemonCredential)(nil),                // 27: dieter.gateway.v1.DaemonCredential
+	(*RenameDaemonRequest)(nil),             // 28: dieter.gateway.v1.RenameDaemonRequest
+	(*ExchangeDaemonTokenRequest)(nil),      // 29: dieter.gateway.v1.ExchangeDaemonTokenRequest
+	(*DaemonAccessToken)(nil),               // 30: dieter.gateway.v1.DaemonAccessToken
+	(*DirectCandidate)(nil),                 // 31: dieter.gateway.v1.DirectCandidate
+	(*DaemonRoute)(nil),                     // 32: dieter.gateway.v1.DaemonRoute
+	(*RTCIceServer)(nil),                    // 33: dieter.gateway.v1.RTCIceServer
+	(*RTCConfiguration)(nil),                // 34: dieter.gateway.v1.RTCConfiguration
+	(*RelayLaneStatus)(nil),                 // 35: dieter.gateway.v1.RelayLaneStatus
+	(*DaemonLinkFrame)(nil),                 // 36: dieter.gateway.v1.DaemonLinkFrame
+	(*TunnelFrame)(nil),                     // 37: dieter.gateway.v1.TunnelFrame
+	(*DeviceDescriptor)(nil),                // 38: dieter.gateway.v1.DeviceDescriptor
+	(*DeviceRosterEntry)(nil),               // 39: dieter.gateway.v1.DeviceRosterEntry
+	(*DeviceRoster)(nil),                    // 40: dieter.gateway.v1.DeviceRoster
+	(*GetDeviceRosterRequest)(nil),          // 41: dieter.gateway.v1.GetDeviceRosterRequest
+	(*AppendDeviceRosterRequest)(nil),       // 42: dieter.gateway.v1.AppendDeviceRosterRequest
+	(*PostPairingRequestRequest)(nil),       // 43: dieter.gateway.v1.PostPairingRequestRequest
+	(*PairingRequest)(nil),                  // 44: dieter.gateway.v1.PairingRequest
+	(*ConfirmPairingRequestRequest)(nil),    // 45: dieter.gateway.v1.ConfirmPairingRequestRequest
+	(*ListPairingRequestsResponse)(nil),     // 46: dieter.gateway.v1.ListPairingRequestsResponse
+	(*PairingRequestRef)(nil),               // 47: dieter.gateway.v1.PairingRequestRef
+	(*ConnectorCodeRequest)(nil),            // 48: dieter.gateway.v1.ConnectorCodeRequest
+	(*ConnectorRequest)(nil),                // 49: dieter.gateway.v1.ConnectorRequest
+	(*ApproveConnectorRequestRequest)(nil),  // 50: dieter.gateway.v1.ApproveConnectorRequestRequest
+	(*ConnectorGrant)(nil),                  // 51: dieter.gateway.v1.ConnectorGrant
+	(*ListConnectorGrantsResponse)(nil),     // 52: dieter.gateway.v1.ListConnectorGrantsResponse
+	(*ConnectorGrantRef)(nil),               // 53: dieter.gateway.v1.ConnectorGrantRef
+	(*ConnectorRouting)(nil),                // 54: dieter.gateway.v1.ConnectorRouting
+	(*SetPushDeviceRequest)(nil),            // 55: dieter.gateway.v1.SetPushDeviceRequest
+	(*SetPushDeviceResponse)(nil),           // 56: dieter.gateway.v1.SetPushDeviceResponse
+	(*PushDestination)(nil),                 // 57: dieter.gateway.v1.PushDestination
+	(*SealedAttention)(nil),                 // 58: dieter.gateway.v1.SealedAttention
+	(*AttentionPresence)(nil),               // 59: dieter.gateway.v1.AttentionPresence
+	(*emptypb.Empty)(nil),                   // 60: google.protobuf.Empty
 }
 var file_dieter_gateway_v1_gateway_proto_depIdxs = []int32{
-	30, // 0: dieter.gateway.v1.Daemon.direct_candidates:type_name -> dieter.gateway.v1.DirectCandidate
-	11, // 1: dieter.gateway.v1.Daemon.remote_desktop:type_name -> dieter.gateway.v1.RemoteDesktopPresence
+	31, // 0: dieter.gateway.v1.Daemon.direct_candidates:type_name -> dieter.gateway.v1.DirectCandidate
+	12, // 1: dieter.gateway.v1.Daemon.remote_desktop:type_name -> dieter.gateway.v1.RemoteDesktopPresence
 	1,  // 2: dieter.gateway.v1.Daemon.compatibility:type_name -> dieter.gateway.v1.CompatibilityStatus
-	10, // 3: dieter.gateway.v1.ListDaemonsResponse.daemons:type_name -> dieter.gateway.v1.Daemon
-	13, // 4: dieter.gateway.v1.ListDaemonsResponse.gateway_information:type_name -> dieter.gateway.v1.GatewayInformation
-	14, // 5: dieter.gateway.v1.GatewayInformation.compatibility_policy:type_name -> dieter.gateway.v1.CompatibilityPolicy
+	11, // 3: dieter.gateway.v1.ListDaemonsResponse.daemons:type_name -> dieter.gateway.v1.Daemon
+	14, // 4: dieter.gateway.v1.ListDaemonsResponse.gateway_information:type_name -> dieter.gateway.v1.GatewayInformation
+	15, // 5: dieter.gateway.v1.GatewayInformation.compatibility_policy:type_name -> dieter.gateway.v1.CompatibilityPolicy
 	0,  // 6: dieter.gateway.v1.CompatibilityRequest.component:type_name -> dieter.gateway.v1.CompatibilityComponent
-	14, // 7: dieter.gateway.v1.CompatibilityResponse.policy:type_name -> dieter.gateway.v1.CompatibilityPolicy
+	15, // 7: dieter.gateway.v1.CompatibilityResponse.policy:type_name -> dieter.gateway.v1.CompatibilityPolicy
 	1,  // 8: dieter.gateway.v1.CompatibilityResponse.status:type_name -> dieter.gateway.v1.CompatibilityStatus
-	10, // 9: dieter.gateway.v1.DaemonPresenceUpdate.daemons:type_name -> dieter.gateway.v1.Daemon
-	13, // 10: dieter.gateway.v1.DaemonPresenceUpdate.gateway_information:type_name -> dieter.gateway.v1.GatewayInformation
-	30, // 11: dieter.gateway.v1.DaemonRoute.direct_candidates:type_name -> dieter.gateway.v1.DirectCandidate
-	34, // 12: dieter.gateway.v1.DaemonRoute.relay_lanes:type_name -> dieter.gateway.v1.RelayLaneStatus
-	32, // 13: dieter.gateway.v1.RTCConfiguration.ice_servers:type_name -> dieter.gateway.v1.RTCIceServer
+	11, // 9: dieter.gateway.v1.DaemonPresenceUpdate.daemons:type_name -> dieter.gateway.v1.Daemon
+	14, // 10: dieter.gateway.v1.DaemonPresenceUpdate.gateway_information:type_name -> dieter.gateway.v1.GatewayInformation
+	31, // 11: dieter.gateway.v1.DaemonRoute.direct_candidates:type_name -> dieter.gateway.v1.DirectCandidate
+	35, // 12: dieter.gateway.v1.DaemonRoute.relay_lanes:type_name -> dieter.gateway.v1.RelayLaneStatus
+	33, // 13: dieter.gateway.v1.RTCConfiguration.ice_servers:type_name -> dieter.gateway.v1.RTCIceServer
 	3,  // 14: dieter.gateway.v1.RelayLaneStatus.lane:type_name -> dieter.gateway.v1.RelayLane
 	2,  // 15: dieter.gateway.v1.DaemonLinkFrame.kind:type_name -> dieter.gateway.v1.DaemonLinkFrameKind
-	30, // 16: dieter.gateway.v1.DaemonLinkFrame.direct_candidates:type_name -> dieter.gateway.v1.DirectCandidate
-	11, // 17: dieter.gateway.v1.DaemonLinkFrame.remote_desktop:type_name -> dieter.gateway.v1.RemoteDesktopPresence
-	14, // 18: dieter.gateway.v1.DaemonLinkFrame.compatibility_policy:type_name -> dieter.gateway.v1.CompatibilityPolicy
+	31, // 16: dieter.gateway.v1.DaemonLinkFrame.direct_candidates:type_name -> dieter.gateway.v1.DirectCandidate
+	12, // 17: dieter.gateway.v1.DaemonLinkFrame.remote_desktop:type_name -> dieter.gateway.v1.RemoteDesktopPresence
+	15, // 18: dieter.gateway.v1.DaemonLinkFrame.compatibility_policy:type_name -> dieter.gateway.v1.CompatibilityPolicy
 	1,  // 19: dieter.gateway.v1.DaemonLinkFrame.compatibility:type_name -> dieter.gateway.v1.CompatibilityStatus
 	3,  // 20: dieter.gateway.v1.DaemonLinkFrame.lane:type_name -> dieter.gateway.v1.RelayLane
-	49, // 21: dieter.gateway.v1.DaemonLinkFrame.push_destinations:type_name -> dieter.gateway.v1.PushDestination
-	51, // 22: dieter.gateway.v1.DaemonLinkFrame.attention:type_name -> dieter.gateway.v1.AttentionPresence
-	4,  // 23: dieter.gateway.v1.TunnelFrame.kind:type_name -> dieter.gateway.v1.TunnelFrameKind
-	3,  // 24: dieter.gateway.v1.TunnelFrame.lane:type_name -> dieter.gateway.v1.RelayLane
-	5,  // 25: dieter.gateway.v1.DeviceDescriptor.kind:type_name -> dieter.gateway.v1.DeviceKind
-	6,  // 26: dieter.gateway.v1.DeviceDescriptor.algorithm:type_name -> dieter.gateway.v1.DeviceKeyAlgorithm
-	7,  // 27: dieter.gateway.v1.DeviceRosterEntry.operation:type_name -> dieter.gateway.v1.DeviceRosterOperation
-	37, // 28: dieter.gateway.v1.DeviceRosterEntry.device:type_name -> dieter.gateway.v1.DeviceDescriptor
-	38, // 29: dieter.gateway.v1.DeviceRoster.entries:type_name -> dieter.gateway.v1.DeviceRosterEntry
-	38, // 30: dieter.gateway.v1.AppendDeviceRosterRequest.entry:type_name -> dieter.gateway.v1.DeviceRosterEntry
-	37, // 31: dieter.gateway.v1.PostPairingRequestRequest.device:type_name -> dieter.gateway.v1.DeviceDescriptor
-	37, // 32: dieter.gateway.v1.PairingRequest.device:type_name -> dieter.gateway.v1.DeviceDescriptor
-	43, // 33: dieter.gateway.v1.ListPairingRequestsResponse.requests:type_name -> dieter.gateway.v1.PairingRequest
-	50, // 34: dieter.gateway.v1.AttentionPresence.alerts:type_name -> dieter.gateway.v1.SealedAttention
-	47, // 35: dieter.gateway.v1.GatewayService.SetPushDevice:input_type -> dieter.gateway.v1.SetPushDeviceRequest
-	15, // 36: dieter.gateway.v1.GatewayService.GetCompatibility:input_type -> dieter.gateway.v1.CompatibilityRequest
-	52, // 37: dieter.gateway.v1.GatewayService.GetAccount:input_type -> google.protobuf.Empty
-	52, // 38: dieter.gateway.v1.GatewayService.ListDaemons:input_type -> google.protobuf.Empty
-	17, // 39: dieter.gateway.v1.GatewayService.WatchDaemons:input_type -> dieter.gateway.v1.WatchDaemonsRequest
-	19, // 40: dieter.gateway.v1.GatewayService.BeginDaemonEnrollment:input_type -> dieter.gateway.v1.BeginDaemonEnrollmentRequest
-	21, // 41: dieter.gateway.v1.GatewayService.CompleteDaemonEnrollment:input_type -> dieter.gateway.v1.CompleteDaemonEnrollmentRequest
-	22, // 42: dieter.gateway.v1.GatewayService.UnenrollDaemon:input_type -> dieter.gateway.v1.UnenrollDaemonRequest
-	27, // 43: dieter.gateway.v1.GatewayService.RenameDaemon:input_type -> dieter.gateway.v1.RenameDaemonRequest
-	9,  // 44: dieter.gateway.v1.GatewayService.RevokeDaemon:input_type -> dieter.gateway.v1.DaemonRef
-	23, // 45: dieter.gateway.v1.GatewayService.InspectDaemonRecovery:input_type -> dieter.gateway.v1.DaemonRecoveryRef
-	25, // 46: dieter.gateway.v1.GatewayService.RecoverDaemon:input_type -> dieter.gateway.v1.RecoverDaemonRequest
-	28, // 47: dieter.gateway.v1.GatewayService.ExchangeDaemonToken:input_type -> dieter.gateway.v1.ExchangeDaemonTokenRequest
-	9,  // 48: dieter.gateway.v1.GatewayService.ResolveDaemonRoute:input_type -> dieter.gateway.v1.DaemonRef
-	9,  // 49: dieter.gateway.v1.GatewayService.GetRTCConfiguration:input_type -> dieter.gateway.v1.DaemonRef
-	40, // 50: dieter.gateway.v1.GatewayService.GetDeviceRoster:input_type -> dieter.gateway.v1.GetDeviceRosterRequest
-	40, // 51: dieter.gateway.v1.GatewayService.WatchDeviceRoster:input_type -> dieter.gateway.v1.GetDeviceRosterRequest
-	41, // 52: dieter.gateway.v1.GatewayService.AppendDeviceRoster:input_type -> dieter.gateway.v1.AppendDeviceRosterRequest
-	42, // 53: dieter.gateway.v1.GatewayService.PostPairingRequest:input_type -> dieter.gateway.v1.PostPairingRequestRequest
-	52, // 54: dieter.gateway.v1.GatewayService.ListPairingRequests:input_type -> google.protobuf.Empty
-	44, // 55: dieter.gateway.v1.GatewayService.ConfirmPairingRequest:input_type -> dieter.gateway.v1.ConfirmPairingRequestRequest
-	46, // 56: dieter.gateway.v1.GatewayService.DeletePairingRequest:input_type -> dieter.gateway.v1.PairingRequestRef
-	36, // 57: dieter.gateway.v1.RelayService.OpenTunnel:input_type -> dieter.gateway.v1.TunnelFrame
-	35, // 58: dieter.gateway.v1.DaemonLinkService.Connect:input_type -> dieter.gateway.v1.DaemonLinkFrame
-	48, // 59: dieter.gateway.v1.GatewayService.SetPushDevice:output_type -> dieter.gateway.v1.SetPushDeviceResponse
-	16, // 60: dieter.gateway.v1.GatewayService.GetCompatibility:output_type -> dieter.gateway.v1.CompatibilityResponse
-	8,  // 61: dieter.gateway.v1.GatewayService.GetAccount:output_type -> dieter.gateway.v1.Account
-	12, // 62: dieter.gateway.v1.GatewayService.ListDaemons:output_type -> dieter.gateway.v1.ListDaemonsResponse
-	18, // 63: dieter.gateway.v1.GatewayService.WatchDaemons:output_type -> dieter.gateway.v1.DaemonPresenceUpdate
-	20, // 64: dieter.gateway.v1.GatewayService.BeginDaemonEnrollment:output_type -> dieter.gateway.v1.DaemonEnrollment
-	26, // 65: dieter.gateway.v1.GatewayService.CompleteDaemonEnrollment:output_type -> dieter.gateway.v1.DaemonCredential
-	52, // 66: dieter.gateway.v1.GatewayService.UnenrollDaemon:output_type -> google.protobuf.Empty
-	10, // 67: dieter.gateway.v1.GatewayService.RenameDaemon:output_type -> dieter.gateway.v1.Daemon
-	52, // 68: dieter.gateway.v1.GatewayService.RevokeDaemon:output_type -> google.protobuf.Empty
-	24, // 69: dieter.gateway.v1.GatewayService.InspectDaemonRecovery:output_type -> dieter.gateway.v1.DaemonRecoveryState
-	26, // 70: dieter.gateway.v1.GatewayService.RecoverDaemon:output_type -> dieter.gateway.v1.DaemonCredential
-	29, // 71: dieter.gateway.v1.GatewayService.ExchangeDaemonToken:output_type -> dieter.gateway.v1.DaemonAccessToken
-	31, // 72: dieter.gateway.v1.GatewayService.ResolveDaemonRoute:output_type -> dieter.gateway.v1.DaemonRoute
-	33, // 73: dieter.gateway.v1.GatewayService.GetRTCConfiguration:output_type -> dieter.gateway.v1.RTCConfiguration
-	39, // 74: dieter.gateway.v1.GatewayService.GetDeviceRoster:output_type -> dieter.gateway.v1.DeviceRoster
-	39, // 75: dieter.gateway.v1.GatewayService.WatchDeviceRoster:output_type -> dieter.gateway.v1.DeviceRoster
-	39, // 76: dieter.gateway.v1.GatewayService.AppendDeviceRoster:output_type -> dieter.gateway.v1.DeviceRoster
-	43, // 77: dieter.gateway.v1.GatewayService.PostPairingRequest:output_type -> dieter.gateway.v1.PairingRequest
-	45, // 78: dieter.gateway.v1.GatewayService.ListPairingRequests:output_type -> dieter.gateway.v1.ListPairingRequestsResponse
-	43, // 79: dieter.gateway.v1.GatewayService.ConfirmPairingRequest:output_type -> dieter.gateway.v1.PairingRequest
-	52, // 80: dieter.gateway.v1.GatewayService.DeletePairingRequest:output_type -> google.protobuf.Empty
-	36, // 81: dieter.gateway.v1.RelayService.OpenTunnel:output_type -> dieter.gateway.v1.TunnelFrame
-	35, // 82: dieter.gateway.v1.DaemonLinkService.Connect:output_type -> dieter.gateway.v1.DaemonLinkFrame
-	59, // [59:83] is the sub-list for method output_type
-	35, // [35:59] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	57, // 21: dieter.gateway.v1.DaemonLinkFrame.push_destinations:type_name -> dieter.gateway.v1.PushDestination
+	59, // 22: dieter.gateway.v1.DaemonLinkFrame.attention:type_name -> dieter.gateway.v1.AttentionPresence
+	4,  // 23: dieter.gateway.v1.DaemonLinkFrame.tunnel_target:type_name -> dieter.gateway.v1.TunnelTarget
+	5,  // 24: dieter.gateway.v1.TunnelFrame.kind:type_name -> dieter.gateway.v1.TunnelFrameKind
+	3,  // 25: dieter.gateway.v1.TunnelFrame.lane:type_name -> dieter.gateway.v1.RelayLane
+	6,  // 26: dieter.gateway.v1.DeviceDescriptor.kind:type_name -> dieter.gateway.v1.DeviceKind
+	7,  // 27: dieter.gateway.v1.DeviceDescriptor.algorithm:type_name -> dieter.gateway.v1.DeviceKeyAlgorithm
+	8,  // 28: dieter.gateway.v1.DeviceRosterEntry.operation:type_name -> dieter.gateway.v1.DeviceRosterOperation
+	38, // 29: dieter.gateway.v1.DeviceRosterEntry.device:type_name -> dieter.gateway.v1.DeviceDescriptor
+	39, // 30: dieter.gateway.v1.DeviceRoster.entries:type_name -> dieter.gateway.v1.DeviceRosterEntry
+	39, // 31: dieter.gateway.v1.AppendDeviceRosterRequest.entry:type_name -> dieter.gateway.v1.DeviceRosterEntry
+	38, // 32: dieter.gateway.v1.PostPairingRequestRequest.device:type_name -> dieter.gateway.v1.DeviceDescriptor
+	38, // 33: dieter.gateway.v1.PairingRequest.device:type_name -> dieter.gateway.v1.DeviceDescriptor
+	44, // 34: dieter.gateway.v1.ListPairingRequestsResponse.requests:type_name -> dieter.gateway.v1.PairingRequest
+	51, // 35: dieter.gateway.v1.ListConnectorGrantsResponse.grants:type_name -> dieter.gateway.v1.ConnectorGrant
+	58, // 36: dieter.gateway.v1.AttentionPresence.alerts:type_name -> dieter.gateway.v1.SealedAttention
+	55, // 37: dieter.gateway.v1.GatewayService.SetPushDevice:input_type -> dieter.gateway.v1.SetPushDeviceRequest
+	16, // 38: dieter.gateway.v1.GatewayService.GetCompatibility:input_type -> dieter.gateway.v1.CompatibilityRequest
+	60, // 39: dieter.gateway.v1.GatewayService.GetAccount:input_type -> google.protobuf.Empty
+	60, // 40: dieter.gateway.v1.GatewayService.ListDaemons:input_type -> google.protobuf.Empty
+	18, // 41: dieter.gateway.v1.GatewayService.WatchDaemons:input_type -> dieter.gateway.v1.WatchDaemonsRequest
+	20, // 42: dieter.gateway.v1.GatewayService.BeginDaemonEnrollment:input_type -> dieter.gateway.v1.BeginDaemonEnrollmentRequest
+	22, // 43: dieter.gateway.v1.GatewayService.CompleteDaemonEnrollment:input_type -> dieter.gateway.v1.CompleteDaemonEnrollmentRequest
+	23, // 44: dieter.gateway.v1.GatewayService.UnenrollDaemon:input_type -> dieter.gateway.v1.UnenrollDaemonRequest
+	28, // 45: dieter.gateway.v1.GatewayService.RenameDaemon:input_type -> dieter.gateway.v1.RenameDaemonRequest
+	10, // 46: dieter.gateway.v1.GatewayService.RevokeDaemon:input_type -> dieter.gateway.v1.DaemonRef
+	24, // 47: dieter.gateway.v1.GatewayService.InspectDaemonRecovery:input_type -> dieter.gateway.v1.DaemonRecoveryRef
+	26, // 48: dieter.gateway.v1.GatewayService.RecoverDaemon:input_type -> dieter.gateway.v1.RecoverDaemonRequest
+	29, // 49: dieter.gateway.v1.GatewayService.ExchangeDaemonToken:input_type -> dieter.gateway.v1.ExchangeDaemonTokenRequest
+	10, // 50: dieter.gateway.v1.GatewayService.ResolveDaemonRoute:input_type -> dieter.gateway.v1.DaemonRef
+	10, // 51: dieter.gateway.v1.GatewayService.GetRTCConfiguration:input_type -> dieter.gateway.v1.DaemonRef
+	41, // 52: dieter.gateway.v1.GatewayService.GetDeviceRoster:input_type -> dieter.gateway.v1.GetDeviceRosterRequest
+	41, // 53: dieter.gateway.v1.GatewayService.WatchDeviceRoster:input_type -> dieter.gateway.v1.GetDeviceRosterRequest
+	42, // 54: dieter.gateway.v1.GatewayService.AppendDeviceRoster:input_type -> dieter.gateway.v1.AppendDeviceRosterRequest
+	43, // 55: dieter.gateway.v1.GatewayService.PostPairingRequest:input_type -> dieter.gateway.v1.PostPairingRequestRequest
+	60, // 56: dieter.gateway.v1.GatewayService.ListPairingRequests:input_type -> google.protobuf.Empty
+	45, // 57: dieter.gateway.v1.GatewayService.ConfirmPairingRequest:input_type -> dieter.gateway.v1.ConfirmPairingRequestRequest
+	47, // 58: dieter.gateway.v1.GatewayService.DeletePairingRequest:input_type -> dieter.gateway.v1.PairingRequestRef
+	48, // 59: dieter.gateway.v1.GatewayService.ReviewConnectorRequest:input_type -> dieter.gateway.v1.ConnectorCodeRequest
+	50, // 60: dieter.gateway.v1.GatewayService.ApproveConnectorRequest:input_type -> dieter.gateway.v1.ApproveConnectorRequestRequest
+	60, // 61: dieter.gateway.v1.GatewayService.ListConnectorGrants:input_type -> google.protobuf.Empty
+	53, // 62: dieter.gateway.v1.GatewayService.RevokeConnectorGrant:input_type -> dieter.gateway.v1.ConnectorGrantRef
+	60, // 63: dieter.gateway.v1.GatewayService.GetConnectorRouting:input_type -> google.protobuf.Empty
+	54, // 64: dieter.gateway.v1.GatewayService.SetConnectorRouting:input_type -> dieter.gateway.v1.ConnectorRouting
+	37, // 65: dieter.gateway.v1.RelayService.OpenTunnel:input_type -> dieter.gateway.v1.TunnelFrame
+	36, // 66: dieter.gateway.v1.DaemonLinkService.Connect:input_type -> dieter.gateway.v1.DaemonLinkFrame
+	56, // 67: dieter.gateway.v1.GatewayService.SetPushDevice:output_type -> dieter.gateway.v1.SetPushDeviceResponse
+	17, // 68: dieter.gateway.v1.GatewayService.GetCompatibility:output_type -> dieter.gateway.v1.CompatibilityResponse
+	9,  // 69: dieter.gateway.v1.GatewayService.GetAccount:output_type -> dieter.gateway.v1.Account
+	13, // 70: dieter.gateway.v1.GatewayService.ListDaemons:output_type -> dieter.gateway.v1.ListDaemonsResponse
+	19, // 71: dieter.gateway.v1.GatewayService.WatchDaemons:output_type -> dieter.gateway.v1.DaemonPresenceUpdate
+	21, // 72: dieter.gateway.v1.GatewayService.BeginDaemonEnrollment:output_type -> dieter.gateway.v1.DaemonEnrollment
+	27, // 73: dieter.gateway.v1.GatewayService.CompleteDaemonEnrollment:output_type -> dieter.gateway.v1.DaemonCredential
+	60, // 74: dieter.gateway.v1.GatewayService.UnenrollDaemon:output_type -> google.protobuf.Empty
+	11, // 75: dieter.gateway.v1.GatewayService.RenameDaemon:output_type -> dieter.gateway.v1.Daemon
+	60, // 76: dieter.gateway.v1.GatewayService.RevokeDaemon:output_type -> google.protobuf.Empty
+	25, // 77: dieter.gateway.v1.GatewayService.InspectDaemonRecovery:output_type -> dieter.gateway.v1.DaemonRecoveryState
+	27, // 78: dieter.gateway.v1.GatewayService.RecoverDaemon:output_type -> dieter.gateway.v1.DaemonCredential
+	30, // 79: dieter.gateway.v1.GatewayService.ExchangeDaemonToken:output_type -> dieter.gateway.v1.DaemonAccessToken
+	32, // 80: dieter.gateway.v1.GatewayService.ResolveDaemonRoute:output_type -> dieter.gateway.v1.DaemonRoute
+	34, // 81: dieter.gateway.v1.GatewayService.GetRTCConfiguration:output_type -> dieter.gateway.v1.RTCConfiguration
+	40, // 82: dieter.gateway.v1.GatewayService.GetDeviceRoster:output_type -> dieter.gateway.v1.DeviceRoster
+	40, // 83: dieter.gateway.v1.GatewayService.WatchDeviceRoster:output_type -> dieter.gateway.v1.DeviceRoster
+	40, // 84: dieter.gateway.v1.GatewayService.AppendDeviceRoster:output_type -> dieter.gateway.v1.DeviceRoster
+	44, // 85: dieter.gateway.v1.GatewayService.PostPairingRequest:output_type -> dieter.gateway.v1.PairingRequest
+	46, // 86: dieter.gateway.v1.GatewayService.ListPairingRequests:output_type -> dieter.gateway.v1.ListPairingRequestsResponse
+	44, // 87: dieter.gateway.v1.GatewayService.ConfirmPairingRequest:output_type -> dieter.gateway.v1.PairingRequest
+	60, // 88: dieter.gateway.v1.GatewayService.DeletePairingRequest:output_type -> google.protobuf.Empty
+	49, // 89: dieter.gateway.v1.GatewayService.ReviewConnectorRequest:output_type -> dieter.gateway.v1.ConnectorRequest
+	51, // 90: dieter.gateway.v1.GatewayService.ApproveConnectorRequest:output_type -> dieter.gateway.v1.ConnectorGrant
+	52, // 91: dieter.gateway.v1.GatewayService.ListConnectorGrants:output_type -> dieter.gateway.v1.ListConnectorGrantsResponse
+	60, // 92: dieter.gateway.v1.GatewayService.RevokeConnectorGrant:output_type -> google.protobuf.Empty
+	54, // 93: dieter.gateway.v1.GatewayService.GetConnectorRouting:output_type -> dieter.gateway.v1.ConnectorRouting
+	54, // 94: dieter.gateway.v1.GatewayService.SetConnectorRouting:output_type -> dieter.gateway.v1.ConnectorRouting
+	37, // 95: dieter.gateway.v1.RelayService.OpenTunnel:output_type -> dieter.gateway.v1.TunnelFrame
+	36, // 96: dieter.gateway.v1.DaemonLinkService.Connect:output_type -> dieter.gateway.v1.DaemonLinkFrame
+	67, // [67:97] is the sub-list for method output_type
+	37, // [37:67] is the sub-list for method input_type
+	37, // [37:37] is the sub-list for extension type_name
+	37, // [37:37] is the sub-list for extension extendee
+	0,  // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_dieter_gateway_v1_gateway_proto_init() }
@@ -4068,8 +4651,8 @@ func file_dieter_gateway_v1_gateway_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dieter_gateway_v1_gateway_proto_rawDesc), len(file_dieter_gateway_v1_gateway_proto_rawDesc)),
-			NumEnums:      8,
-			NumMessages:   44,
+			NumEnums:      9,
+			NumMessages:   51,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

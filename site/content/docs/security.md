@@ -117,7 +117,7 @@ fill a pool that every machine and client shares.
 | Location      | Stored data                                                                                                                                                                                                                                                                                    |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Daemon        | Checkouts and local execution state; transcripts, files, schedules; shared metadata replicas, provider accounts and their usage among them; the trusted device list; encrypted vault replica and this machine's vault member key; this machine's provider logins and other harness credentials |
-| Gateway       | Account sessions, daemon identities, presence, routes, revocation metadata, the signed device roster, and pairing requests for up to 15 minutes                                                                                                                                                |
+| Gateway       | Account sessions, daemon identities, presence, routes, revocation metadata, the signed device roster, and pairing requests for up to 15 minutes; with connectors on, connector grants and token digests                                                                                        |
 | Native client | Session credential, device key, the trusted device list, caches, drafts, and pending commands appropriate to that platform                                                                                                                                                                     |
 
 The gateway **does not store** repositories, transcripts, project files,
@@ -134,6 +134,9 @@ It still sees metadata:
 - whether a machine can share its screen;
 - when relay tunnels open and close, and how many bytes they carry;
 - client IP addresses and TURN allocations.
+
+[Connector](#mcp-connectors) calls are the exception: the gateway sees their
+commands and output.
 
 A gateway can refuse service, and it can withhold changes to the device list
 from some devices until they talk to each other. None of this protects a
@@ -213,6 +216,36 @@ Read-subscription retries do not restart agents or processes.
 Neither removal nor unenrollment signs a machine out of its
 [provider accounts](/docs/providers/#sign-out-and-remove). Sign it out first,
 or end those sessions in your Claude and ChatGPT account settings.
+
+## MCP connectors
+
+A [connector](/docs/connectors/) lets an AI app such as Claude or ChatGPT run
+the `dieter` CLI as you on one of your online machines. It has no scopes: a
+connected app can do everything your terminal can, including starting agent
+turns, writing files, opening terminals and reading the vault. The app's model
+chooses the commands, so content it reads (a web page, a file) can steer it
+through prompt injection. Connect only apps whose tool calls you watch, and
+revoke the ones you no longer use.
+
+- **Connecting** needs a GitHub sign-in of your account and the approval code
+  typed into `dieter connector approve` on one of your machines. Approve only a
+  code from a connection you started; `dieter connector review CODE` shows the
+  app and GitHub account first. Agent turns cannot approve or manage
+  connectors.
+- **The grant is signed** by the approving machine's device key. Every machine
+  checks it against your device roster on each call, so a gateway cannot create
+  a connector on its own. Removing the approving machine ends the connector.
+- **The gateway sees connector traffic.** The app's TLS connection ends at the
+  gateway, which forwards each call over the machine's authenticated link. It
+  stores only digests of the tokens.
+- **Tokens** last an hour; refresh tokens rotate on every use and expire after
+  30 days unused. A reused authorization code, or a refresh token reused more
+  than a minute after its first use, revokes the whole connection. `dieter connector revoke ID` ends it at once.
+- **On the machine** each call runs the machine's own `dieter` binary with its
+  `DIETER_HOME`, and is logged in `DIETER_HOME/connectors/audit.ndjson`.
+  `DIETER_CONNECTORS=0` keeps a machine out of connector calls.
+
+Connectors exist only on gateways that turn them on (`DIETER_MCP_ENABLED=1`).
 
 ## Native sessions and device keys
 

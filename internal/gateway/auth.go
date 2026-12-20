@@ -49,6 +49,7 @@ type Principal struct {
 	GitHubID    int64
 	Login       string
 	SessionHash string // Native sessions only; machine proofs cannot register a phone.
+	DaemonID    string // Machine proofs only: the daemon that signed the proof.
 }
 
 type Auth struct {
@@ -59,6 +60,10 @@ type Auth struct {
 	rateMu  sync.Mutex
 	rates   map[string][]time.Time
 	streams streamBudget
+	// metadataClient fetches connector client metadata documents.
+	metadataClient *http.Client
+	cimd           clientMetadataCache
+	connectors     connectorLimits
 }
 
 // Authenticated streams are bounded per account, so one account's clients and
@@ -125,7 +130,12 @@ func NewAuth(config Config, store *Store, logger *slog.Logger) *Auth {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Auth{config: config, store: store, client: &http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, log: logger, rates: map[string][]time.Time{}}
+	noRedirects := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &Auth{
+		config: config, store: store, log: logger, rates: map[string][]time.Time{},
+		client:         &http.Client{Timeout: 12 * time.Second, CheckRedirect: noRedirects},
+		metadataClient: &http.Client{Timeout: clientMetadataTimeout, CheckRedirect: noRedirects},
+	}
 }
 
 func (a *Auth) RegisterHTTP(mux *http.ServeMux) {
@@ -136,6 +146,9 @@ func (a *Auth) RegisterHTTP(mux *http.ServeMux) {
 	mux.HandleFunc("POST /auth/native/approve", a.approveNativeSignIn)
 	mux.HandleFunc("POST /auth/native/exchange", a.nativeExchange)
 	mux.HandleFunc("POST /auth/native/revoke", a.nativeRevoke)
+	if a.config.MCPEnabled {
+		a.registerConnectorHTTP(mux)
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) })
 }
 
@@ -389,7 +402,7 @@ func (a *Auth) AuthenticateBearer(raw string) (Principal, bool) {
 		if _, err = linkauth.VerifyPeer(public, raw, a.config.IdentityOrigin(), record.Generation, time.Now()); err != nil {
 			return Principal{}, false
 		}
-		return Principal{GitHubID: record.GitHubID, Login: record.Login}, true
+		return Principal{GitHubID: record.GitHubID, Login: record.Login, DaemonID: record.ID}, true
 	}
 	digest := a.digest(raw)
 	state, err := a.store.AuthState()
@@ -517,12 +530,19 @@ func (a *Auth) start(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "a native callback or daemon enrollment is required", http.StatusBadRequest)
 		return
 	}
+	a.redirectToGitHub(w, r, pending)
+}
+
+// redirectToGitHub seals a sign-in attempt into the browser and sends it to
+// GitHub. The callback continues the attempt.
+func (a *Auth) redirectToGitHub(w http.ResponseWriter, r *http.Request, pending oauthPending) {
 	sealed, err := a.sealPending(pending)
 	if err != nil {
 		http.Error(w, "authentication unavailable", http.StatusInternalServerError)
 		return
 	}
 	http.SetCookie(w, secureCookie(oauthCookie, sealed, 10*time.Minute))
+	state, verifier := pending.State, pending.Verifier
 	digest := sha256.Sum256([]byte(verifier))
 	query := url.Values{
 		"client_id": {a.config.GitHubClientID}, "redirect_uri": {a.callbackURL()}, "state": {state},
@@ -572,6 +592,10 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	if pending.EnrollmentID != "" {
 		a.confirmEnrollment(w, pending, user.ID, user.Login)
+		return
+	}
+	if pending.Connector != nil {
+		a.startConnectorApproval(w, r, *pending.Connector, user.ID, user.Login)
 		return
 	}
 	a.confirmNativeSignIn(w, pending, user.ID, user.Login)

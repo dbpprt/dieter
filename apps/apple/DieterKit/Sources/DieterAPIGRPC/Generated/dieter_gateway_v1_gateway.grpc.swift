@@ -307,6 +307,84 @@ public enum Dieter_Gateway_V1_GatewayService: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "ReviewConnectorRequest" metadata.
+        public enum ReviewConnectorRequest: Sendable {
+            /// Request type for "ReviewConnectorRequest".
+            public typealias Input = Dieter_Gateway_V1_ConnectorCodeRequest
+            /// Response type for "ReviewConnectorRequest".
+            public typealias Output = Dieter_Gateway_V1_ConnectorRequest
+            /// Descriptor for "ReviewConnectorRequest".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "dieter.gateway.v1.GatewayService"),
+                method: "ReviewConnectorRequest",
+                type: .unary
+            )
+        }
+        /// Namespace for "ApproveConnectorRequest" metadata.
+        public enum ApproveConnectorRequest: Sendable {
+            /// Request type for "ApproveConnectorRequest".
+            public typealias Input = Dieter_Gateway_V1_ApproveConnectorRequestRequest
+            /// Response type for "ApproveConnectorRequest".
+            public typealias Output = Dieter_Gateway_V1_ConnectorGrant
+            /// Descriptor for "ApproveConnectorRequest".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "dieter.gateway.v1.GatewayService"),
+                method: "ApproveConnectorRequest",
+                type: .unary
+            )
+        }
+        /// Namespace for "ListConnectorGrants" metadata.
+        public enum ListConnectorGrants: Sendable {
+            /// Request type for "ListConnectorGrants".
+            public typealias Input = SwiftProtobuf.Google_Protobuf_Empty
+            /// Response type for "ListConnectorGrants".
+            public typealias Output = Dieter_Gateway_V1_ListConnectorGrantsResponse
+            /// Descriptor for "ListConnectorGrants".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "dieter.gateway.v1.GatewayService"),
+                method: "ListConnectorGrants",
+                type: .unary
+            )
+        }
+        /// Namespace for "RevokeConnectorGrant" metadata.
+        public enum RevokeConnectorGrant: Sendable {
+            /// Request type for "RevokeConnectorGrant".
+            public typealias Input = Dieter_Gateway_V1_ConnectorGrantRef
+            /// Response type for "RevokeConnectorGrant".
+            public typealias Output = SwiftProtobuf.Google_Protobuf_Empty
+            /// Descriptor for "RevokeConnectorGrant".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "dieter.gateway.v1.GatewayService"),
+                method: "RevokeConnectorGrant",
+                type: .unary
+            )
+        }
+        /// Namespace for "GetConnectorRouting" metadata.
+        public enum GetConnectorRouting: Sendable {
+            /// Request type for "GetConnectorRouting".
+            public typealias Input = SwiftProtobuf.Google_Protobuf_Empty
+            /// Response type for "GetConnectorRouting".
+            public typealias Output = Dieter_Gateway_V1_ConnectorRouting
+            /// Descriptor for "GetConnectorRouting".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "dieter.gateway.v1.GatewayService"),
+                method: "GetConnectorRouting",
+                type: .unary
+            )
+        }
+        /// Namespace for "SetConnectorRouting" metadata.
+        public enum SetConnectorRouting: Sendable {
+            /// Request type for "SetConnectorRouting".
+            public typealias Input = Dieter_Gateway_V1_ConnectorRouting
+            /// Response type for "SetConnectorRouting".
+            public typealias Output = Dieter_Gateway_V1_ConnectorRouting
+            /// Descriptor for "SetConnectorRouting".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "dieter.gateway.v1.GatewayService"),
+                method: "SetConnectorRouting",
+                type: .unary
+            )
+        }
         /// Descriptors for all methods in the "dieter.gateway.v1.GatewayService" service.
         public static let descriptors: [GRPCCore.MethodDescriptor] = [
             SetPushDevice.descriptor,
@@ -330,7 +408,13 @@ public enum Dieter_Gateway_V1_GatewayService: Sendable {
             PostPairingRequest.descriptor,
             ListPairingRequests.descriptor,
             ConfirmPairingRequest.descriptor,
-            DeletePairingRequest.descriptor
+            DeletePairingRequest.descriptor,
+            ReviewConnectorRequest.descriptor,
+            ApproveConnectorRequest.descriptor,
+            ListConnectorGrants.descriptor,
+            RevokeConnectorGrant.descriptor,
+            GetConnectorRouting.descriptor,
+            SetConnectorRouting.descriptor
         ]
     }
 }
@@ -816,6 +900,130 @@ extension Dieter_Gateway_V1_GatewayService {
             deserializer: some GRPCCore.MessageDeserializer<SwiftProtobuf.Google_Protobuf_Empty>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<SwiftProtobuf.Google_Protobuf_Empty>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "ReviewConnectorRequest" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Connectors: AI apps (ChatGPT, Claude) that reach the account through the
+        /// > gateway's OAuth server and MCP endpoint. A person starts a connector
+        /// > request in the browser; only an enrolled daemon (by its key-possession
+        /// > proof) may review or approve it, and the approval carries a grant
+        /// > statement that daemon signed, which every daemon verifies itself. A
+        /// > session or a daemon may list grants, revoke them and set the order in
+        /// > which daemons serve connector calls.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Dieter_Gateway_V1_ConnectorCodeRequest` message.
+        ///   - serializer: A serializer for `Dieter_Gateway_V1_ConnectorCodeRequest` messages.
+        ///   - deserializer: A deserializer for `Dieter_Gateway_V1_ConnectorRequest` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func reviewConnectorRequest<Result>(
+            request: GRPCCore.ClientRequest<Dieter_Gateway_V1_ConnectorCodeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Dieter_Gateway_V1_ConnectorCodeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Dieter_Gateway_V1_ConnectorRequest>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorRequest>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "ApproveConnectorRequest" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Dieter_Gateway_V1_ApproveConnectorRequestRequest` message.
+        ///   - serializer: A serializer for `Dieter_Gateway_V1_ApproveConnectorRequestRequest` messages.
+        ///   - deserializer: A deserializer for `Dieter_Gateway_V1_ConnectorGrant` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func approveConnectorRequest<Result>(
+            request: GRPCCore.ClientRequest<Dieter_Gateway_V1_ApproveConnectorRequestRequest>,
+            serializer: some GRPCCore.MessageSerializer<Dieter_Gateway_V1_ApproveConnectorRequestRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Dieter_Gateway_V1_ConnectorGrant>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorGrant>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "ListConnectorGrants" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `SwiftProtobuf.Google_Protobuf_Empty` message.
+        ///   - serializer: A serializer for `SwiftProtobuf.Google_Protobuf_Empty` messages.
+        ///   - deserializer: A deserializer for `Dieter_Gateway_V1_ListConnectorGrantsResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func listConnectorGrants<Result>(
+            request: GRPCCore.ClientRequest<SwiftProtobuf.Google_Protobuf_Empty>,
+            serializer: some GRPCCore.MessageSerializer<SwiftProtobuf.Google_Protobuf_Empty>,
+            deserializer: some GRPCCore.MessageDeserializer<Dieter_Gateway_V1_ListConnectorGrantsResponse>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ListConnectorGrantsResponse>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "RevokeConnectorGrant" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Dieter_Gateway_V1_ConnectorGrantRef` message.
+        ///   - serializer: A serializer for `Dieter_Gateway_V1_ConnectorGrantRef` messages.
+        ///   - deserializer: A deserializer for `SwiftProtobuf.Google_Protobuf_Empty` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func revokeConnectorGrant<Result>(
+            request: GRPCCore.ClientRequest<Dieter_Gateway_V1_ConnectorGrantRef>,
+            serializer: some GRPCCore.MessageSerializer<Dieter_Gateway_V1_ConnectorGrantRef>,
+            deserializer: some GRPCCore.MessageDeserializer<SwiftProtobuf.Google_Protobuf_Empty>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<SwiftProtobuf.Google_Protobuf_Empty>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "GetConnectorRouting" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `SwiftProtobuf.Google_Protobuf_Empty` message.
+        ///   - serializer: A serializer for `SwiftProtobuf.Google_Protobuf_Empty` messages.
+        ///   - deserializer: A deserializer for `Dieter_Gateway_V1_ConnectorRouting` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func getConnectorRouting<Result>(
+            request: GRPCCore.ClientRequest<SwiftProtobuf.Google_Protobuf_Empty>,
+            serializer: some GRPCCore.MessageSerializer<SwiftProtobuf.Google_Protobuf_Empty>,
+            deserializer: some GRPCCore.MessageDeserializer<Dieter_Gateway_V1_ConnectorRouting>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorRouting>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "SetConnectorRouting" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Dieter_Gateway_V1_ConnectorRouting` message.
+        ///   - serializer: A serializer for `Dieter_Gateway_V1_ConnectorRouting` messages.
+        ///   - deserializer: A deserializer for `Dieter_Gateway_V1_ConnectorRouting` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func setConnectorRouting<Result>(
+            request: GRPCCore.ClientRequest<Dieter_Gateway_V1_ConnectorRouting>,
+            serializer: some GRPCCore.MessageSerializer<Dieter_Gateway_V1_ConnectorRouting>,
+            deserializer: some GRPCCore.MessageDeserializer<Dieter_Gateway_V1_ConnectorRouting>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorRouting>) async throws -> Result
         ) async throws -> Result where Result: Sendable
     }
 
@@ -1540,6 +1748,196 @@ extension Dieter_Gateway_V1_GatewayService {
                 onResponse: handleResponse
             )
         }
+
+        /// Call the "ReviewConnectorRequest" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > Connectors: AI apps (ChatGPT, Claude) that reach the account through the
+        /// > gateway's OAuth server and MCP endpoint. A person starts a connector
+        /// > request in the browser; only an enrolled daemon (by its key-possession
+        /// > proof) may review or approve it, and the approval carries a grant
+        /// > statement that daemon signed, which every daemon verifies itself. A
+        /// > session or a daemon may list grants, revoke them and set the order in
+        /// > which daemons serve connector calls.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Dieter_Gateway_V1_ConnectorCodeRequest` message.
+        ///   - serializer: A serializer for `Dieter_Gateway_V1_ConnectorCodeRequest` messages.
+        ///   - deserializer: A deserializer for `Dieter_Gateway_V1_ConnectorRequest` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func reviewConnectorRequest<Result>(
+            request: GRPCCore.ClientRequest<Dieter_Gateway_V1_ConnectorCodeRequest>,
+            serializer: some GRPCCore.MessageSerializer<Dieter_Gateway_V1_ConnectorCodeRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Dieter_Gateway_V1_ConnectorRequest>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorRequest>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Dieter_Gateway_V1_GatewayService.Method.ReviewConnectorRequest.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "ApproveConnectorRequest" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Dieter_Gateway_V1_ApproveConnectorRequestRequest` message.
+        ///   - serializer: A serializer for `Dieter_Gateway_V1_ApproveConnectorRequestRequest` messages.
+        ///   - deserializer: A deserializer for `Dieter_Gateway_V1_ConnectorGrant` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func approveConnectorRequest<Result>(
+            request: GRPCCore.ClientRequest<Dieter_Gateway_V1_ApproveConnectorRequestRequest>,
+            serializer: some GRPCCore.MessageSerializer<Dieter_Gateway_V1_ApproveConnectorRequestRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Dieter_Gateway_V1_ConnectorGrant>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorGrant>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Dieter_Gateway_V1_GatewayService.Method.ApproveConnectorRequest.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "ListConnectorGrants" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `SwiftProtobuf.Google_Protobuf_Empty` message.
+        ///   - serializer: A serializer for `SwiftProtobuf.Google_Protobuf_Empty` messages.
+        ///   - deserializer: A deserializer for `Dieter_Gateway_V1_ListConnectorGrantsResponse` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func listConnectorGrants<Result>(
+            request: GRPCCore.ClientRequest<SwiftProtobuf.Google_Protobuf_Empty>,
+            serializer: some GRPCCore.MessageSerializer<SwiftProtobuf.Google_Protobuf_Empty>,
+            deserializer: some GRPCCore.MessageDeserializer<Dieter_Gateway_V1_ListConnectorGrantsResponse>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ListConnectorGrantsResponse>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Dieter_Gateway_V1_GatewayService.Method.ListConnectorGrants.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "RevokeConnectorGrant" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Dieter_Gateway_V1_ConnectorGrantRef` message.
+        ///   - serializer: A serializer for `Dieter_Gateway_V1_ConnectorGrantRef` messages.
+        ///   - deserializer: A deserializer for `SwiftProtobuf.Google_Protobuf_Empty` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func revokeConnectorGrant<Result>(
+            request: GRPCCore.ClientRequest<Dieter_Gateway_V1_ConnectorGrantRef>,
+            serializer: some GRPCCore.MessageSerializer<Dieter_Gateway_V1_ConnectorGrantRef>,
+            deserializer: some GRPCCore.MessageDeserializer<SwiftProtobuf.Google_Protobuf_Empty>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<SwiftProtobuf.Google_Protobuf_Empty>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Dieter_Gateway_V1_GatewayService.Method.RevokeConnectorGrant.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "GetConnectorRouting" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `SwiftProtobuf.Google_Protobuf_Empty` message.
+        ///   - serializer: A serializer for `SwiftProtobuf.Google_Protobuf_Empty` messages.
+        ///   - deserializer: A deserializer for `Dieter_Gateway_V1_ConnectorRouting` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func getConnectorRouting<Result>(
+            request: GRPCCore.ClientRequest<SwiftProtobuf.Google_Protobuf_Empty>,
+            serializer: some GRPCCore.MessageSerializer<SwiftProtobuf.Google_Protobuf_Empty>,
+            deserializer: some GRPCCore.MessageDeserializer<Dieter_Gateway_V1_ConnectorRouting>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorRouting>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Dieter_Gateway_V1_GatewayService.Method.GetConnectorRouting.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "SetConnectorRouting" method.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Dieter_Gateway_V1_ConnectorRouting` message.
+        ///   - serializer: A serializer for `Dieter_Gateway_V1_ConnectorRouting` messages.
+        ///   - deserializer: A deserializer for `Dieter_Gateway_V1_ConnectorRouting` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func setConnectorRouting<Result>(
+            request: GRPCCore.ClientRequest<Dieter_Gateway_V1_ConnectorRouting>,
+            serializer: some GRPCCore.MessageSerializer<Dieter_Gateway_V1_ConnectorRouting>,
+            deserializer: some GRPCCore.MessageDeserializer<Dieter_Gateway_V1_ConnectorRouting>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorRouting>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Dieter_Gateway_V1_GatewayService.Method.SetConnectorRouting.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
     }
 }
 
@@ -2129,6 +2527,166 @@ extension Dieter_Gateway_V1_GatewayService.ClientProtocol {
             request: request,
             serializer: GRPCProtobuf.ProtobufSerializer<Dieter_Gateway_V1_PairingRequestRef>(),
             deserializer: GRPCProtobuf.ProtobufDeserializer<SwiftProtobuf.Google_Protobuf_Empty>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "ReviewConnectorRequest" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Connectors: AI apps (ChatGPT, Claude) that reach the account through the
+    /// > gateway's OAuth server and MCP endpoint. A person starts a connector
+    /// > request in the browser; only an enrolled daemon (by its key-possession
+    /// > proof) may review or approve it, and the approval carries a grant
+    /// > statement that daemon signed, which every daemon verifies itself. A
+    /// > session or a daemon may list grants, revoke them and set the order in
+    /// > which daemons serve connector calls.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Dieter_Gateway_V1_ConnectorCodeRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func reviewConnectorRequest<Result>(
+        request: GRPCCore.ClientRequest<Dieter_Gateway_V1_ConnectorCodeRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorRequest>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.reviewConnectorRequest(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Dieter_Gateway_V1_ConnectorCodeRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Dieter_Gateway_V1_ConnectorRequest>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "ApproveConnectorRequest" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Dieter_Gateway_V1_ApproveConnectorRequestRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func approveConnectorRequest<Result>(
+        request: GRPCCore.ClientRequest<Dieter_Gateway_V1_ApproveConnectorRequestRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorGrant>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.approveConnectorRequest(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Dieter_Gateway_V1_ApproveConnectorRequestRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Dieter_Gateway_V1_ConnectorGrant>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "ListConnectorGrants" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `SwiftProtobuf.Google_Protobuf_Empty` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func listConnectorGrants<Result>(
+        request: GRPCCore.ClientRequest<SwiftProtobuf.Google_Protobuf_Empty>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ListConnectorGrantsResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.listConnectorGrants(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<SwiftProtobuf.Google_Protobuf_Empty>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Dieter_Gateway_V1_ListConnectorGrantsResponse>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "RevokeConnectorGrant" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Dieter_Gateway_V1_ConnectorGrantRef` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func revokeConnectorGrant<Result>(
+        request: GRPCCore.ClientRequest<Dieter_Gateway_V1_ConnectorGrantRef>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<SwiftProtobuf.Google_Protobuf_Empty>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.revokeConnectorGrant(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Dieter_Gateway_V1_ConnectorGrantRef>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<SwiftProtobuf.Google_Protobuf_Empty>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "GetConnectorRouting" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `SwiftProtobuf.Google_Protobuf_Empty` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func getConnectorRouting<Result>(
+        request: GRPCCore.ClientRequest<SwiftProtobuf.Google_Protobuf_Empty>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorRouting>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.getConnectorRouting(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<SwiftProtobuf.Google_Protobuf_Empty>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Dieter_Gateway_V1_ConnectorRouting>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "SetConnectorRouting" method.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Dieter_Gateway_V1_ConnectorRouting` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func setConnectorRouting<Result>(
+        request: GRPCCore.ClientRequest<Dieter_Gateway_V1_ConnectorRouting>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorRouting>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.setConnectorRouting(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Dieter_Gateway_V1_ConnectorRouting>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Dieter_Gateway_V1_ConnectorRouting>(),
             options: options,
             onResponse: handleResponse
         )
@@ -2808,6 +3366,190 @@ extension Dieter_Gateway_V1_GatewayService.ClientProtocol {
             metadata: metadata
         )
         return try await self.deletePairingRequest(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "ReviewConnectorRequest" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > Connectors: AI apps (ChatGPT, Claude) that reach the account through the
+    /// > gateway's OAuth server and MCP endpoint. A person starts a connector
+    /// > request in the browser; only an enrolled daemon (by its key-possession
+    /// > proof) may review or approve it, and the approval carries a grant
+    /// > statement that daemon signed, which every daemon verifies itself. A
+    /// > session or a daemon may list grants, revoke them and set the order in
+    /// > which daemons serve connector calls.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func reviewConnectorRequest<Result>(
+        _ message: Dieter_Gateway_V1_ConnectorCodeRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorRequest>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Dieter_Gateway_V1_ConnectorCodeRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.reviewConnectorRequest(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "ApproveConnectorRequest" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func approveConnectorRequest<Result>(
+        _ message: Dieter_Gateway_V1_ApproveConnectorRequestRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorGrant>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Dieter_Gateway_V1_ApproveConnectorRequestRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.approveConnectorRequest(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "ListConnectorGrants" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func listConnectorGrants<Result>(
+        _ message: SwiftProtobuf.Google_Protobuf_Empty,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ListConnectorGrantsResponse>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<SwiftProtobuf.Google_Protobuf_Empty>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.listConnectorGrants(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "RevokeConnectorGrant" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func revokeConnectorGrant<Result>(
+        _ message: Dieter_Gateway_V1_ConnectorGrantRef,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<SwiftProtobuf.Google_Protobuf_Empty>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Dieter_Gateway_V1_ConnectorGrantRef>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.revokeConnectorGrant(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "GetConnectorRouting" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func getConnectorRouting<Result>(
+        _ message: SwiftProtobuf.Google_Protobuf_Empty,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorRouting>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<SwiftProtobuf.Google_Protobuf_Empty>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.getConnectorRouting(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "SetConnectorRouting" method.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func setConnectorRouting<Result>(
+        _ message: Dieter_Gateway_V1_ConnectorRouting,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_Gateway_V1_ConnectorRouting>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Dieter_Gateway_V1_ConnectorRouting>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.setConnectorRouting(
             request: request,
             options: options,
             onResponse: handleResponse

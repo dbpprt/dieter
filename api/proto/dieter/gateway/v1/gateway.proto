@@ -58,6 +58,20 @@ service GatewayService {
   rpc ListPairingRequests(google.protobuf.Empty) returns (ListPairingRequestsResponse);
   rpc ConfirmPairingRequest(ConfirmPairingRequestRequest) returns (PairingRequest);
   rpc DeletePairingRequest(PairingRequestRef) returns (google.protobuf.Empty);
+
+  // Connectors: AI apps (ChatGPT, Claude) that reach the account through the
+  // gateway's OAuth server and MCP endpoint. A person starts a connector
+  // request in the browser; only an enrolled daemon (by its key-possession
+  // proof) may review or approve it, and the approval carries a grant
+  // statement that daemon signed, which every daemon verifies itself. A
+  // session or a daemon may list grants, revoke them and set the order in
+  // which daemons serve connector calls.
+  rpc ReviewConnectorRequest(ConnectorCodeRequest) returns (ConnectorRequest);
+  rpc ApproveConnectorRequest(ApproveConnectorRequestRequest) returns (ConnectorGrant);
+  rpc ListConnectorGrants(google.protobuf.Empty) returns (ListConnectorGrantsResponse);
+  rpc RevokeConnectorGrant(ConnectorGrantRef) returns (google.protobuf.Empty);
+  rpc GetConnectorRouting(google.protobuf.Empty) returns (ConnectorRouting);
+  rpc SetConnectorRouting(ConnectorRouting) returns (ConnectorRouting);
 }
 
 // RelayService carries the daemon API between a client and one daemon as an
@@ -357,6 +371,16 @@ message DaemonLinkFrame {
   string session_id = 29;
   repeated PushDestination push_destinations = 33;
   AttentionPresence attention = 34;
+  // TUNNEL_OPEN: where the daemon ends the tunnel.
+  TunnelTarget tunnel_target = 35;
+}
+
+enum TunnelTarget {
+  // The daemon's mutually authenticated TLS endpoint (relay tunnels).
+  TUNNEL_TARGET_DAEMON_API = 0;
+  // The daemon's in-process connector (MCP) handler, which serves one HTTP
+  // exchange from the gateway under a signed connector grant.
+  TUNNEL_TARGET_CONNECTOR = 1;
 }
 
 enum TunnelFrameKind {
@@ -489,6 +513,60 @@ message ListPairingRequestsResponse {
 
 message PairingRequestRef {
   string id = 1;
+}
+
+// A pending connector request, found by the code its consent page shows.
+message ConnectorCodeRequest {
+  string code = 1;
+}
+
+message ConnectorRequest {
+  string id = 1;
+  // The OAuth client_id: the URL of the AI app's client metadata document.
+  string client_id = 2;
+  // The host of client_id, which is what a person should check.
+  string client_host = 3;
+  // The self-declared client name from the metadata document.
+  string client_name = 4;
+  string redirect_uri = 5;
+  // The GitHub login that signed in on the consent page.
+  string login = 6;
+  string created_at = 7;
+  string expires_at = 8;
+}
+
+message ApproveConnectorRequestRequest {
+  string code = 1;
+  // The approving daemon's grant statement (JSON) and its Ed25519 signature
+  // with the daemon's roster key. Daemons verify both on every connector call.
+  bytes grant_statement = 2;
+  bytes grant_signature = 3;
+}
+
+message ConnectorGrant {
+  string id = 1;
+  string client_id = 2;
+  string client_host = 3;
+  string client_name = 4;
+  string approver_daemon_id = 5;
+  string login = 6;
+  string created_at = 7;
+  string last_used_at = 8;
+  string last_daemon_id = 9;
+}
+
+message ListConnectorGrantsResponse {
+  repeated ConnectorGrant grants = 1;
+}
+
+message ConnectorGrantRef {
+  string id = 1;
+}
+
+// The order in which online daemons serve connector calls. Empty: the daemon
+// connected longest serves.
+message ConnectorRouting {
+  repeated string daemon_ids = 1;
 }
 
 

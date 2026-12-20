@@ -552,6 +552,48 @@ conversations of a project did and lets later agent turns read it.
 - **At rest.** The index is a 0600 SQLite file in `DIETER_HOME`, readable by
   the daemon user like the transcripts it is derived from.
 
+### MCP connectors (AI apps)
+
+When a gateway runs with `DIETER_MCP_ENABLED=1`, AI apps such as Claude and
+ChatGPT can connect to an account and run the `dieter` CLI on its machines
+([ADR 0009](adr/0009-mcp-connectors.md)).
+
+- **What a connection can do.** Everything the operator's CLI can, on any
+  online machine of the account: start agent turns, write files, open
+  terminals, read the vault. There are no scopes. A model that a web page or
+  a file manipulates through prompt injection has that reach too; connect
+  only apps whose tool calls you review, and revoke connections you no longer
+  use (`dieter connector list`, `dieter connector revoke`).
+- **Who can connect.** Only clients whose metadata document lives on a
+  configured host (`DIETER_MCP_CLIENT_HOSTS`), only after a GitHub sign-in of
+  an allowed account, and only after someone types the code the consent page
+  shows into `dieter connector approve` on a trusted machine. Agent turns
+  cannot approve. An attacker who tricks a person into approving a code from
+  the attacker's own authorization gets that person's account: the page and
+  the command say to approve only a connection you started yourself, and
+  `dieter connector review CODE` shows the app and GitHub login first.
+- **The gateway sees connector traffic.** Unlike roster clients, an AI app
+  holds a bearer token and its TLS ends at the gateway, which forwards each
+  request to a daemon in plaintext over the daemon's authenticated link. A
+  compromised gateway can read connector traffic and replay any grant it
+  stores until the grant is revoked or its approving machine leaves the
+  roster. It cannot mint a grant: every daemon verifies, on every call, that
+  an active roster daemon signed the grant for this gateway
+  (`Trust.VerifyConnectorGrant`). Accounts without a connection are not
+  exposed.
+- **Tokens.** Access tokens live an hour; refresh tokens rotate, slide with
+  use and expire unused after `DIETER_MCP_REFRESH_TTL`. The gateway stores
+  only HMAC digests. A replayed authorization code, or a refresh token
+  replayed more than a minute after its first use, revokes every token issued
+  from it; within that minute a replay gets a sibling pair, so a thief racing
+  the app in that window is not detected. Codes are single-use, bound to the client,
+  redirect URI and PKCE challenge, and expire after a minute.
+- **On the machine.** The daemon serves connector tunnels in process, never on
+  a listener. The CLI runs as the operator with the daemon's `DIETER_HOME`
+  and no turn token, and every call is appended to
+  `DIETER_HOME/connectors/audit.ndjson`. `DIETER_CONNECTORS=0` keeps a
+  machine out of connector calls.
+
 ### Local attackers on a daemon host
 
 - Other local users, containers sharing the host network, and request-forgery

@@ -12,7 +12,9 @@ invariant, it is named; keep it passing rather than weakening it.
   card and standalone chat is one durable local harness conversation.
 - Dieter has no web UI. The public gateway root is intentionally 404; only
   OAuth completion pages, health and gateway gRPC (including relay tunnels)
-  exist.
+  exist, plus, when `DIETER_MCP_ENABLED=1`, the MCP connector endpoint
+  (`/mcp`), its OAuth metadata and `/oauth/*` pages
+  ([ADR 0009](adr/0009-mcp-connectors.md)).
 - All three native clients are presentation-only clients of the shared Kotlin
   core (`apps/kotlin/core`). Rules belong in the core, never in an app or the
   shared Compose UI.
@@ -128,7 +130,13 @@ invariant, it is named; keep it passing rather than weakening it.
   anything the gateway supplies ([ADR 0002](adr/0002-end-to-end-encryption.md)).
 - The relay is an opaque byte tunnel. The gateway must never decode, sign or
   terminate the calls inside it (`internal/gateway/relay.go`,
-  `internal/transport/relay`).
+  `internal/transport/relay`). The only exception is a connector tunnel
+  ([ADR 0009](adr/0009-mcp-connectors.md)): the gateway forwards an AI app's
+  MCP request as HTTP to a daemon's in-process connector server, and the
+  daemon runs it only with a grant that an active roster daemon signed
+  (`internal/security/connectorgrant`, `Trust.VerifyConnectorGrant`). Never
+  serve connector calls without verifying that grant, and never route
+  anything else to a connector tunnel.
 - Every roster entry after the genesis is signed by an active member, and every
   device verifies the chain itself (`internal/security/roster`, the Kotlin
   core's `trust` package). Devices pin the root and adopt only extensions; a
@@ -136,7 +144,8 @@ invariant, it is named; keep it passing rather than weakening it.
   roster only after the approver's pairing confirmation verifies. Never let the
   gateway add a device or decide membership.
 - The gateway stores only account sessions, daemon identities, presence, route
-  metadata, the signed device roster and short-lived pairing requests. Never
+  metadata, the signed device roster, short-lived pairing requests and, for
+  MCP connectors, signed grants, token digests and the machine order. Never
   put Dieter projects, transcripts, provider credentials, provider accounts or
   usage, raw provider responses or harness credentials on the gateway.
 - Dieter never reads, stores, refreshes, replicates or injects Claude.ai
@@ -164,6 +173,10 @@ invariant, it is named; keep it passing rather than weakening it.
 - Agent turns never change device trust: `TrustService` mutations refuse a turn
   token (`internal/api/trust.go`), and starting a roster or recovering with the
   recovery key runs only on the local route.
+- Agent turns never manage connectors: every `ConnectorService` call refuses
+  a turn token (`internal/api/connectors.go`), and a connector call runs the
+  CLI without one (`internal/host/connectors`). A connection is approved only
+  by typing its code on a trusted machine.
 - Agent turns never manage provider accounts: every `ProviderAccountService`
   mutation, sign-in, sign-out and Oh My Pi access included, refuses a turn
   token (`internal/api/provider_accounts.go`). Agents may list accounts and

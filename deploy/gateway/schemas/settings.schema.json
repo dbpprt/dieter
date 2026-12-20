@@ -25,6 +25,10 @@
     "limits"
   ],
   "properties": {
+    "mcpConnectors": {
+      "type": "boolean",
+      "description": "Serve MCP connectors (OAuth authorization server and /mcp) for AI apps; renders DIETER_MCP_ENABLED=1."
+    },
     "interfaceVersion": {
       "const": 1,
       "type": "integer"
@@ -50,16 +54,10 @@
       "minLength": 1
     },
     "topology": {
-      "enum": [
-        "single-ip",
-        "two-ip"
-      ]
+      "enum": ["single-ip", "two-ip"]
     },
     "tls": {
-      "enum": [
-        "existing",
-        "managed"
-      ]
+      "enum": ["existing", "managed"]
     },
     "acmeEmail": {
       "type": "string",
@@ -106,14 +104,7 @@
     "turn": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "minPort",
-        "maxPort",
-        "userQuota",
-        "totalQuota",
-        "maxBps",
-        "bpsCapacity"
-      ],
+      "required": ["minPort", "maxPort", "userQuota", "totalQuota", "maxBps", "bpsCapacity"],
       "properties": {
         "minPort": {
           "type": "integer",

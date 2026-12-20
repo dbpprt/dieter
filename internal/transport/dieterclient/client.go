@@ -30,6 +30,7 @@ type Client interface {
 	dieterv1.KVServiceClient
 	dieterv1.PeerServiceClient
 	dieterv1.TrustServiceClient
+	dieterv1.ConnectorServiceClient
 	dieterv1.ChannelServiceClient
 	dieterv1.MailServiceClient
 	dieterv1.FolderServiceClient
@@ -57,6 +58,7 @@ type client struct {
 	dieterv1.KVServiceClient
 	dieterv1.PeerServiceClient
 	dieterv1.TrustServiceClient
+	dieterv1.ConnectorServiceClient
 	dieterv1.ChannelServiceClient
 	dieterv1.MailServiceClient
 	dieterv1.FolderServiceClient
@@ -86,6 +88,7 @@ func New(conn grpc.ClientConnInterface) Client {
 		KVServiceClient:              dieterv1.NewKVServiceClient(conn),
 		PeerServiceClient:            dieterv1.NewPeerServiceClient(conn),
 		TrustServiceClient:           dieterv1.NewTrustServiceClient(conn),
+		ConnectorServiceClient:       dieterv1.NewConnectorServiceClient(conn),
 		ChannelServiceClient:         dieterv1.NewChannelServiceClient(conn),
 		MailServiceClient:            dieterv1.NewMailServiceClient(conn),
 		FolderServiceClient:          dieterv1.NewFolderServiceClient(conn),
@@ -115,6 +118,7 @@ type ConnectClient interface {
 	dieterv1connect.KVServiceClient
 	dieterv1connect.PeerServiceClient
 	dieterv1connect.TrustServiceClient
+	dieterv1connect.ConnectorServiceClient
 	dieterv1connect.ChannelServiceClient
 	dieterv1connect.MailServiceClient
 	dieterv1connect.FolderServiceClient
@@ -142,6 +146,7 @@ type connectClient struct {
 	dieterv1connect.KVServiceClient
 	dieterv1connect.PeerServiceClient
 	dieterv1connect.TrustServiceClient
+	dieterv1connect.ConnectorServiceClient
 	dieterv1connect.ChannelServiceClient
 	dieterv1connect.MailServiceClient
 	dieterv1connect.FolderServiceClient
@@ -171,6 +176,7 @@ func NewConnect(httpClient connect.HTTPClient, baseURL string, options ...connec
 		KVServiceClient:              dieterv1connect.NewKVServiceClient(httpClient, baseURL, options...),
 		PeerServiceClient:            dieterv1connect.NewPeerServiceClient(httpClient, baseURL, options...),
 		TrustServiceClient:           dieterv1connect.NewTrustServiceClient(httpClient, baseURL, options...),
+		ConnectorServiceClient:       dieterv1connect.NewConnectorServiceClient(httpClient, baseURL, options...),
 		ChannelServiceClient:         dieterv1connect.NewChannelServiceClient(httpClient, baseURL, options...),
 		MailServiceClient:            dieterv1connect.NewMailServiceClient(httpClient, baseURL, options...),
 		FolderServiceClient:          dieterv1connect.NewFolderServiceClient(httpClient, baseURL, options...),

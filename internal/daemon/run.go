@@ -17,6 +17,7 @@ import (
 
 	gatewayv1 "github.com/dbpprt/dieter/internal/gen/dieter/gateway/v1"
 	"github.com/dbpprt/dieter/internal/harness"
+	"github.com/dbpprt/dieter/internal/host/connectors"
 	"github.com/dbpprt/dieter/internal/host/machine"
 	"github.com/dbpprt/dieter/internal/host/serviceruntime"
 	"github.com/dbpprt/dieter/internal/link"
@@ -201,9 +202,15 @@ func Run(ctx context.Context, cfg Config) error {
 			direct.Serve(ctx, cancel, logger)
 		}
 		go deviceTrust.Run(ctx)
+		var connectorHandler http.Handler
+		if env.DisableConnectors {
+			logger.Info("connector calls are disabled on this machine", "variable", "DIETER_CONNECTORS")
+		} else if connectorHandler, err = newConnectorHandler(data.Root, identity, deviceTrust, *env, logger); err != nil {
+			logger.Warn("connector calls are unavailable on this machine", "error", err)
+		}
 		go runGatewayLink(ctx, cancel, gatewayLink{
 			data: data, state: state, identity: identity, logger: logger, statusWriter: statusWriter,
-			tunnelTarget: tunnelTarget, routes: routes,
+			tunnelTarget: tunnelTarget, routes: routes, connectorHandler: connectorHandler,
 			remoteDesktop: remoteDesktop, controlRTC: controlRTC != nil,
 		})
 		go (&peersync.PeerSync{Identity: identity, Trust: deviceTrust, Store: data, Log: logger}).Run(ctx)
@@ -224,6 +231,7 @@ func Run(ctx context.Context, cfg Config) error {
 	options := ServiceOptions{Env: *env, Runner: runner, Catalog: catalog, RemoteDesktop: remoteDesktop, ControlRTC: controlRTC, DaemonState: state}
 	if deviceTrust != nil {
 		options.Trust = deviceTrust
+		options.Connectors, options.ConnectorAudit = deviceTrust, connectors.NewAudit(data.Root)
 		options.FolderPeers = FolderPeerDialer(identity, deviceTrust)
 		options.MemoryPeers = hostmemory.Dialer(options.FolderPeers)
 		options.FolderTrusted = func(daemonID string) bool {
@@ -309,15 +317,17 @@ func codexModelHomes(root string) func() []string {
 // gatewayLink is the enrolled daemon's persistent outbound tunnel and the
 // compatibility policy it receives.
 type gatewayLink struct {
-	data          *store.Store
-	state         *daemonstate.Store
-	identity      *link.Identity
-	logger        *slog.Logger
-	statusWriter  *link.StatusWriter
-	tunnelTarget  string
-	routes        []*gatewayv1.DirectCandidate
-	remoteDesktop *remotedesktop.Manager
-	controlRTC    bool
+	data         *store.Store
+	state        *daemonstate.Store
+	identity     *link.Identity
+	logger       *slog.Logger
+	statusWriter *link.StatusWriter
+	tunnelTarget string
+	// connectorHandler serves connector tunnels; nil refuses them.
+	connectorHandler http.Handler
+	routes           []*gatewayv1.DirectCandidate
+	remoteDesktop    *remotedesktop.Manager
+	controlRTC       bool
 }
 
 func runGatewayLink(ctx context.Context, cancel context.CancelFunc, l gatewayLink) {
@@ -380,7 +390,7 @@ func runGatewayLink(ctx context.Context, cancel context.CancelFunc, l gatewayLin
 	}
 	client := &link.GatewayClient{
 		Store:    l.data,
-		Identity: l.identity, TunnelTarget: l.tunnelTarget, Version: buildinfo.ReleaseVersion, Routes: l.routes,
+		Identity: l.identity, TunnelTarget: l.tunnelTarget, ConnectorHandler: l.connectorHandler, Version: buildinfo.ReleaseVersion, Routes: l.routes,
 		Log: l.logger, OnStatus: l.statusWriter.Gateway, OnAcknowledged: l.statusWriter.GatewayAcknowledged,
 		OnCompatibilityPolicy: onCompatibilityPolicy, OnUpdateRequired: onUpdateRequired,
 		RemoteDesktopPresence: l.remoteDesktop.Presence,
@@ -395,4 +405,26 @@ func runGatewayLink(ctx context.Context, cancel context.CancelFunc, l gatewayLin
 		l.logger.Error("gateway tunnel stopped", "error", tunnelErr)
 		cancel()
 	}
+}
+
+// newConnectorHandler serves connector calls: the gateway forwards an AI
+// app's MCP request with the grant a trusted machine signed, and the handler
+// runs this daemon's own binary as the dieter CLI.
+func newConnectorHandler(root string, identity *link.Identity, trust *link.Trust, env config.Daemon, logger *slog.Logger) (http.Handler, error) {
+	binary, err := os.Executable()
+	if err != nil {
+		return nil, fmt.Errorf("locate the dieter binary: %w", err)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		home = root
+	}
+	server := &connectors.Server{
+		Executor: connectors.Executor{Binary: binary, Root: root, Dir: home, Environment: env.Environment.List()},
+		Audit:    connectors.NewAudit(root),
+		Machine:  func() string { return identity.Name },
+		Verify:   trust.VerifyConnectorGrant,
+		Log:      logger.With("component", "connectors"),
+	}
+	return server.Handler(), nil
 }

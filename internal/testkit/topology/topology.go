@@ -28,6 +28,7 @@ import (
 	"github.com/dbpprt/dieter/internal/gateway"
 	gatewayv1 "github.com/dbpprt/dieter/internal/gen/dieter/gateway/v1"
 	dieterv1 "github.com/dbpprt/dieter/internal/gen/dieter/v1"
+	"github.com/dbpprt/dieter/internal/host/connectors"
 	"github.com/dbpprt/dieter/internal/link"
 	"github.com/dbpprt/dieter/internal/security/localauth"
 	"github.com/dbpprt/dieter/internal/store"
@@ -275,6 +276,9 @@ type DaemonOptions struct {
 	Untrusted bool
 	// Tunnel adjusts the gateway client before it runs.
 	Tunnel func(*link.GatewayClient)
+	// Connector serves connector calls with this CLI executor; Root
+	// defaults to the daemon's home. Nil refuses connector tunnels.
+	Connector *connectors.Executor
 	// NoWait returns before the gateway registered the relay.
 	NoWait bool
 	Logger *slog.Logger
@@ -372,6 +376,7 @@ func (g *Gateway) StartDaemon(ctx context.Context, options DaemonOptions) (*Daem
 		options.API.ControlRTC = daemon.Control
 	}
 	options.API.Trust = deviceTrust
+	options.API.Connectors, options.API.ConnectorAudit = deviceTrust, connectors.NewAudit(data.Root)
 	daemon.API = api.NewWithOptions(data, logger, options.API)
 	daemon.http = &http.Server{Handler: daemon.API.Handler(), Protocols: api.LoopbackProtocols()}
 	go func() { _ = daemon.http.Serve(listener) }()
@@ -386,6 +391,17 @@ func (g *Gateway) StartDaemon(ctx context.Context, options DaemonOptions) (*Daem
 		version = ClientVersion
 	}
 	daemon.Tunnel = &link.GatewayClient{Identity: identity, TunnelTarget: daemon.Endpoint.Listener.Addr().String(), Version: version, Routes: routes, ControlWebRTC: options.ControlWebRTC, Log: logger}
+	if options.Connector != nil {
+		executor := *options.Connector
+		if executor.Root == "" {
+			executor.Root = data.Root
+		}
+		server := &connectors.Server{
+			Executor: executor, Audit: connectors.NewAudit(data.Root), Machine: func() string { return identity.Name },
+			Verify: deviceTrust.VerifyConnectorGrant, Log: logger,
+		}
+		daemon.Tunnel.ConnectorHandler = server.Handler()
+	}
 	if options.Tunnel != nil {
 		options.Tunnel(daemon.Tunnel)
 	}

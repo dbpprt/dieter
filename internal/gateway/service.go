@@ -276,6 +276,7 @@ func (s *Service) UnenrollDaemon(_ context.Context, request *gatewayv1.UnenrollD
 			return nil, status.Error(codes.Aborted, "unenroll daemon")
 		}
 	}
+	_ = s.store.DeleteDaemonConnectorGrants(record.ID)
 	s.hub.CloseDaemon(record.ID)
 	s.hub.signalChanged()
 	return &emptypb.Empty{}, nil
@@ -390,6 +391,8 @@ func (s *Service) RevokeDaemon(ctx context.Context, request *gatewayv1.DaemonRef
 	if _, err := s.store.RevokeDaemon(request.GetDaemonId(), principal.GitHubID); err != nil {
 		return nil, status.Error(codes.NotFound, "daemon not found")
 	}
+	// Daemons stop trusting a removed machine's key, and its grants with it.
+	_ = s.store.DeleteDaemonConnectorGrants(request.GetDaemonId())
 	s.hub.CloseDaemon(request.GetDaemonId())
 	s.hub.signalChanged()
 	return &emptypb.Empty{}, nil

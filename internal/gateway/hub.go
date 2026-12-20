@@ -79,14 +79,17 @@ type daemonLink struct {
 	lastResponse  atomic.Int64
 	sendingAt     atomic.Int64
 	controlWebRTC bool
-	id            string
-	generation    uint64
-	control       chan *gatewayv1.DaemonLinkFrame
-	done          chan struct{}
-	closeOnce     sync.Once
-	mu            sync.RWMutex
-	tunnels       map[uint64]*tunnel
-	lastSeenAt    atomic.Int64
+	// connector reports that the daemon serves connector tunnels.
+	connector   bool
+	connectedAt time.Time
+	id          string
+	generation  uint64
+	control     chan *gatewayv1.DaemonLinkFrame
+	done        chan struct{}
+	closeOnce   sync.Once
+	mu          sync.RWMutex
+	tunnels     map[uint64]*tunnel
+	lastSeenAt  atomic.Int64
 }
 
 func NewHub(store *Store, config Config) *Hub {
@@ -214,15 +217,17 @@ func (h *Hub) connect(stream grpc.BidiStreamingServer[gatewayv1.DaemonLinkFrame,
 		return status.Error(codes.Unauthenticated, "daemon enrollment generation is stale")
 	}
 
-	controlWebRTC := false
+	controlWebRTC, connector := false, false
 	for _, capability := range hello.GetCapabilities() {
-		if capability == "control_webrtc_v1" {
+		switch capability {
+		case "control_webrtc_v1":
 			controlWebRTC = true
-			break
+		case ConnectorCapability:
+			connector = true
 		}
 	}
 	link := &daemonLink{
-		id: identity, generation: record.Generation, controlWebRTC: controlWebRTC, lane: hello.Lane, sessionID: hello.SessionId, budget: h.relayBudget(record.GitHubID, hello.Lane),
+		id: identity, generation: record.Generation, controlWebRTC: controlWebRTC, connector: connector, connectedAt: time.Now(), lane: hello.Lane, sessionID: hello.SessionId, budget: h.relayBudget(record.GitHubID, hello.Lane),
 		// Control frames are acknowledgements and tunnel closes: at most one
 		// close per admitted tunnel, plus a few pongs.
 		control: make(chan *gatewayv1.DaemonLinkFrame, 2*relay.TunnelLimit(hello.Lane)+16),
@@ -546,6 +551,11 @@ func (h *Hub) CloseDaemon(id string) {
 // openTunnel admits a tunnel to daemonID on lane and asks the daemon to
 // accept it. Each daemon lane admits at most relay.TunnelLimit tunnels.
 func (h *Hub) openTunnel(daemonID string, lane relay.Lane) (*tunnel, error) {
+	return h.openTunnelTarget(daemonID, lane, gatewayv1.TunnelTarget_TUNNEL_TARGET_DAEMON_API)
+}
+
+// openTunnelTarget opens a tunnel to one of the daemon's tunnel endpoints.
+func (h *Hub) openTunnelTarget(daemonID string, lane relay.Lane, target gatewayv1.TunnelTarget) (*tunnel, error) {
 	h.mu.RLock()
 	link := h.relayLinks[daemonID][lane]
 	h.mu.RUnlock()
@@ -571,7 +581,7 @@ func (h *Hub) openTunnel(daemonID string, lane relay.Lane) (*tunnel, error) {
 	}
 	link.tunnels[id] = opened
 	link.mu.Unlock()
-	if err := link.outbound.Add(&gatewayv1.DaemonLinkFrame{Kind: gatewayv1.DaemonLinkFrameKind_DAEMON_LINK_FRAME_KIND_TUNNEL_OPEN, StreamId: id, DaemonId: daemonID, Lane: lane}); err != nil {
+	if err := link.outbound.Add(&gatewayv1.DaemonLinkFrame{Kind: gatewayv1.DaemonLinkFrameKind_DAEMON_LINK_FRAME_KIND_TUNNEL_OPEN, StreamId: id, DaemonId: daemonID, Lane: lane, TunnelTarget: target}); err != nil {
 		opened.close(status.New(codes.ResourceExhausted, "daemon relay channel is congested"), false)
 		return nil, status.Error(codes.ResourceExhausted, "daemon relay channel is congested")
 	}
@@ -649,4 +659,20 @@ func (h *Hub) ControlWebRTC(id string) bool {
 		}
 	}
 	return false
+}
+
+// ConnectorCapability is the HELLO capability of daemons that serve
+// connector tunnels.
+const ConnectorCapability = "connector_v1"
+
+// connectorSince reports whether the daemon's command lane is live and serves
+// connector tunnels, and since when the lane is connected.
+func (h *Hub) connectorSince(id string) (time.Time, bool) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	link := h.relayLinks[id][relay.Command]
+	if link == nil || !link.connector || !link.isAlive(time.Now()) {
+		return time.Time{}, false
+	}
+	return link.connectedAt, true
 }

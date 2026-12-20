@@ -37,6 +37,10 @@ type ServiceOptions struct {
 	DaemonState   *daemonstate.Store
 	// Trust is the enrolled daemon's device roster; nil when not enrolled.
 	Trust api.DeviceTrust
+	// Connectors and ConnectorAudit manage AI app connections; nil when not
+	// enrolled.
+	Connectors     api.ConnectorTrust
+	ConnectorAudit api.ConnectorAudit
 	// FolderPeers dials the other daemons of the account for synced folders;
 	// nil when not enrolled. FolderTrusted reports roster membership.
 	FolderPeers   hostfolders.Dialer
@@ -134,7 +138,8 @@ func NewServices(data *store.Store, logger *slog.Logger, options ServiceOptions)
 		App: application, Schedules: services.Schedules, Terminals: services.Terminals,
 		Executions: services.Executions, Machine: machine.NewCollector(data.Root),
 		Catalog: catalog, MinimumFreeBytes: options.Env.MinimumFreeBytes, DaemonState: options.DaemonState,
-		Trust: options.Trust, Folders: folders, Accounts: providerAccounts, Memory: memory,
+		Trust: options.Trust, Connectors: options.Connectors, ConnectorAudit: options.ConnectorAudit,
+		Folders: folders, Accounts: providerAccounts, Memory: memory,
 	})
 	return services
 }

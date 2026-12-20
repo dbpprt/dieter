@@ -26,6 +26,9 @@ type Daemon struct {
 	HarnessEnv []string
 	// Shell is SHELL, the default shell of new terminals.
 	Shell string
+	// DisableConnectors is DIETER_CONNECTORS=0: this machine never serves
+	// connector calls (AI apps that run the dieter CLI through the gateway).
+	DisableConnectors bool
 	// RemoteDesktop configures screen sharing.
 	RemoteDesktop RemoteDesktop
 	// Environment is the complete snapshot that child processes inherit.
@@ -61,6 +64,7 @@ func LoadDaemon(env Env) Daemon {
 		HarnessRuntimeDir: env.Value("DIETER_HARNESS_RUNTIME_DIR"),
 		HarnessEnv:        env.Fields("DIETER_HARNESS_ENV"),
 		Shell:             env.Value("SHELL"),
+		DisableConnectors: !env.NotDisabled("DIETER_CONNECTORS"),
 		RemoteDesktop: RemoteDesktop{
 			Source:                    env.Value("DIETER_REMOTE_DESKTOP_SOURCE"),
 			Helper:                    env.Value("DIETER_REMOTE_DESKTOP_HELPER"),

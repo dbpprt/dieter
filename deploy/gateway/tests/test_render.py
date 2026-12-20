@@ -3,6 +3,7 @@ import base64
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 import unittest
@@ -138,6 +139,19 @@ class RenderTests(unittest.TestCase):
             self.assertIn("@sha256:", service["image"])
             self.assertEqual(service["network_mode"], "host")
             self.assertIn("mem_limit", service)
+
+    def test_mcp_connectors_are_opt_in(self):
+        self.assertNotIn(
+            "DIETER_MCP_ENABLED", (self.rendered() / "private/gateway.env").read_text()
+        )
+        shutil.rmtree(self.root / "out")
+        self.settings["mcpConnectors"] = True
+        self.assertIn(
+            "DIETER_MCP_ENABLED=1\n", (self.rendered() / "private/gateway.env").read_text()
+        )
+        self.settings["mcpConnectors"] = "yes"
+        with self.assertRaises(ValueError):
+            settings(self.settings)
 
     def test_unknown_settings_and_duplicate_keys_fail(self):
         self.settings["unused"] = True

@@ -42,6 +42,12 @@ const (
 	GatewayService_ListPairingRequests_FullMethodName      = "/dieter.gateway.v1.GatewayService/ListPairingRequests"
 	GatewayService_ConfirmPairingRequest_FullMethodName    = "/dieter.gateway.v1.GatewayService/ConfirmPairingRequest"
 	GatewayService_DeletePairingRequest_FullMethodName     = "/dieter.gateway.v1.GatewayService/DeletePairingRequest"
+	GatewayService_ReviewConnectorRequest_FullMethodName   = "/dieter.gateway.v1.GatewayService/ReviewConnectorRequest"
+	GatewayService_ApproveConnectorRequest_FullMethodName  = "/dieter.gateway.v1.GatewayService/ApproveConnectorRequest"
+	GatewayService_ListConnectorGrants_FullMethodName      = "/dieter.gateway.v1.GatewayService/ListConnectorGrants"
+	GatewayService_RevokeConnectorGrant_FullMethodName     = "/dieter.gateway.v1.GatewayService/RevokeConnectorGrant"
+	GatewayService_GetConnectorRouting_FullMethodName      = "/dieter.gateway.v1.GatewayService/GetConnectorRouting"
+	GatewayService_SetConnectorRouting_FullMethodName      = "/dieter.gateway.v1.GatewayService/SetConnectorRouting"
 )
 
 // GatewayServiceClient is the client API for GatewayService service.
@@ -97,6 +103,19 @@ type GatewayServiceClient interface {
 	ListPairingRequests(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*ListPairingRequestsResponse, error)
 	ConfirmPairingRequest(ctx context.Context, in *ConfirmPairingRequestRequest, opts ...grpc.CallOption) (*PairingRequest, error)
 	DeletePairingRequest(ctx context.Context, in *PairingRequestRef, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	// Connectors: AI apps (ChatGPT, Claude) that reach the account through the
+	// gateway's OAuth server and MCP endpoint. A person starts a connector
+	// request in the browser; only an enrolled daemon (by its key-possession
+	// proof) may review or approve it, and the approval carries a grant
+	// statement that daemon signed, which every daemon verifies itself. A
+	// session or a daemon may list grants, revoke them and set the order in
+	// which daemons serve connector calls.
+	ReviewConnectorRequest(ctx context.Context, in *ConnectorCodeRequest, opts ...grpc.CallOption) (*ConnectorRequest, error)
+	ApproveConnectorRequest(ctx context.Context, in *ApproveConnectorRequestRequest, opts ...grpc.CallOption) (*ConnectorGrant, error)
+	ListConnectorGrants(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*ListConnectorGrantsResponse, error)
+	RevokeConnectorGrant(ctx context.Context, in *ConnectorGrantRef, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	GetConnectorRouting(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*ConnectorRouting, error)
+	SetConnectorRouting(ctx context.Context, in *ConnectorRouting, opts ...grpc.CallOption) (*ConnectorRouting, error)
 }
 
 type gatewayServiceClient struct {
@@ -345,6 +364,66 @@ func (c *gatewayServiceClient) DeletePairingRequest(ctx context.Context, in *Pai
 	return out, nil
 }
 
+func (c *gatewayServiceClient) ReviewConnectorRequest(ctx context.Context, in *ConnectorCodeRequest, opts ...grpc.CallOption) (*ConnectorRequest, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConnectorRequest)
+	err := c.cc.Invoke(ctx, GatewayService_ReviewConnectorRequest_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *gatewayServiceClient) ApproveConnectorRequest(ctx context.Context, in *ApproveConnectorRequestRequest, opts ...grpc.CallOption) (*ConnectorGrant, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConnectorGrant)
+	err := c.cc.Invoke(ctx, GatewayService_ApproveConnectorRequest_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *gatewayServiceClient) ListConnectorGrants(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*ListConnectorGrantsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListConnectorGrantsResponse)
+	err := c.cc.Invoke(ctx, GatewayService_ListConnectorGrants_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *gatewayServiceClient) RevokeConnectorGrant(ctx context.Context, in *ConnectorGrantRef, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, GatewayService_RevokeConnectorGrant_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *gatewayServiceClient) GetConnectorRouting(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*ConnectorRouting, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConnectorRouting)
+	err := c.cc.Invoke(ctx, GatewayService_GetConnectorRouting_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *gatewayServiceClient) SetConnectorRouting(ctx context.Context, in *ConnectorRouting, opts ...grpc.CallOption) (*ConnectorRouting, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConnectorRouting)
+	err := c.cc.Invoke(ctx, GatewayService_SetConnectorRouting_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // GatewayServiceServer is the server API for GatewayService service.
 // All implementations must embed UnimplementedGatewayServiceServer
 // for forward compatibility.
@@ -398,6 +477,19 @@ type GatewayServiceServer interface {
 	ListPairingRequests(context.Context, *emptypb.Empty) (*ListPairingRequestsResponse, error)
 	ConfirmPairingRequest(context.Context, *ConfirmPairingRequestRequest) (*PairingRequest, error)
 	DeletePairingRequest(context.Context, *PairingRequestRef) (*emptypb.Empty, error)
+	// Connectors: AI apps (ChatGPT, Claude) that reach the account through the
+	// gateway's OAuth server and MCP endpoint. A person starts a connector
+	// request in the browser; only an enrolled daemon (by its key-possession
+	// proof) may review or approve it, and the approval carries a grant
+	// statement that daemon signed, which every daemon verifies itself. A
+	// session or a daemon may list grants, revoke them and set the order in
+	// which daemons serve connector calls.
+	ReviewConnectorRequest(context.Context, *ConnectorCodeRequest) (*ConnectorRequest, error)
+	ApproveConnectorRequest(context.Context, *ApproveConnectorRequestRequest) (*ConnectorGrant, error)
+	ListConnectorGrants(context.Context, *emptypb.Empty) (*ListConnectorGrantsResponse, error)
+	RevokeConnectorGrant(context.Context, *ConnectorGrantRef) (*emptypb.Empty, error)
+	GetConnectorRouting(context.Context, *emptypb.Empty) (*ConnectorRouting, error)
+	SetConnectorRouting(context.Context, *ConnectorRouting) (*ConnectorRouting, error)
 	mustEmbedUnimplementedGatewayServiceServer()
 }
 
@@ -473,6 +565,24 @@ func (UnimplementedGatewayServiceServer) ConfirmPairingRequest(context.Context, 
 }
 func (UnimplementedGatewayServiceServer) DeletePairingRequest(context.Context, *PairingRequestRef) (*emptypb.Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeletePairingRequest not implemented")
+}
+func (UnimplementedGatewayServiceServer) ReviewConnectorRequest(context.Context, *ConnectorCodeRequest) (*ConnectorRequest, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReviewConnectorRequest not implemented")
+}
+func (UnimplementedGatewayServiceServer) ApproveConnectorRequest(context.Context, *ApproveConnectorRequestRequest) (*ConnectorGrant, error) {
+	return nil, status.Error(codes.Unimplemented, "method ApproveConnectorRequest not implemented")
+}
+func (UnimplementedGatewayServiceServer) ListConnectorGrants(context.Context, *emptypb.Empty) (*ListConnectorGrantsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListConnectorGrants not implemented")
+}
+func (UnimplementedGatewayServiceServer) RevokeConnectorGrant(context.Context, *ConnectorGrantRef) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevokeConnectorGrant not implemented")
+}
+func (UnimplementedGatewayServiceServer) GetConnectorRouting(context.Context, *emptypb.Empty) (*ConnectorRouting, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetConnectorRouting not implemented")
+}
+func (UnimplementedGatewayServiceServer) SetConnectorRouting(context.Context, *ConnectorRouting) (*ConnectorRouting, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetConnectorRouting not implemented")
 }
 func (UnimplementedGatewayServiceServer) mustEmbedUnimplementedGatewayServiceServer() {}
 func (UnimplementedGatewayServiceServer) testEmbeddedByValue()                        {}
@@ -877,6 +987,114 @@ func _GatewayService_DeletePairingRequest_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _GatewayService_ReviewConnectorRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConnectorCodeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).ReviewConnectorRequest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_ReviewConnectorRequest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).ReviewConnectorRequest(ctx, req.(*ConnectorCodeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _GatewayService_ApproveConnectorRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ApproveConnectorRequestRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).ApproveConnectorRequest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_ApproveConnectorRequest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).ApproveConnectorRequest(ctx, req.(*ApproveConnectorRequestRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _GatewayService_ListConnectorGrants_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(emptypb.Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).ListConnectorGrants(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_ListConnectorGrants_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).ListConnectorGrants(ctx, req.(*emptypb.Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _GatewayService_RevokeConnectorGrant_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConnectorGrantRef)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).RevokeConnectorGrant(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_RevokeConnectorGrant_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).RevokeConnectorGrant(ctx, req.(*ConnectorGrantRef))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _GatewayService_GetConnectorRouting_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(emptypb.Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).GetConnectorRouting(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_GetConnectorRouting_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).GetConnectorRouting(ctx, req.(*emptypb.Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _GatewayService_SetConnectorRouting_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConnectorRouting)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).SetConnectorRouting(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_SetConnectorRouting_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).SetConnectorRouting(ctx, req.(*ConnectorRouting))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // GatewayService_ServiceDesc is the grpc.ServiceDesc for GatewayService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -963,6 +1181,30 @@ var GatewayService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeletePairingRequest",
 			Handler:    _GatewayService_DeletePairingRequest_Handler,
+		},
+		{
+			MethodName: "ReviewConnectorRequest",
+			Handler:    _GatewayService_ReviewConnectorRequest_Handler,
+		},
+		{
+			MethodName: "ApproveConnectorRequest",
+			Handler:    _GatewayService_ApproveConnectorRequest_Handler,
+		},
+		{
+			MethodName: "ListConnectorGrants",
+			Handler:    _GatewayService_ListConnectorGrants_Handler,
+		},
+		{
+			MethodName: "RevokeConnectorGrant",
+			Handler:    _GatewayService_RevokeConnectorGrant_Handler,
+		},
+		{
+			MethodName: "GetConnectorRouting",
+			Handler:    _GatewayService_GetConnectorRouting_Handler,
+		},
+		{
+			MethodName: "SetConnectorRouting",
+			Handler:    _GatewayService_SetConnectorRouting_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

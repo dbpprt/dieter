@@ -237,6 +237,45 @@ public nonisolated enum Dieter_Gateway_V1_RelayLane: SwiftProtobuf.Enum, Swift.C
 
 }
 
+public nonisolated enum Dieter_Gateway_V1_TunnelTarget: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+
+  /// The daemon's mutually authenticated TLS endpoint (relay tunnels).
+  case daemonApi // = 0
+
+  /// The daemon's in-process connector (MCP) handler, which serves one HTTP
+  /// exchange from the gateway under a signed connector grant.
+  case connector // = 1
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .daemonApi
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .daemonApi
+    case 1: self = .connector
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .daemonApi: return 0
+    case .connector: return 1
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Dieter_Gateway_V1_TunnelTarget] = [
+    .daemonApi,
+    .connector,
+  ]
+
+}
+
 public nonisolated enum Dieter_Gateway_V1_TunnelFrameKind: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
@@ -1086,6 +1125,12 @@ public nonisolated struct Dieter_Gateway_V1_DaemonLinkFrame: @unchecked Sendable
   /// Clears the value of `attention`. Subsequent reads from it will return its default value.
   public mutating func clearAttention() {_uniqueStorage()._attention = nil}
 
+  /// TUNNEL_OPEN: where the daemon ends the tunnel.
+  public var tunnelTarget: Dieter_Gateway_V1_TunnelTarget {
+    get {_storage._tunnelTarget}
+    set {_uniqueStorage()._tunnelTarget = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1339,6 +1384,133 @@ public nonisolated struct Dieter_Gateway_V1_PairingRequestRef: Sendable {
   public init() {}
 }
 
+/// A pending connector request, found by the code its consent page shows.
+public nonisolated struct Dieter_Gateway_V1_ConnectorCodeRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var code: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Dieter_Gateway_V1_ConnectorRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var id: String = String()
+
+  /// The OAuth client_id: the URL of the AI app's client metadata document.
+  public var clientID: String = String()
+
+  /// The host of client_id, which is what a person should check.
+  public var clientHost: String = String()
+
+  /// The self-declared client name from the metadata document.
+  public var clientName: String = String()
+
+  public var redirectUri: String = String()
+
+  /// The GitHub login that signed in on the consent page.
+  public var login: String = String()
+
+  public var createdAt: String = String()
+
+  public var expiresAt: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Dieter_Gateway_V1_ApproveConnectorRequestRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var code: String = String()
+
+  /// The approving daemon's grant statement (JSON) and its Ed25519 signature
+  /// with the daemon's roster key. Daemons verify both on every connector call.
+  public var grantStatement: Data = Data()
+
+  public var grantSignature: Data = Data()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Dieter_Gateway_V1_ConnectorGrant: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var id: String = String()
+
+  public var clientID: String = String()
+
+  public var clientHost: String = String()
+
+  public var clientName: String = String()
+
+  public var approverDaemonID: String = String()
+
+  public var login: String = String()
+
+  public var createdAt: String = String()
+
+  public var lastUsedAt: String = String()
+
+  public var lastDaemonID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Dieter_Gateway_V1_ListConnectorGrantsResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var grants: [Dieter_Gateway_V1_ConnectorGrant] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Dieter_Gateway_V1_ConnectorGrantRef: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var id: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// The order in which online daemons serve connector calls. Empty: the daemon
+/// connected longest serves.
+public nonisolated struct Dieter_Gateway_V1_ConnectorRouting: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var daemonIds: [String] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 /// Registers this native session's APNs route. Empty token unregisters it.
 public nonisolated struct Dieter_Gateway_V1_SetPushDeviceRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
@@ -1440,6 +1612,10 @@ nonisolated extension Dieter_Gateway_V1_DaemonLinkFrameKind: SwiftProtobuf._Prot
 
 nonisolated extension Dieter_Gateway_V1_RelayLane: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0RELAY_LANE_CONTROL\0\u{1}RELAY_LANE_REPLICATION\0\u{1}RELAY_LANE_COMMAND\0\u{1}RELAY_LANE_SUBSCRIPTION\0")
+}
+
+nonisolated extension Dieter_Gateway_V1_TunnelTarget: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0TUNNEL_TARGET_DAEMON_API\0\u{1}TUNNEL_TARGET_CONNECTOR\0")
 }
 
 nonisolated extension Dieter_Gateway_V1_TunnelFrameKind: SwiftProtobuf._ProtoNameProviding {
@@ -2690,7 +2866,7 @@ nonisolated extension Dieter_Gateway_V1_RelayLaneStatus: SwiftProtobuf.Message, 
 
 nonisolated extension Dieter_Gateway_V1_DaemonLinkFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DaemonLinkFrame"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}kind\0\u{3}stream_id\0\u{3}daemon_id\0\u{3}request_id\0\u{2}\u{2}payload\0\u{4}\u{4}status_code\0\u{3}status_message\0\u{2}\u{2}credit\0\u{3}release_version\0\u{1}generation\0\u{3}direct_candidates\0\u{3}remote_desktop\0\u{2}\u{2}capabilities\0\u{4}\u{7}compatibility_policy\0\u{1}compatibility\0\u{1}lane\0\u{3}session_id\0\u{4}\u{4}push_destinations\0\u{1}attention\0\u{b}method\0\u{b}payload_sha256\0\u{b}delegation_assertion\0\u{b}deadline_unix_millis\0\u{b}metadata\0\u{b}payload_size\0\u{b}payload_offset\0\u{b}api_version\0\u{b}provider_account_correlation_key\0\u{b}provider_accounts\0\u{b}provider_quota_refresh_request\0\u{b}provider_quota_refresh_result\0\u{b}provider_quota_reset_request\0\u{b}provider_quota_reset_result\0\u{c}\u{5}\u{1}\u{c}\u{7}\u{1}\u{c}\u{8}\u{1}\u{c}\u{9}\u{1}\u{c}\u{c}\u{1}\u{c}\u{1e}\u{1}\u{c}\u{1f}\u{1}\u{c} \u{1}\u{c}\u{12}\u{1}\u{c}\u{14}\u{6}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}kind\0\u{3}stream_id\0\u{3}daemon_id\0\u{3}request_id\0\u{2}\u{2}payload\0\u{4}\u{4}status_code\0\u{3}status_message\0\u{2}\u{2}credit\0\u{3}release_version\0\u{1}generation\0\u{3}direct_candidates\0\u{3}remote_desktop\0\u{2}\u{2}capabilities\0\u{4}\u{7}compatibility_policy\0\u{1}compatibility\0\u{1}lane\0\u{3}session_id\0\u{4}\u{4}push_destinations\0\u{1}attention\0\u{3}tunnel_target\0\u{b}method\0\u{b}payload_sha256\0\u{b}delegation_assertion\0\u{b}deadline_unix_millis\0\u{b}metadata\0\u{b}payload_size\0\u{b}payload_offset\0\u{b}api_version\0\u{b}provider_account_correlation_key\0\u{b}provider_accounts\0\u{b}provider_quota_refresh_request\0\u{b}provider_quota_refresh_result\0\u{b}provider_quota_reset_request\0\u{b}provider_quota_reset_result\0\u{c}\u{5}\u{1}\u{c}\u{7}\u{1}\u{c}\u{8}\u{1}\u{c}\u{9}\u{1}\u{c}\u{c}\u{1}\u{c}\u{1e}\u{1}\u{c}\u{1f}\u{1}\u{c} \u{1}\u{c}\u{12}\u{1}\u{c}\u{14}\u{6}")
 
   fileprivate class _StorageClass {
     var _kind: Dieter_Gateway_V1_DaemonLinkFrameKind = .unspecified
@@ -2712,6 +2888,7 @@ nonisolated extension Dieter_Gateway_V1_DaemonLinkFrame: SwiftProtobuf.Message, 
     var _sessionID: String = String()
     var _pushDestinations: [Dieter_Gateway_V1_PushDestination] = []
     var _attention: Dieter_Gateway_V1_AttentionPresence? = nil
+    var _tunnelTarget: Dieter_Gateway_V1_TunnelTarget = .daemonApi
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -2741,6 +2918,7 @@ nonisolated extension Dieter_Gateway_V1_DaemonLinkFrame: SwiftProtobuf.Message, 
       _sessionID = source._sessionID
       _pushDestinations = source._pushDestinations
       _attention = source._attention
+      _tunnelTarget = source._tunnelTarget
     }
   }
 
@@ -2778,6 +2956,7 @@ nonisolated extension Dieter_Gateway_V1_DaemonLinkFrame: SwiftProtobuf.Message, 
         case 29: try { try decoder.decodeSingularStringField(value: &_storage._sessionID) }()
         case 33: try { try decoder.decodeRepeatedMessageField(value: &_storage._pushDestinations) }()
         case 34: try { try decoder.decodeSingularMessageField(value: &_storage._attention) }()
+        case 35: try { try decoder.decodeSingularEnumField(value: &_storage._tunnelTarget) }()
         default: break
         }
       }
@@ -2847,6 +3026,9 @@ nonisolated extension Dieter_Gateway_V1_DaemonLinkFrame: SwiftProtobuf.Message, 
       try { if let v = _storage._attention {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 34)
       } }()
+      if _storage._tunnelTarget != .daemonApi {
+        try visitor.visitSingularEnumField(value: _storage._tunnelTarget, fieldNumber: 35)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2875,6 +3057,7 @@ nonisolated extension Dieter_Gateway_V1_DaemonLinkFrame: SwiftProtobuf.Message, 
         if _storage._sessionID != rhs_storage._sessionID {return false}
         if _storage._pushDestinations != rhs_storage._pushDestinations {return false}
         if _storage._attention != rhs_storage._attention {return false}
+        if _storage._tunnelTarget != rhs_storage._tunnelTarget {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -3375,6 +3558,301 @@ nonisolated extension Dieter_Gateway_V1_PairingRequestRef: SwiftProtobuf.Message
 
   public static func ==(lhs: Dieter_Gateway_V1_PairingRequestRef, rhs: Dieter_Gateway_V1_PairingRequestRef) -> Bool {
     if lhs.id != rhs.id {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Dieter_Gateway_V1_ConnectorCodeRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ConnectorCodeRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}code\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.code) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.code.isEmpty {
+      try visitor.visitSingularStringField(value: self.code, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Dieter_Gateway_V1_ConnectorCodeRequest, rhs: Dieter_Gateway_V1_ConnectorCodeRequest) -> Bool {
+    if lhs.code != rhs.code {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Dieter_Gateway_V1_ConnectorRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ConnectorRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}client_id\0\u{3}client_host\0\u{3}client_name\0\u{3}redirect_uri\0\u{1}login\0\u{3}created_at\0\u{3}expires_at\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.clientID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.clientHost) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.clientName) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.redirectUri) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.login) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.createdAt) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.expiresAt) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if !self.clientID.isEmpty {
+      try visitor.visitSingularStringField(value: self.clientID, fieldNumber: 2)
+    }
+    if !self.clientHost.isEmpty {
+      try visitor.visitSingularStringField(value: self.clientHost, fieldNumber: 3)
+    }
+    if !self.clientName.isEmpty {
+      try visitor.visitSingularStringField(value: self.clientName, fieldNumber: 4)
+    }
+    if !self.redirectUri.isEmpty {
+      try visitor.visitSingularStringField(value: self.redirectUri, fieldNumber: 5)
+    }
+    if !self.login.isEmpty {
+      try visitor.visitSingularStringField(value: self.login, fieldNumber: 6)
+    }
+    if !self.createdAt.isEmpty {
+      try visitor.visitSingularStringField(value: self.createdAt, fieldNumber: 7)
+    }
+    if !self.expiresAt.isEmpty {
+      try visitor.visitSingularStringField(value: self.expiresAt, fieldNumber: 8)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Dieter_Gateway_V1_ConnectorRequest, rhs: Dieter_Gateway_V1_ConnectorRequest) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.clientID != rhs.clientID {return false}
+    if lhs.clientHost != rhs.clientHost {return false}
+    if lhs.clientName != rhs.clientName {return false}
+    if lhs.redirectUri != rhs.redirectUri {return false}
+    if lhs.login != rhs.login {return false}
+    if lhs.createdAt != rhs.createdAt {return false}
+    if lhs.expiresAt != rhs.expiresAt {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Dieter_Gateway_V1_ApproveConnectorRequestRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ApproveConnectorRequestRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}code\0\u{3}grant_statement\0\u{3}grant_signature\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.code) }()
+      case 2: try { try decoder.decodeSingularBytesField(value: &self.grantStatement) }()
+      case 3: try { try decoder.decodeSingularBytesField(value: &self.grantSignature) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.code.isEmpty {
+      try visitor.visitSingularStringField(value: self.code, fieldNumber: 1)
+    }
+    if !self.grantStatement.isEmpty {
+      try visitor.visitSingularBytesField(value: self.grantStatement, fieldNumber: 2)
+    }
+    if !self.grantSignature.isEmpty {
+      try visitor.visitSingularBytesField(value: self.grantSignature, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Dieter_Gateway_V1_ApproveConnectorRequestRequest, rhs: Dieter_Gateway_V1_ApproveConnectorRequestRequest) -> Bool {
+    if lhs.code != rhs.code {return false}
+    if lhs.grantStatement != rhs.grantStatement {return false}
+    if lhs.grantSignature != rhs.grantSignature {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Dieter_Gateway_V1_ConnectorGrant: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ConnectorGrant"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}client_id\0\u{3}client_host\0\u{3}client_name\0\u{3}approver_daemon_id\0\u{1}login\0\u{3}created_at\0\u{3}last_used_at\0\u{3}last_daemon_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.clientID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.clientHost) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.clientName) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.approverDaemonID) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.login) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.createdAt) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.lastUsedAt) }()
+      case 9: try { try decoder.decodeSingularStringField(value: &self.lastDaemonID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if !self.clientID.isEmpty {
+      try visitor.visitSingularStringField(value: self.clientID, fieldNumber: 2)
+    }
+    if !self.clientHost.isEmpty {
+      try visitor.visitSingularStringField(value: self.clientHost, fieldNumber: 3)
+    }
+    if !self.clientName.isEmpty {
+      try visitor.visitSingularStringField(value: self.clientName, fieldNumber: 4)
+    }
+    if !self.approverDaemonID.isEmpty {
+      try visitor.visitSingularStringField(value: self.approverDaemonID, fieldNumber: 5)
+    }
+    if !self.login.isEmpty {
+      try visitor.visitSingularStringField(value: self.login, fieldNumber: 6)
+    }
+    if !self.createdAt.isEmpty {
+      try visitor.visitSingularStringField(value: self.createdAt, fieldNumber: 7)
+    }
+    if !self.lastUsedAt.isEmpty {
+      try visitor.visitSingularStringField(value: self.lastUsedAt, fieldNumber: 8)
+    }
+    if !self.lastDaemonID.isEmpty {
+      try visitor.visitSingularStringField(value: self.lastDaemonID, fieldNumber: 9)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Dieter_Gateway_V1_ConnectorGrant, rhs: Dieter_Gateway_V1_ConnectorGrant) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.clientID != rhs.clientID {return false}
+    if lhs.clientHost != rhs.clientHost {return false}
+    if lhs.clientName != rhs.clientName {return false}
+    if lhs.approverDaemonID != rhs.approverDaemonID {return false}
+    if lhs.login != rhs.login {return false}
+    if lhs.createdAt != rhs.createdAt {return false}
+    if lhs.lastUsedAt != rhs.lastUsedAt {return false}
+    if lhs.lastDaemonID != rhs.lastDaemonID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Dieter_Gateway_V1_ListConnectorGrantsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListConnectorGrantsResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}grants\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.grants) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.grants.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.grants, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Dieter_Gateway_V1_ListConnectorGrantsResponse, rhs: Dieter_Gateway_V1_ListConnectorGrantsResponse) -> Bool {
+    if lhs.grants != rhs.grants {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Dieter_Gateway_V1_ConnectorGrantRef: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ConnectorGrantRef"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Dieter_Gateway_V1_ConnectorGrantRef, rhs: Dieter_Gateway_V1_ConnectorGrantRef) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Dieter_Gateway_V1_ConnectorRouting: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ConnectorRouting"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}daemon_ids\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.daemonIds) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.daemonIds.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.daemonIds, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Dieter_Gateway_V1_ConnectorRouting, rhs: Dieter_Gateway_V1_ConnectorRouting) -> Bool {
+    if lhs.daemonIds != rhs.daemonIds {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

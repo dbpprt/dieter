@@ -57,6 +57,7 @@ Commands:
   folder       Synced folders between your machines and phones: members, status, trash
   vault        End-to-end encrypted passwords and TOTP shared by your machines
   device       Pair, approve, revoke, and inspect the account's trusted devices
+  connector    Approve, list, and revoke AI apps (Claude, ChatGPT) that run this CLI via MCP
   peer         Inspect and edit account peer settings (leaderless sync)
   settings     Inspect and update prompt and daemon settings
   prompt       Inspect, update, scope, and preview prompt templates
@@ -3693,6 +3694,115 @@ Add this machine to the roster with the recovery key printed by
 dieter device init, when no trusted device can approve it. "-" reads the key
 from stdin, which keeps it out of shell history. The key commits to the
 roster it was made for and never signs into another one.
+```
+
+## dieter connector (alias: connectors)
+
+```text
+Usage: dieter connector <action> [options]
+
+Connectors are AI apps, such as Claude and ChatGPT, that you connected to
+your Dieter account through the gateway's MCP endpoint (GATEWAY/mcp). A
+connected app has one tool, "dieter", which runs this CLI as you on one of
+your online machines: every command works, including terminals and agent
+turns. Connecting signs you in with GitHub and shows an approval code; type
+it here on a trusted machine to approve. Only approve a code you see on a
+connection you started yourself.
+
+Actions:
+  list       List connected apps
+  review     Show the connection that waits with CODE, without approving it
+  approve    Approve the connection that shows CODE
+  revoke     Disconnect an app; its tokens stop working at once
+  machines   Show or set which machines serve connector calls first
+  log        List the connector calls this machine ran
+
+Every action accepts --machine ID|NAME. Agent turns cannot manage connectors.
+A machine started with DIETER_CONNECTORS=0 never serves connector calls.
+```
+
+### dieter connector list
+
+```text
+Usage: dieter connector list [--format text|json]
+
+List the apps connected to this account, with the machine that approved each
+and when it was last used.
+```
+
+### dieter connector review
+
+```text
+Usage: dieter connector review [--format text|json] CODE
+
+Show which app waits for approval with CODE and which GitHub account started
+it, without approving it.
+```
+
+### dieter connector approve
+
+```text
+Usage: dieter connector approve [--format text|json] CODE
+
+Approve the app connection whose page shows CODE (16 characters, e.g.
+ABCD-EFGH-JKMN-PQRS; case, spaces and hyphens do not matter). This machine
+signs the grant with its device key; every machine checks that signature on
+each call. The app can then run any dieter command as you on your online
+machines until you revoke it. Only approve a connection you started yourself.
+```
+
+### dieter connector revoke
+
+```text
+Usage: dieter connector revoke ID
+
+Disconnect the app with ID (conn_…, see dieter connector list). Its tokens
+stop working at once; connecting again needs a new approval.
+```
+
+### dieter connector machines
+
+```text
+Usage: dieter connector machines [--format text|json]
+       dieter connector machines set MACHINE...
+       dieter connector machines clear
+
+Each connector call runs on one online machine: the first online machine of
+this order, else the machine that has been online longest. "set" replaces the
+order with MACHINE IDs or names; "clear" restores the default.
+```
+
+### dieter connector machines set
+
+```text
+Usage: dieter connector machines [--format text|json]
+       dieter connector machines set MACHINE...
+       dieter connector machines clear
+
+Each connector call runs on one online machine: the first online machine of
+this order, else the machine that has been online longest. "set" replaces the
+order with MACHINE IDs or names; "clear" restores the default.
+```
+
+### dieter connector machines clear
+
+```text
+Usage: dieter connector machines [--format text|json]
+       dieter connector machines set MACHINE...
+       dieter connector machines clear
+
+Each connector call runs on one online machine: the first online machine of
+this order, else the machine that has been online longest. "set" replaces the
+order with MACHINE IDs or names; "clear" restores the default.
+```
+
+### dieter connector log
+
+```text
+Usage: dieter connector log [--connector ID] [--limit N] [--format text|json]
+
+List the connector calls this machine ran, newest first (default 50, at most
+500). Each machine keeps its own log; use --machine to read another's.
 ```
 
 ## dieter peer

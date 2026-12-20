@@ -20,13 +20,15 @@ const signInCookie = "__Host-dieter_gateway_sign_in"
 // GitHub callback. It lives only in the browser, sealed with a key derived from
 // the auth secret, so unauthenticated callers cannot fill gateway storage.
 type oauthPending struct {
-	State           string    `json:"state"`
-	Verifier        string    `json:"verifier"`
-	NativeRedirect  string    `json:"nativeRedirect,omitempty"`
-	NativeChallenge string    `json:"nativeChallenge,omitempty"`
-	EnrollmentID    string    `json:"enrollmentId,omitempty"`
-	EnrollmentCode  string    `json:"enrollmentCode,omitempty"`
-	ExpiresAt       time.Time `json:"expiresAt"`
+	State           string `json:"state"`
+	Verifier        string `json:"verifier"`
+	NativeRedirect  string `json:"nativeRedirect,omitempty"`
+	NativeChallenge string `json:"nativeChallenge,omitempty"`
+	EnrollmentID    string `json:"enrollmentId,omitempty"`
+	EnrollmentCode  string `json:"enrollmentCode,omitempty"`
+	// Connector is an AI app's authorization request (/oauth/authorize).
+	Connector *connectorAuthorization `json:"connector,omitempty"`
+	ExpiresAt time.Time               `json:"expiresAt"`
 }
 
 func (a *Auth) pendingAEAD() (cipher.AEAD, error) {

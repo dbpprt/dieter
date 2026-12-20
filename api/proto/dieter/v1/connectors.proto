@@ -1,0 +1,119 @@
+syntax = "proto3";
+
+package dieter.v1;
+
+option go_package = "github.com/dbpprt/dieter/internal/gen/dieter/v1;dieterv1";
+option java_multiple_files = true;
+option java_package = "com.getdieter.api.v1";
+
+// Connectors are AI apps (ChatGPT, Claude) that a person connected to the
+// account through the gateway's MCP endpoint. A connector runs the dieter CLI
+// on an online daemon of the account, as the operator. A person approves each
+// connection on a trusted device by typing the code the consent page shows;
+// the approving daemon signs the grant, and every daemon verifies it. Agent
+// turns are refused for every mutation.
+service ConnectorService {
+  // ListConnectors lists the account's active connector grants.
+  rpc ListConnectors(ListConnectorsRequest) returns (ListConnectorsResponse);
+  // ReviewConnectorRequest shows the pending request the code belongs to,
+  // without approving it.
+  rpc ReviewConnectorRequest(ReviewConnectorRequestRequest) returns (ConnectorRequestInfo);
+  // ApproveConnectorRequest approves the request the code belongs to: this
+  // daemon signs a grant for it.
+  rpc ApproveConnectorRequest(ApproveConnectorRequestRequest) returns (Connector);
+  // RevokeConnector revokes a grant at the gateway and records the revocation
+  // for every daemon.
+  rpc RevokeConnector(RevokeConnectorRequest) returns (RevokeConnectorResponse);
+  // GetConnectorRouting returns the order in which machines serve connector
+  // calls; empty means the machine connected longest.
+  rpc GetConnectorRouting(GetConnectorRoutingRequest) returns (ConnectorRouting);
+  rpc SetConnectorRouting(SetConnectorRoutingRequest) returns (ConnectorRouting);
+  // ListConnectorCalls returns this machine's audit log of connector calls,
+  // newest first.
+  rpc ListConnectorCalls(ListConnectorCallsRequest) returns (ListConnectorCallsResponse);
+}
+
+message Connector {
+  string id = 1;
+  // The OAuth client_id (the AI app's client metadata document URL) and its
+  // host, which identifies the app.
+  string client_id = 2;
+  string client_host = 3;
+  string client_name = 4;
+  // The daemon that approved and signed the grant.
+  string approver_daemon_id = 5;
+  // The GitHub login that signed in when the app connected.
+  string login = 6;
+  string created_at = 7;
+  string last_used_at = 8;
+  string last_daemon_id = 9;
+}
+
+message ListConnectorsRequest {}
+
+message ListConnectorsResponse {
+  repeated Connector connectors = 1;
+}
+
+message ConnectorRequestInfo {
+  string id = 1;
+  string client_id = 2;
+  string client_host = 3;
+  string client_name = 4;
+  string redirect_uri = 5;
+  string login = 6;
+  string created_at = 7;
+  string expires_at = 8;
+}
+
+message ReviewConnectorRequestRequest {
+  // The code the consent page shows (16 characters; case, spaces and hyphens
+  // do not matter).
+  string code = 1;
+}
+
+message ApproveConnectorRequestRequest {
+  string code = 1;
+}
+
+message RevokeConnectorRequest {
+  string id = 1;
+}
+
+message RevokeConnectorResponse {
+  string id = 1;
+}
+
+message GetConnectorRoutingRequest {}
+
+message SetConnectorRoutingRequest {
+  // Daemon IDs in order of preference. Empty clears the order.
+  repeated string daemon_ids = 1;
+}
+
+message ConnectorRouting {
+  repeated string daemon_ids = 1;
+}
+
+message ListConnectorCallsRequest {
+  // Only this grant's calls; empty lists every grant's.
+  string connector_id = 1;
+  // At most this many calls (default 50, at most 500).
+  int32 limit = 2;
+}
+
+message ConnectorCall {
+  string at = 1;
+  string connector_id = 2;
+  repeated string args = 3;
+  int32 exit_code = 4;
+  int64 duration_millis = 5;
+  int64 output_bytes = 6;
+  bool timed_out = 7;
+  // The host of the AI app that made the call.
+  string client_host = 8;
+}
+
+message ListConnectorCallsResponse {
+  repeated ConnectorCall calls = 1;
+}

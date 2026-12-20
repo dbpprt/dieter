@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/url"
 	"sync"
 	"sync/atomic"
@@ -35,7 +36,10 @@ type GatewayClient struct {
 	Identity      *Identity
 	// TunnelTarget is the daemon's loopback TLS endpoint (a DirectRoute) that
 	// relay tunnels connect to; empty refuses tunnels.
-	TunnelTarget          string
+	TunnelTarget string
+	// ConnectorHandler serves connector tunnels: the gateway forwards AI
+	// apps' MCP requests to it as plain HTTP. Nil refuses them.
+	ConnectorHandler      http.Handler
 	Version               string
 	Routes                []*gatewayv1.DirectCandidate
 	Log                   *slog.Logger
@@ -582,7 +586,12 @@ func (c *GatewayClient) openTunnel(ctx context.Context, lane relay.Lane, frame *
 	go func() {
 		var socket net.Conn
 		err := errors.New("daemon endpoint is not configured")
-		if c.TunnelTarget != "" {
+		if frame.GetTunnelTarget() == gatewayv1.TunnelTarget_TUNNEL_TARGET_CONNECTOR {
+			// Connector calls arrive on the command lane only.
+			if c.ConnectorHandler != nil && lane == relay.Command {
+				socket, err = serveConnector(ctx, c.ConnectorHandler), nil
+			}
+		} else if c.TunnelTarget != "" {
 			dialCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 			var dialer net.Dialer
 			socket, err = dialer.DialContext(dialCtx, "tcp", c.TunnelTarget)
@@ -697,6 +706,9 @@ func (c *GatewayClient) controlCapabilities() []string {
 	capabilities := []string{}
 	if c.ControlWebRTC {
 		capabilities = append(capabilities, "control_webrtc_v1")
+	}
+	if c.ConnectorHandler != nil {
+		capabilities = append(capabilities, "connector_v1")
 	}
 	return capabilities
 }
