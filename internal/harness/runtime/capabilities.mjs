@@ -49,6 +49,40 @@ function agentReportText(output) {
   return text || output;
 }
 
+// An ACP tool result as the bridge reports it: content blocks, often text.
+function acpToolText(output) {
+  if (typeof output === "string") return output;
+  const blocks = Array.isArray(output)
+    ? output
+    : Array.isArray(output?.content)
+      ? output.content
+      : [];
+  return blocks
+    .map((block) => (block?.type === "content" ? block.content : block))
+    .filter((block) => block?.type === "text" && typeof block.text === "string")
+    .map((block) => block.text)
+    .join("\n");
+}
+
+// DSH's list_agents reports one child per line: "name [state] — description".
+const dshAgentStates = new Map([
+  ["running", "running"],
+  ["active", "running"],
+  ["pending", "running"],
+  ["inactive", "completed"],
+  ["idle", "completed"],
+  ["completed", "completed"],
+  ["done", "completed"],
+  ["failed", "failed"],
+  ["error", "failed"],
+  ["interrupted", "aborted"],
+  ["cancelled", "aborted"],
+  ["canceled", "aborted"],
+  ["stopped", "aborted"],
+]);
+const dshSpawnTools = new Set(["subagent", "subagent_fork"]);
+const dshAgentTools = new Set([...dshSpawnTools, "send_message", "interrupt_agent", "list_agents"]);
+
 // Claude Code names its subagents "a" + 16 hex digits. SendMessage also
 // reaches teammates and other sessions (uds:…, c-…, names); only an agent id
 // resumes one of the conversation's subagents.
@@ -95,6 +129,10 @@ export function createSubagentCapabilityCollector({
   // agentId → identity of Agent calls this worker saw, for SendMessage resumes.
   const claudeAgents = new Map();
   const claudeResumes = new Set();
+  // DSH tool calls this worker saw (id → tool and input), and the Dieter
+  // subagent of each DSH agent name.
+  const dshToolCalls = new Map();
+  const dshAgents = new Map();
   let claudeTaskSequence = 0;
   let taskPlan;
   let taskPlanFingerprint = "";
@@ -278,6 +316,14 @@ export function createSubagentCapabilityCollector({
       toolName === "todo_write"
     ) {
       replaceTaskPlan({ tasks: chunk.input?.todos, source: "todo_write" });
+      return;
+    }
+    if (
+      adapter === "dsh-acp" &&
+      (chunk.type === "tool-output-available" || chunk.type === "tool-output-error") &&
+      dshToolCalls.has(id)
+    ) {
+      consumeDSHAgentResult(id, chunk);
       return;
     }
     if (
@@ -531,8 +577,75 @@ export function createSubagentCapabilityCollector({
 
   function consumeACPToolCall(toolCall) {
     if (adapter !== "dsh-acp" || !toolCall || typeof toolCall !== "object") return;
-    if (String(toolCall.title || "").toLowerCase() !== "todo_write") return;
-    replaceTaskPlan({ tasks: toolCall.rawInput?.todos, source: "todo_write" });
+    const tool = String(toolCall.name || toolCall.title || "").toLowerCase();
+    const input =
+      toolCall.rawInput && typeof toolCall.rawInput === "object" ? toolCall.rawInput : {};
+    if (tool === "todo_write") {
+      replaceTaskPlan({ tasks: input.todos, source: "todo_write" });
+      return;
+    }
+    const id = toolCall.toolCallId;
+    if (!dshAgentTools.has(tool) || typeof id !== "string" || !id) return;
+    dshToolCalls.set(id, { tool, input });
+    if (dshSpawnTools.has(tool)) {
+      const name = String(input.name || "").trim();
+      upsert(id, {
+        parentToolCallId: id,
+        name: String(input.description || name || "Subagent"),
+        agentType: tool === "subagent_fork" ? "Fork" : "Subagent",
+        description: String(input.description || ""),
+        task: String(input.prompt || input.task || input.message || ""),
+        status: "running",
+      });
+      if (name) dshAgents.set(name, id);
+      return;
+    }
+    if (tool !== "send_message") return;
+    // A follow-up starts the agent again. One from an earlier turn is
+    // unknown here; the message names the work instead.
+    const agent = String(input.agent || input.to || "").trim();
+    if (!agent) return;
+    const known = dshAgents.get(agent);
+    if (known) {
+      upsert(known, { status: "running", endedAt: undefined, error: undefined });
+      return;
+    }
+    dshAgents.set(agent, id);
+    upsert(id, {
+      parentToolCallId: id,
+      name: agent,
+      agentType: "Subagent",
+      description: `Follow-up to ${agent}`,
+      task: String(input.message || ""),
+      status: "running",
+    });
+  }
+
+  function consumeDSHAgentResult(id, chunk) {
+    const { tool, input } = dshToolCalls.get(id);
+    const failed = chunk.type === "tool-output-error";
+    const text = failed ? String(chunk.errorText || "") : acpToolText(chunk.output);
+    if (dshSpawnTools.has(tool)) {
+      if (failed) {
+        upsert(id, { status: "failed", error: text || "Subagent failed" });
+        return;
+      }
+      const name = /^started subagent (\S+)/i.exec(text.trim())?.[1];
+      if (name) dshAgents.set(name, id);
+      return;
+    }
+    if (tool === "interrupt_agent") {
+      const agent = dshAgents.get(String(input.agent || "").trim());
+      if (agent && !failed) upsert(agent, { status: "aborted" });
+      return;
+    }
+    if (tool !== "list_agents" || failed) return;
+    for (const line of text.split("\n")) {
+      const match = /^(\S+) \[([a-z_ -]+)\]/i.exec(line.trim());
+      const agent = match && dshAgents.get(match[1]);
+      const status = match && dshAgentStates.get(match[2].trim().toLowerCase());
+      if (agent && status && status !== subagents.get(agent)?.status) upsert(agent, { status });
+    }
   }
 
   function setProviderStatus(notice) {

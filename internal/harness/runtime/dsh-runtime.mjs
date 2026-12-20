@@ -6,6 +6,8 @@ import { dshACPArgs, dshPackageVersion } from "./provider-options.mjs";
 export const dshProxyExecutable = "dieter-dsh-acp";
 // The turn's reasoning effort, read by the proxy.
 export const dshEffortVariable = "DIETER_DSH_REASONING_EFFORT";
+// The user's home directory, which the proxy restores for DSH.
+export const dshUserHomeVariable = "DIETER_DSH_USER_HOME";
 
 const proxySource = readFileSync(new URL("./dsh-acp-proxy.mjs", import.meta.url), "utf8");
 
@@ -48,5 +50,20 @@ export function createLocalDSH(settings = {}) {
     async getBootstrap(options) {
       return withDSHProxy(await harness.getBootstrap(options));
     },
+  };
+}
+
+// DSH reports how full a session's context is with ACP usage_update
+// notifications ({used, size} in tokens), which reach the runner as raw parts.
+export function dshContextUsage(part) {
+  if (part?.type !== "raw") return undefined;
+  const update = part.rawValue;
+  if (update?.sessionUpdate !== "usage_update") return undefined;
+  const usedTokens = Number(update.used);
+  const windowTokens = Number(update.size);
+  if (!Number.isSafeInteger(usedTokens) || usedTokens <= 0) return undefined;
+  return {
+    usedTokens,
+    windowTokens: Number.isSafeInteger(windowTokens) && windowTokens > 0 ? windowTokens : 0,
   };
 }

@@ -275,6 +275,8 @@ harnesses:
         level: between-turns
       - id: effort-selection
         level: between-turns
+      - id: subagents
+        level: progress
       - id: task-plan
         level: snapshots
     defaultModel: default

@@ -150,8 +150,8 @@ try {
     cwd: projectPath,
     env: {
       ...process.env,
+      // Like a turn: the user's home, with the bootstrap's executables first.
       DSH_HOME: dshHome(),
-      HOME: launch.home,
       PATH: [join(launch.home, ".local", "bin"), process.env.PATH].filter(Boolean).join(delimiter),
       DSH_TELEMETRY_DISABLED: "1",
     },

@@ -554,6 +554,8 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 		_, _ = response.Write([]byte("data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":null,\"reasoning_content\":\"\"}}]}\n\n"))
 		if requestNumber == 1 {
 			_, _ = response.Write([]byte("data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_dieter_plan\",\"type\":\"function\",\"function\":{\"name\":\"todo_write\",\"arguments\":\"{\\\"todos\\\":[{\\\"content\\\":\\\"Verify DSH ACP\\\",\\\"status\\\":\\\"in_progress\\\"}]}\"}}]}}]}\n\n"))
+			// DSH's shell runs with the user's home.
+			_, _ = response.Write([]byte("data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_dieter_home\",\"type\":\"function\",\"function\":{\"name\":\"bash\",\"arguments\":\"{\\\"command\\\":\\\"echo DSH_HOME_IS=$HOME\\\",\\\"description\\\":\\\"Print HOME\\\"}\"}}]}}]}\n\n"))
 			_, _ = response.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"\"},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2}}\n\n"))
 		} else {
 			text := "DSH_E2E_OK"
@@ -684,6 +686,11 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 	if err != nil || !strings.Contains(firstStream, "DSH_E2E_OK") || strings.Contains(firstStream, "tool-input-error") || !strings.Contains(firstCapabilities, "Verify DSH ACP") || !strings.Contains(string(state), `"acpSessionId"`) {
 		t.Fatalf("first stream=%q capabilities=%q state=%s err=%v", firstStream, firstCapabilities, state, err)
 	}
+	// Tool calls carry DSH's tool names, and the context meter DSH's own
+	// measurement of the fixture model's window.
+	if !strings.Contains(firstStream, `"toolName":"bash"`) || !strings.Contains(firstStream, `"toolName":"todo_write"`) || !strings.Contains(firstStream, `"contextWindowTokens":1000000`) || !regexp.MustCompile(`"totalTokens":[1-9][0-9]*\},"contextWindowTokens":1000000`).MatchString(firstStream) {
+		t.Fatalf("first stream tool names or context usage: %q", firstStream)
+	}
 	secondStream, _, resumedState, err := run("Confirm this resumed session.", "assistant_dsh_2", "low", state)
 	if err != nil || !strings.Contains(secondStream, "DSH_RESUME_OK") || !strings.Contains(string(resumedState), `"acpSessionId"`) {
 		t.Fatalf("resumed stream=%q state=%s err=%v", secondStream, resumedState, err)
@@ -721,6 +728,10 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 		if apiAuthorization[index] != "Bearer dieter-e2e-key" {
 			t.Errorf("request %d authorization=%q", index+1, apiAuthorization[index])
 		}
+	}
+	homeMessages, _ := json.Marshal(apiRequests[1]["messages"])
+	if !strings.Contains(string(homeMessages), "DSH_HOME_IS="+userHome) {
+		t.Errorf("DSH's shell did not run with the user's home %q: %s", userHome, homeMessages)
 	}
 	freshMessages, _ := json.Marshal(apiRequests[3]["messages"])
 	if !strings.Contains(string(freshMessages), "new DeepSeek Harness session") || strings.Contains(string(freshMessages), "Use todo_write once") {

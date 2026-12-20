@@ -72,6 +72,8 @@ conversation. Codex reports their lifecycle automatically when it delegates;
 there is no Dieter setting to enable. To try it, explicitly ask Codex to
 delegate two independent pieces of work to subagents. Claude Code's Agent calls
 appear there too, and so does each later resumption of one of those agents.
+DSH's subagents appear with their task and state; DSH does not report a
+subagent's own output.
 
 ## Runtime lifecycle
 
@@ -146,8 +148,9 @@ behind an OpenAI-compatible server. A model's `reasoningEfforts` are the levels
 the thinking picker offers (`off:` adds Off), and the provider's `reasoning`
 setting is the level a conversation starts with. DSH's own
 [provider guide](https://www.npmjs.com/package/@deepseek-ai/dsh) documents every
-field. DSH runs with a private home directory of its ACP bootstrap, so commands it
-runs do not see your `~/.gitconfig` or `~/.ssh`. A conversation started on an
+field. Commands DSH runs see your home directory, with your `~/.gitconfig`,
+`~/.ssh` and CLI logins. The context meter shows how full DSH reports the
+context. A conversation started on an
 earlier DSH version continues in a new DSH session after an update, without the
 earlier context. Its history stays visible in Dieter.
 
