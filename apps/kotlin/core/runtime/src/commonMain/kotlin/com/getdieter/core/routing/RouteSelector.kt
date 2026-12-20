@@ -34,13 +34,12 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class RoutingPolicy(
     /** Try loopback candidates: only hosts that can run a daemon themselves (macOS, JVM). */
@@ -229,6 +228,7 @@ class RouteSelector(
         gateway: GatewayServiceClient,
         dial: Dial,
         factory: ControlChannelFactory,
+        signalingRelay: suspend () -> DataPlane,
     ): DataPlane =
         withTimeout(policy.controlTimeout) {
             val started = TimeSource.Monotonic.markNow()
@@ -237,30 +237,17 @@ class RouteSelector(
             val channel = factory.create(RTCConfiguration.ADAPTER.encode(configuration))
             var direct: RpcChannel? = null
             try {
-                val session = coroutineScope {
-                    val bootstrap = async { relay(dial) }
-                    val offer =
-                        try {
-                            channel.offer()
-                        } catch (error: Throwable) {
-                            bootstrap.cancel()
-                            runCatching { bootstrap.await() }.getOrNull()?.close()
-                            throw error
-                        }
-                    val signaling = bootstrap.await()
-                    try {
-                        signaling.client
-                            .StartControlConnection()
-                            .execute(
-                                StartControlConnectionRequest(
-                                    rtc_configuration = configuration,
-                                    offer_sdp = offer,
-                                )
+                val offer = channel.offer()
+                val signaling = signalingRelay()
+                val session =
+                    signaling.client
+                        .StartControlConnection()
+                        .execute(
+                            StartControlConnectionRequest(
+                                rtc_configuration = configuration,
+                                offer_sdp = offer,
                             )
-                    } finally {
-                        signaling.close()
-                    }
-                }
+                        )
                 val port = channel.connect(session.answer_sdp)
                 direct = transport.direct(dial.target(LOOPBACK, port), dial.tokens)
                 val client: DaemonApi = GrpcDaemonApi(direct.client)
@@ -303,58 +290,90 @@ class RouteSelector(
         gateway: GatewayServiceClient,
         dial: Dial,
         factory: ControlChannelFactory,
-    ): DataPlane = coroutineScope {
+    ): DataPlane {
         val daemonId = dial.daemonId
-        val winner = CompletableDeferred<DataPlane>()
-        var failures = 0
-        var lastError: Throwable? = null
-        val fallbackStart = CompletableDeferred<Unit>()
-        fun offer(result: Result<DataPlane>) {
-            result.onSuccess { plane -> if (!winner.complete(plane)) plane.close() }
-            result.onFailure { error ->
-                lastError = error
-                if (++failures == 2) winner.completeExceptionally(error)
-            }
-        }
-        val preferred = async {
-            val result = runCatching { control(gateway, dial, factory) }
-            if (result.exceptionOrNull() is CancellationException && winner.isCompleted)
-                return@async
-            result.exceptionOrNull()?.let {
-                logger.info(
-                    TAG,
-                    "WebRTC control route unavailable for $daemonId: ${Failures.message(it)}",
-                )
-            }
-            offer(result)
-            fallbackStart.complete(Unit)
-        }
-        val timer = launch {
-            delay(policy.hedgeDelay)
-            fallbackStart.complete(Unit)
-        }
-        val fallback = async {
-            fallbackStart.await()
-            if (winner.isCompleted) return@async
-            offer(runCatching { relay(dial) })
-        }
         try {
-            val plane = winner.await()
+            val plane =
+                raceControlRoute(policy.hedgeDelay, { relay(dial) }) { bootstrap ->
+                    try {
+                        control(gateway, dial, factory, bootstrap)
+                    } catch (error: Throwable) {
+                        if (
+                            error !is CancellationException || error is TimeoutCancellationException
+                        )
+                            logger.info(
+                                TAG,
+                                "WebRTC control route unavailable for $daemonId: ${Failures.message(error)}",
+                            )
+                        throw error
+                    }
+                }
             if (plane.kind == RouteKind.RELAY) cooldown.recordFailure(daemonId)
             else cooldown.recordSuccess(daemonId)
-            plane
+            return plane
         } catch (error: Throwable) {
             if (error !is CancellationException) cooldown.recordFailure(daemonId)
-            throw lastError ?: error
-        } finally {
-            timer.cancel()
-            preferred.cancel()
-            fallback.cancel()
+            throw error
         }
     }
 
     private companion object {
         const val TAG = "Routing"
         const val LOOPBACK = "127.0.0.1"
+    }
+}
+
+/**
+ * Start the authenticated signaling relay alongside ICE setup. If WebRTC is still connecting at the
+ * deadline, its already healthy relay can carry the app's calls immediately. A stalled or failed
+ * setup still gets an independent relay attempt. Confined to the core dispatcher.
+ */
+internal suspend fun raceControlRoute(
+    headStart: Duration,
+    relay: suspend () -> DataPlane,
+    control: suspend (suspend () -> DataPlane) -> DataPlane,
+): DataPlane {
+    // At most the signaling relay, WebRTC and one fallback. Retain ownership until all jobs
+    // have stopped so cancellation or simultaneous successes cannot leak a tunnel.
+    val opened = mutableListOf<DataPlane>()
+    suspend fun openRelay() = relay().also { opened += it }
+    var selected: DataPlane? = null
+    try {
+        selected = coroutineScope {
+            val bootstrap = async { runCatching { openRelay() } }
+            val preferred = async {
+                runCatching { control { bootstrap.await().getOrThrow() }.also { opened += it } }
+            }
+            try {
+                val early = withTimeoutOrNull(headStart) { preferred.await() }
+                if (early != null) {
+                    // Signaling itself may have failed on a broken tunnel.
+                    bootstrap.cancel()
+                    return@coroutineScope early.getOrNull() ?: openRelay()
+                }
+                // WebRTC needs the verified relay first. Once its head start expires,
+                // using that relay is always faster than finishing ICE and another TLS dial.
+                preferred.cancel()
+                if (bootstrap.isCompleted) {
+                    return@coroutineScope bootstrap.await().getOrNull() ?: openRelay()
+                }
+                // A slow first handshake can still win after the second one starts.
+                val fallback = async { runCatching { openRelay() } }
+                try {
+                    select {
+                        bootstrap.onAwait { it.getOrNull() ?: fallback.await().getOrThrow() }
+                        fallback.onAwait { it.getOrNull() ?: bootstrap.await().getOrThrow() }
+                    }
+                } finally {
+                    fallback.cancel()
+                }
+            } finally {
+                preferred.cancel()
+                bootstrap.cancel()
+            }
+        }
+        return selected
+    } finally {
+        for (plane in opened) if (plane !== selected) plane.close()
     }
 }

@@ -56,6 +56,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -311,14 +313,29 @@ internal constructor(
      * within [ConversationConfig.lagGrace], gets a bounded unary read. Healthy idle watches need no
      * periodic polling or silence timeout.
      */
-    private suspend fun recover() {
+    private suspend fun recover(owner: String) {
+        // The watch and its fallback share the same connection. Starting the timer during
+        // route selection queues two full reads together on a slow reconnect. Give the watch
+        // its head start on each new connection and drop obsolete reads when it goes away.
+        val routes = sessions.routes.map { it[owner] }
+        val available =
+            syncs?.let { states ->
+                routes.combine(states) { route, machines ->
+                    when (machines[owner]?.state) {
+                        SyncState.OFFLINE,
+                        SyncState.INCOMPATIBLE -> null
+                        else -> route
+                    }
+                }
+            } ?: routes
+        available.distinctUntilChanged().collectLatest { route ->
+            if (route != null) recoverOnRoute(owner)
+        }
+    }
+
+    private suspend fun recoverOnRoute(owner: String) {
         delay(config.hedgeDelay)
         while (needsRead() && !paused) {
-            val owner = daemonId ?: return
-            sessions.gateways.filterNotNull().first()
-            if (!needsRead()) return
-            if (syncs?.value?.get(owner)?.state in setOf(SyncState.OFFLINE, SyncState.INCOMPATIBLE))
-                return
             try {
                 val snapshot =
                     sessions.call(owner, config.readTimeout) {
@@ -874,8 +891,13 @@ internal constructor(
             )
         }
         reconcileAgent()
-        if (needsRead && !paused && daemonId != null && recovery?.isActive != true)
-            recovery = scope.launch { recover() }
+        val owner = daemonId
+        if (!needsRead || paused || owner == null) {
+            recovery?.cancel()
+            recovery = null
+        } else if (recovery?.isActive != true) {
+            recovery = scope.launch { recover(owner) }
+        }
     }
 
     /** A reply, a turn that started and ended, or a rejected send ends the wait. */

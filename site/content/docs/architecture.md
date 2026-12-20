@@ -48,9 +48,10 @@ Clients prefer:
 2. **Data-only WebRTC**, using a direct ICE pair or TURN when supported.
 3. **Gateway relay tunnel** if earlier routes cannot connect.
 
-Native clients start a parallel relay connection if WebRTC is still connecting
-after one second, use whichever route becomes healthy first, and close the
-unused attempt. Application requests are sent once.
+Native clients open a relay tunnel for WebRTC signaling. If WebRTC is still
+connecting after one second, they reuse that tunnel when it's ready or try a
+second relay connection if the first is still opening. They close unused
+connections and send each application request once.
 
 All carry the same `dieter.v1` daemon API (one service per domain), inside the
 same TLS 1.3 connection between your device and the daemon. Both ends

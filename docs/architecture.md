@@ -52,9 +52,10 @@ so the CLI never links the daemon's storage or engine.
   then a data-only WebRTC channel (direct ICE or TURN), then a gateway relay
   tunnel. All three carry the same mutual TLS 1.3 connection, pinned on both
   sides to keys in the account's device roster; WebRTC signaling itself runs
-  over a relay tunnel. Native clients hedge a still-connecting WebRTC attempt
-  with a relay connection after one second and keep whichever becomes healthy
-  first. A request is sent once. The data channel credits 16 KiB frames; each
+  over a relay tunnel. Native clients open that tunnel alongside ICE setup.
+  If WebRTC is still connecting after one second, they reuse the verified
+  signaling tunnel or race a fresh relay if the first is still opening.
+  A request is sent once. The data channel credits 16 KiB frames; each
   side advertises its receive window in `StartControlConnection` (Go peers 512
   frames, 8 MiB), and a peer that advertises none gets the base 16.
 - **Relay.** The daemon keeps four authenticated link connections to the
@@ -79,8 +80,11 @@ so the CLI never links the daemon's storage or engine.
   peer-sync round, both sides compare roster heads through `TrustService`, so
   an entry the gateway withholds still propagates.
 - **Watches.** Clients observe each online machine's `WatchChanges` stream and
-  resume from the last delivered cursor. Recovery never replays mutations,
-  process starts or stdin.
+  resume from the last delivered cursor. For clients advertising gzip, the
+  daemon compresses state and transcript replies per gRPC message before
+  encryption. The raw loopback hop stays uncompressed. The fallback read for
+  a slow transcript watch waits for a connected route before starting its
+  timer. Recovery never replays mutations, process starts or stdin.
 - **Execution.** `internal/engine` admits turns under a per-conversation
   runtime lease, starts harness workers through the Node runtime, and records
   transcripts and status in the store. The scheduler

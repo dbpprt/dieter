@@ -10,6 +10,7 @@ import (
 	"time"
 
 	gatewayv1 "github.com/dbpprt/dieter/internal/gen/dieter/gateway/v1"
+	dieterv1 "github.com/dbpprt/dieter/internal/gen/dieter/v1"
 	"github.com/dbpprt/dieter/internal/security/localauth"
 	"github.com/dbpprt/dieter/internal/security/trust"
 	"github.com/dbpprt/dieter/internal/transport/relay"
@@ -17,6 +18,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/encoding/gzip"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
@@ -183,6 +185,15 @@ func (s *DirectServer) forward(ctx context.Context, stream grpc.ServerStream, me
 	}
 	if err := call.CloseSend(); err != nil {
 		return err
+	}
+	// A cold sync brings a full replica from each online machine. Compress
+	// these text-heavy reads before sending headers, on every carrier. gRPC
+	// declines the selection when the client didn't advertise gzip, leaving
+	// the default encoding in place. Keep bulk files and tunnels out of this.
+	switch method {
+	case dieterv1.StateService_WatchChanges_FullMethodName, dieterv1.StateService_GetState_FullMethodName,
+		dieterv1.ConversationService_WatchConversation_FullMethodName, dieterv1.ConversationService_GetConversation_FullMethodName:
+		_ = grpc.SetSendCompressor(ctx, gzip.Name)
 	}
 	if headers, err := call.Header(); err == nil {
 		_ = stream.SendHeader(headers)

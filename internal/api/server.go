@@ -5,6 +5,7 @@ import (
 	hostfolders "github.com/dbpprt/dieter/internal/host/folders"
 	hostmemory "github.com/dbpprt/dieter/internal/host/memory"
 	"log/slog"
+	"math"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -290,6 +291,9 @@ func NewWithOptions(data *store.Store, logger *slog.Logger, options Options) *Se
 		return false
 	}
 	for path, handler := range newService(s).handlers(
+		// This hop is always loopback. DirectServer negotiates compression with
+		// the remote client, so avoid compressing and inflating the same bytes here.
+		connect.WithCompressMinBytes(math.MaxInt),
 		connect.WithInterceptors(&clientCompatibilityInterceptor{state: s.daemonState}, errorInterceptor{}),
 	) {
 		s.mux.Handle(path, handler)

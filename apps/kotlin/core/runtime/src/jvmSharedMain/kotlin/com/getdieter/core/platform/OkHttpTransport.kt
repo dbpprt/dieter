@@ -141,7 +141,8 @@ class OkHttpRpcTransport(
                 }
                 .apply(configure)
                 .build()
-        // Wire gzips requests by default; the Go gateway and daemon register no decompressor.
+        // The gateway and older daemons need uncompressed requests. Wire still advertises
+        // gzip support for replies, so newer daemons can compress sync and transcript data.
         val client: GrpcClient =
             GrpcClient.Builder()
                 .client(http)

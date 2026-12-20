@@ -10,6 +10,20 @@ copy the **Unreleased** notes into a section named after that exact version
 
 No unreleased changes.
 
+## 0.7.470
+
+### Changed
+
+- Large boards and conversations use less data over remote connections.
+  Daemons compress sync and transcript replies for clients that support gzip.
+
+### Fixed
+
+- When WebRTC takes time to connect, the app can reuse the relay it already
+  verified for signaling.
+- Opening a cached conversation while reconnecting no longer queues a second
+  transcript download just because the connection took time to open.
+
 ## 0.7.469
 
 ### Changed
