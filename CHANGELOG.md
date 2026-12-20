@@ -10,6 +10,23 @@ copy the **Unreleased** notes into a section named after that exact version
 
 No unreleased changes.
 
+## 0.7.473
+
+### Added
+
+- DeepSeek Harness (DSH) conversations have a thinking picker with the levels
+  DSH offers for the selected model (for example Off, High and Max), a context
+  meter with DSH's own measurement, and a Subagents tab that lists the
+  subagents DSH starts with their task and state.
+
+### Changed
+
+- Commands DSH runs now see your home directory, with your `~/.gitconfig`,
+  `~/.ssh` and CLI logins, like Codex and Claude Code. DSH tool calls show
+  their names (bash, read, subagent…) instead of `acp_tool_call_…`. A DSH
+  conversation from 0.7.471 or 0.7.472 continues once in a new DSH session,
+  without the earlier context; its history stays visible.
+
 ## 0.7.472
 
 ### Added
