@@ -10,6 +10,16 @@ copy the **Unreleased** notes into a section named after that exact version
 
 No unreleased changes.
 
+## 0.7.474
+
+### Changed
+
+- DeepSeek Harness (DSH) runs without its own sandbox and approvals, like Codex
+  and Claude Code, so the commands it runs can write outside the worktree
+  (caches, tool state, your git configuration). Set
+  `DSH_PERMISSION_MODE=workspace-write` in the daemon's environment to keep
+  DSH's sandbox.
+
 ## 0.7.473
 
 ### Added
