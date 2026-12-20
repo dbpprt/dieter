@@ -8,7 +8,25 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
-Nothing yet.
+No unreleased changes.
+
+## 0.7.469
+
+### Changed
+
+- Copy a card's full ID on Android, iOS and macOS.
+- Reconnect a Codex MCP server from a remote card, including after an
+  interrupted turn.
+- Daemon logs separate time spent waiting for a writer from time spent in
+  SQLite commits and show file descriptor usage and snapshot pressure.
+
+### Fixed
+
+- Creating cards and chats, moving cards and starting tasks block other
+  writes and sync for less time on large boards. Project views also avoid
+  loading conversation details for cards outside the results.
+- Failed subprocess launches immediately release partially opened pipes,
+  even when the process has run out of file descriptors.
 
 ## 0.7.468
 
