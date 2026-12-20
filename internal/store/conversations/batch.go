@@ -34,7 +34,7 @@ func (s *Store) AppendUIChunks(cardRef, turnID string, chunks []json.RawMessage)
 		}
 		events[i] = model.ConversationEvent{Type: "ui-chunk", TurnID: turnID, Data: chunk}
 	}
-	release, err := s.home.BeginWriteKind(writeKind)
+	release, err := s.home.BeginWriteFor("turn.append", writeKind)
 	if err != nil {
 		return nil, model.Conversation{}, err
 	}

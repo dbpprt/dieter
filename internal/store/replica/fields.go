@@ -20,6 +20,20 @@ func objectFields(value any) map[string]json.RawMessage {
 	return fields
 }
 
+// SelectedField applies domain presentation rules to one register. A true
+// archive or deletion wins concurrent edits, even when another sibling ranks first.
+func SelectedField(record crdt.Record, field string) json.RawMessage {
+	if field == "archived" || field == "deleted" {
+		for _, v := range record.Versions {
+			if bytes.Equal(v.Value, []byte("true")) {
+				return v.Value
+			}
+		}
+	}
+	value, _ := crdt.Selected(record)
+	return value
+}
+
 // EntityFields reads one domain entity from its per-field records: the
 // selected value of every schema field and the keys of conflicted fields.
 func EntityFields(data PeerData, kind, id string) (map[string]json.RawMessage, []string) {
@@ -31,15 +45,8 @@ func EntityFields(data PeerData, kind, id string) (map[string]json.RawMessage, [
 		if len(record.Versions) > 1 && field != "updatedAt" {
 			conflicts = append(conflicts, crdt.Key(kind, record.ID))
 		}
-		if raw, ok := crdt.Selected(record); ok {
+		if raw := SelectedField(record, field); raw != nil {
 			fields[field] = raw
-		}
-		if field == "archived" || field == "deleted" {
-			for _, v := range record.Versions {
-				if bytes.Equal(v.Value, []byte("true")) {
-					fields[field] = v.Value
-				}
-			}
 		}
 	}
 	sort.Strings(conflicts)

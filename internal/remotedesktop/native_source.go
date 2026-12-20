@@ -19,6 +19,7 @@ import (
 	"time"
 
 	dieterv1 "github.com/dbpprt/dieter/internal/gen/dieter/v1"
+	"github.com/dbpprt/dieter/internal/platform/execpipe"
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
@@ -408,20 +409,16 @@ func (s *nativeHelperSource) Stream(ctx context.Context, emit func(media.Sample)
 	defer cancel()
 	command := exec.CommandContext(processCtx, s.path, args...)
 	configureCaptureCommand(command)
-	stdout, err := command.StdoutPipe()
-	if err != nil {
-		return err
-	}
-	stdin, err := command.StdinPipe()
-	if err != nil {
-		return err
-	}
 	events, eventWriter, err := os.Pipe()
 	if err != nil {
 		return err
 	}
 	defer events.Close()
 	defer eventWriter.Close()
+	stdin, stdout, err := execpipe.Open(command)
+	if err != nil {
+		return err
+	}
 	command.ExtraFiles = []*os.File{eventWriter}
 	stderr := &captureStderr{log: s.logger}
 	command.Stderr = stderr

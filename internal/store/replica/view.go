@@ -44,13 +44,20 @@ type peerView struct {
 // Domain projections pin an MVCC snapshot so an unrelated streamed update cannot
 // abort a normal read. A separate read-only pool leaves the single writer
 // connection available, including when a projection performs a nested read.
-func (s *Store) OpenPeerSnapshot(account string) (PeerData, error) {
+func (s *Store) OpenPeerSnapshot(account string) (_ PeerData, result error) {
+	defer func() {
+		if result != nil && !errors.Is(result, crdt.ErrCapacity) {
+			s.snapshots.lastCode.Store(int32(sqliteCode(result)))
+			s.snapshots.failures.Add(1)
+		}
+	}()
 	if _, err := s.peerDatabase(account); err != nil {
 		return PeerData{}, err
 	}
 	select {
 	case s.peerSnapshotSlots <- struct{}{}:
 	default:
+		s.snapshots.rejected.Add(1)
 		return PeerData{}, crdt.ErrCapacity
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -60,10 +67,18 @@ func (s *Store) OpenPeerSnapshot(account string) (PeerData, error) {
 			_ = v.snapshot.Rollback()
 		}
 		cancel()
+		s.peerDBMu.Lock()
+		delete(s.snapshots.started, v)
+		s.peerDBMu.Unlock()
 		<-s.peerSnapshotSlots
 	}
 	data := PeerData{view: v, State: crdt.State{Records: map[string]crdt.Record{}, Dirty: map[string]bool{}}}
 	s.peerDBMu.Lock()
+	if s.snapshots.started == nil {
+		s.snapshots.started = make(map[*peerView]time.Time)
+	}
+	s.snapshots.started[v] = time.Now()
+	s.snapshots.peak = max(s.snapshots.peak, len(s.snapshots.started))
 	if s.peerReadDBs == nil {
 		s.peerReadDBs = map[string]*sql.DB{}
 	}
@@ -289,9 +304,12 @@ func (d PeerData) EachMatching(prefix, suffix string, visit func(crdt.Record) er
 // The lexical range uses only validated ASCII peer keys. Filtering is evaluated
 // before the page bound so an unrelated namespace cannot starve a KV page.
 func readPeerPage(tx *sql.Tx, prefix, suffix, after string, maxBytes int, accept func(crdt.Record) bool) ([]crdt.Record, bool, error) {
-	query := "SELECT key,value FROM peer_records WHERE key>? AND key>=? AND key<? AND (?='' OR substr(key,-length(?))=?) ORDER BY key"
+	// Supply a single index lower bound. Competing > and >= predicates can
+	// make SQLite start at the account's first record for each new prefix.
+	// An exact prefix is included on the first page, the cursor never is.
+	query := "SELECT key,value FROM peer_records WHERE key>=? AND key<? AND key<>? AND (?='' OR substr(key,-length(?))=?) ORDER BY key"
 	upper := prefix + "\x7f"
-	rows, err := tx.Query(query, after, prefix, upper, suffix, suffix, suffix)
+	rows, err := tx.Query(query, max(after, prefix), upper, after, suffix, suffix, suffix)
 	if err != nil {
 		return nil, false, err
 	}

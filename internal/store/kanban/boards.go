@@ -250,6 +250,10 @@ func (s *Store) ResolveBoard(projectRef, ref string) (model.Board, error) {
 	if err != nil {
 		return model.Board{}, err
 	}
+	return resolveBoard(boards, ref)
+}
+
+func resolveBoard(boards []model.Board, ref string) (model.Board, error) {
 	if ref == "" && len(boards) == 1 {
 		return boards[0], nil
 	}

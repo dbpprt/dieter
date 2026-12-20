@@ -20,6 +20,7 @@ import (
 	"unicode"
 
 	"github.com/creack/pty"
+	"github.com/dbpprt/dieter/internal/platform/execpipe"
 	"github.com/dbpprt/dieter/internal/platform/fault"
 )
 
@@ -151,13 +152,7 @@ func (b *unixBackend) Start(input StartInput) (Execution, error) {
 		stdin = pseudoTerminal
 	} else {
 		command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-		stdin, err = command.StdinPipe()
-		if err == nil {
-			stdout, err = command.StdoutPipe()
-		}
-		if err == nil {
-			stderr, err = command.StderrPipe()
-		}
+		stdin, stdout, stderr, err = execpipe.OpenAll(command)
 		if err == nil {
 			err = command.Start()
 		}

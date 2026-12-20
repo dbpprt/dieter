@@ -5,12 +5,13 @@ import (
 	"errors"
 	"io"
 	"os"
+	"time"
 )
 
 // records contains complete newline-terminated records validated by the caller.
 // One fsync makes the whole successful append durable. A crash during Write may
 // retain a complete prefix; recovery discards only an unterminated final record.
-func appendJournalRecords(path string, records []byte) error {
+func (s *Store) appendJournalRecords(path string, records []byte) error {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0600)
 	if err != nil {
 		return err
@@ -49,5 +50,8 @@ func appendJournalRecords(path string, records []byte) error {
 	if _, err := file.Write(records); err != nil {
 		return err
 	}
-	return file.Sync()
+	start := time.Now()
+	err = file.Sync()
+	s.home.WriterPhases().JournalSync += time.Since(start)
+	return err
 }

@@ -140,7 +140,7 @@ func (s *Store) sharedBoards() ([]model.Board, error) {
 		return nil, err
 	}
 	result := []model.Board{}
-	references := boardReferenceIndex(data)
+	var references map[string][]string
 	labelIDs := replica.EntityIDs(data, "label", "identity")
 	for _, id := range replica.EntityIDs(data, "board", "identity") {
 		fields, conflicts := replica.EntityFields(data, "board", id)
@@ -152,7 +152,15 @@ func (s *Store) sharedBoards() ([]model.Board, error) {
 		if !sharedEntityReady(data, "project", board.ProjectID) || len(fields["name"]) == 0 || len(fields["workflow"]) == 0 {
 			continue
 		}
-		projectBoardRetirement(&board, data.Record(crdt.Key("board", id+".retired")), references[id])
+		// References only affect a pending retirement. Most boards have
+		// no retirement intent. Avoid an account-wide placement scan on
+		// every board lookup, including while holding the writer.
+		retirement := data.Record(crdt.Key("board", id+".retired"))
+		projectBoardRetirement(&board, retirement, references[id])
+		if references == nil && (board.Retired || board.RetirementBlocked) {
+			references = boardReferenceIndex(data)
+			projectBoardRetirement(&board, retirement, references[id])
+		}
 		for _, labelID := range labelIDs {
 			labelFields, lc := replica.EntityFields(data, "label", labelID)
 			var label struct {
@@ -412,6 +420,13 @@ func (s *Store) publishCard(card model.Card, effects ...replica.Effect) error {
 	}
 	return s.replica.WritePeerState(identity.Account, data, effects...)
 }
+
+func cardDependenciesReady(data replica.PeerData, card model.Card) bool {
+	return sharedEntityReady(data, "project", card.ProjectID) &&
+		sharedEntityReady(data, "checkout", card.CheckoutID) &&
+		(card.Scope != model.ConversationScopeBoard || sharedEntityReady(data, "board", card.BoardID))
+}
+
 func SharedCard(data replica.PeerData, id string, local model.Card) (model.Card, bool, error) {
 	fields, conflicts := replica.EntityFields(data, "item", id)
 	if err := data.Err(); err != nil {
@@ -424,10 +439,7 @@ func SharedCard(data replica.PeerData, id string, local model.Card) (model.Card,
 		return local, false, err
 	}
 	local.ProjectID = CanonicalProjectID(data, local.ProjectID)
-	if !sharedEntityReady(data, "project", local.ProjectID) || !sharedEntityReady(data, "checkout", local.CheckoutID) || len(fields["title"]) == 0 || len(fields["placement"]) == 0 || len(fields["archived"]) == 0 {
-		return local, false, data.Err()
-	}
-	if local.Scope == model.ConversationScopeBoard && !sharedEntityReady(data, "board", local.BoardID) {
+	if len(fields["title"]) == 0 || len(fields["placement"]) == 0 || len(fields["archived"]) == 0 || !cardDependenciesReady(data, local) {
 		return local, false, data.Err()
 	}
 	local.LabelIDs = nil

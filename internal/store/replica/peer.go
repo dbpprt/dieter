@@ -192,7 +192,7 @@ func (s *Store) MergePeerRecords(identity PeerIdentity, records []crdt.Record) e
 	if len(page) > crdt.MaxPageBytes {
 		return crdt.ErrCapacity
 	}
-	write, err := s.home.BeginConditionalWrite()
+	write, err := s.home.BeginConditionalWriteFor("peer.merge")
 	if err != nil {
 		return err
 	}

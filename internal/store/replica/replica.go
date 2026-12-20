@@ -19,6 +19,7 @@ type Store struct {
 	home *home.Dir
 	// peerSnapshotSlots bounds concurrent peer read transactions.
 	peerSnapshotSlots chan struct{}
+	snapshots         snapshotMetrics
 
 	peerWakeOnce     sync.Once
 	peerWake         chan struct{}

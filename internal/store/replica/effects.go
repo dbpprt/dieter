@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/dbpprt/dieter/internal/platform/fault"
 	"github.com/dbpprt/dieter/internal/platform/fsx"
@@ -42,6 +43,7 @@ func (s *Store) applyPeerEffects(db *sql.DB) error {
 		return rowErr
 	}
 	for _, effect := range effects {
+		started := time.Now()
 		clean := filepath.Clean(effect.Path)
 		if filepath.IsAbs(clean) || clean == "." || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 			return fault.New(fault.Invalid, "invalid local transaction path")
@@ -66,7 +68,11 @@ func (s *Store) applyPeerEffects(db *sql.DB) error {
 		if err != nil {
 			return err
 		}
-		if _, err = db.Exec("DELETE FROM peer_effects WHERE path=?", effect.Path); err != nil {
+		s.home.WriterPhases().Effects += time.Since(started)
+		cleanup := time.Now()
+		_, err = db.Exec("DELETE FROM peer_effects WHERE path=?", effect.Path)
+		s.home.WriterPhases().Cleanup += time.Since(cleanup)
+		if err != nil {
 			return err
 		}
 	}

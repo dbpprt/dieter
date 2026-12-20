@@ -19,8 +19,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/dbpprt/dieter/internal/platform/execpipe"
 	"github.com/dbpprt/dieter/internal/platform/fault"
 	"github.com/dbpprt/dieter/internal/store/home"
 )
@@ -255,10 +257,13 @@ type Suspender interface {
 var runtimeAssets embed.FS
 
 type SubprocessRunner struct {
-	root string
-	env  Environment
-	mu   sync.Mutex
-	dirs map[string]string
+	// ObserveWarning receives the worker PID and a fixed diagnostic category
+	// only. Configure before running turns. The callback must not block.
+	ObserveWarning func(int, string)
+	root           string
+	env            Environment
+	mu             sync.Mutex
+	dirs           map[string]string
 }
 
 // NewSubprocessRunner runs harness workers from runtimes installed under the
@@ -446,20 +451,23 @@ func (r *SubprocessRunner) Run(ctx context.Context, request Request, emit func(O
 	for name, value := range request.Environment {
 		command.Env = append(command.Env, name+"="+value)
 	}
-	stdin, err := command.StdinPipe()
+	stdin, stdout, err := execpipe.Open(command)
 	if err != nil {
 		return err
 	}
 	defer stdin.Close()
-	stdout, err := command.StdoutPipe()
-	if err != nil {
-		return err
+	// The stderr copy goroutine can run before Start returns. Do not
+	// inspect command.Process until the PID has been published.
+	var workerPID atomic.Int32
+	stderr := workerLog{}
+	if r.ObserveWarning != nil {
+		stderr.report = func(_ int, kind string) { r.ObserveWarning(int(workerPID.Load()), kind) }
 	}
-	var stderr bytes.Buffer
 	command.Stderr = &stderr
 	if err := command.Start(); err != nil {
 		return err
 	}
+	workerPID.Store(int32(command.Process.Pid))
 	waited := false
 	defer func() {
 		if waited {
@@ -548,7 +556,7 @@ func (r *SubprocessRunner) Run(ctx context.Context, request Request, emit func(O
 	scanner.Buffer(make([]byte, 64*1024), 8<<20)
 	var workerError string
 	var streamError string
-	var stdoutDiagnostics strings.Builder
+	stdoutDiagnostics := workerLog{pid: command.Process.Pid, report: r.ObserveWarning}
 	for scanner.Scan() {
 		line := bytes.TrimSpace(scanner.Bytes())
 		if len(line) == 0 {
@@ -560,8 +568,8 @@ func (r *SubprocessRunner) Run(ctx context.Context, request Request, emit func(O
 			// their inherited stdout before the bridge starts. NDJSON frames
 			// always begin with an object; preserve other lines as diagnostics.
 			if line[0] != '{' {
-				stdoutDiagnostics.Write(line)
-				stdoutDiagnostics.WriteByte('\n')
+				_, _ = stdoutDiagnostics.Write(line)
+				_, _ = stdoutDiagnostics.Write([]byte("\n"))
 				continue
 			}
 			_ = command.Process.Kill()

@@ -14,7 +14,6 @@ import (
 	"github.com/dbpprt/dieter/internal/platform/fault"
 	"github.com/dbpprt/dieter/internal/store/home"
 	"github.com/dbpprt/dieter/internal/store/leases"
-	"github.com/dbpprt/dieter/internal/store/replica"
 )
 
 // Public mutations retain the central Store write lock and change-count transaction.
@@ -96,23 +95,30 @@ func (s *Store) CreateCard(input CreateCardInput) (model.Card, error) {
 	if strings.TrimSpace(input.Title) == "" {
 		return model.Card{}, fault.New(fault.Invalid, "card title is required")
 	}
-	labelIDs, err := ValidateCardLabels(board, input.LabelIDs)
-	if err != nil {
+	if _, err := ValidateCardLabels(board, input.LabelIDs); err != nil {
 		return model.Card{}, err
 	}
-	release, err := s.home.BeginWrite()
+	release, err := s.home.BeginWriteFor("card.create", home.MetadataChange)
 	if err != nil {
 		return model.Card{}, err
 	}
 	defer release()
-	if _, err := s.ResolveBoard(project.ID, board.ID); err != nil {
+	board, err = s.ResolveBoard(project.ID, board.ID)
+	if err != nil {
+		return model.Card{}, err
+	}
+	if !ValidLane(board, lane) {
+		return model.Card{}, fault.Invalidf("lane %q is not part of the %s workflow", lane, board.Workflow)
+	}
+	labelIDs, err := ValidateCardLabels(board, input.LabelIDs)
+	if err != nil {
 		return model.Card{}, err
 	}
 
 	if s.cardExists(input.ID) {
 		return model.Card{}, fault.Invalidf("card already exists")
 	}
-	existing, _ := s.ListCards(CardFilter{Board: board.ID, Lane: canonicalLane(board, lane)})
+
 	workspaceMode, err := NormalizeWorkspaceMode(input.WorkspaceMode)
 	if err != nil {
 		return model.Card{}, err
@@ -139,8 +145,8 @@ func (s *Store) CreateCard(input CreateCardInput) (model.Card, error) {
 		return model.Card{}, err
 	}
 	now := home.Timestamp()
-	item := model.Card{ID: input.ID, OwnerDaemonID: checkout.DaemonID, CheckoutID: checkout.ID, Scope: model.ConversationScopeBoard, ProjectID: project.ID, BoardID: board.ID, Lane: canonicalLane(board, lane), Position: int64(len(existing)+1) * 1024, Title: strings.TrimSpace(input.Title), InitialPrompt: strings.TrimSpace(input.Prompt), Provider: input.Provider, Model: input.Model, Effort: input.Effort, ProviderOptions: home.CloneStringMap(input.ProviderOptions), Runtime: "idle", RuntimeUpdatedAt: now, LastActivityAt: now, PhaseChangedAt: now, CreatedAt: now, UpdatedAt: now, LabelIDs: labelIDs, Origin: input.Origin, WorkspaceMode: workspaceMode, WorkspaceBranch: strings.TrimSpace(input.WorkspaceBranch), WorkspaceBaseBranch: strings.TrimSpace(input.WorkspaceBaseBranch), WorkspaceBaseRemote: baseRemote, RemotePublishMode: remotePublishMode, VaultAccess: input.VaultAccess, MailAccess: input.MailAccess, CodeReview: input.CodeReview, Memory: input.Memory, MemoryRole: input.MemoryRole, ProviderAccountID: strings.TrimSpace(input.ProviderAccountID)}
-	item.OrderKey, err = s.MoveOrderKey(item, nil)
+	item := model.Card{ID: input.ID, OwnerDaemonID: checkout.DaemonID, CheckoutID: checkout.ID, Scope: model.ConversationScopeBoard, ProjectID: project.ID, BoardID: board.ID, Lane: canonicalLane(board, lane), Title: strings.TrimSpace(input.Title), InitialPrompt: strings.TrimSpace(input.Prompt), Provider: input.Provider, Model: input.Model, Effort: input.Effort, ProviderOptions: home.CloneStringMap(input.ProviderOptions), Runtime: "idle", RuntimeUpdatedAt: now, LastActivityAt: now, PhaseChangedAt: now, CreatedAt: now, UpdatedAt: now, LabelIDs: labelIDs, Origin: input.Origin, WorkspaceMode: workspaceMode, WorkspaceBranch: strings.TrimSpace(input.WorkspaceBranch), WorkspaceBaseBranch: strings.TrimSpace(input.WorkspaceBaseBranch), WorkspaceBaseRemote: baseRemote, RemotePublishMode: remotePublishMode, VaultAccess: input.VaultAccess, MailAccess: input.MailAccess, CodeReview: input.CodeReview, Memory: input.Memory, MemoryRole: input.MemoryRole, ProviderAccountID: strings.TrimSpace(input.ProviderAccountID)}
+	item.Position, item.OrderKey, err = s.appendPlacement(item)
 	if err != nil {
 		return model.Card{}, err
 	}
@@ -162,7 +168,7 @@ func (s *Store) CreateChat(input CreateCardInput) (model.Card, error) {
 	if title == "" {
 		return model.Card{}, fault.New(fault.Invalid, "chat title is required")
 	}
-	release, err := s.home.BeginWrite()
+	release, err := s.home.BeginWriteFor("chat.create", home.MetadataChange)
 	if err != nil {
 		return model.Card{}, err
 	}
@@ -170,7 +176,9 @@ func (s *Store) CreateChat(input CreateCardInput) (model.Card, error) {
 	if s.cardExists(input.ID) {
 		return model.Card{}, fault.New(fault.Invalid, "chat already exists")
 	}
-	existing, _ := s.ListCards(CardFilter{Project: project.ID, Scope: model.ConversationScopeChat})
+	if _, err = s.ResolveProject(project.ID); err != nil {
+		return model.Card{}, err
+	}
 	workspaceMode, err := NormalizeWorkspaceMode(input.WorkspaceMode)
 	if err != nil {
 		return model.Card{}, err
@@ -191,8 +199,8 @@ func (s *Store) CreateChat(input CreateCardInput) (model.Card, error) {
 		return model.Card{}, err
 	}
 	now := home.Timestamp()
-	item := model.Card{ID: input.ID, OwnerDaemonID: checkout.DaemonID, CheckoutID: checkout.ID, Scope: model.ConversationScopeChat, ProjectID: project.ID, Position: int64(len(existing)+1) * 1024, Title: title, InitialPrompt: strings.TrimSpace(input.Prompt), Provider: input.Provider, Model: input.Model, Effort: input.Effort, ProviderOptions: home.CloneStringMap(input.ProviderOptions), Runtime: "idle", RuntimeUpdatedAt: now, LastActivityAt: now, PhaseChangedAt: now, CreatedAt: now, UpdatedAt: now, WorkspaceMode: workspaceMode, WorkspaceBranch: strings.TrimSpace(input.WorkspaceBranch), WorkspaceBaseBranch: strings.TrimSpace(input.WorkspaceBaseBranch), WorkspaceBaseRemote: baseRemote, RemotePublishMode: remotePublishMode, VaultAccess: input.VaultAccess, MailAccess: input.MailAccess, CodeReview: input.CodeReview, Memory: input.Memory, MemoryRole: input.MemoryRole, ProviderAccountID: strings.TrimSpace(input.ProviderAccountID)}
-	item.OrderKey, err = s.MoveOrderKey(item, nil)
+	item := model.Card{ID: input.ID, OwnerDaemonID: checkout.DaemonID, CheckoutID: checkout.ID, Scope: model.ConversationScopeChat, ProjectID: project.ID, Title: title, InitialPrompt: strings.TrimSpace(input.Prompt), Provider: input.Provider, Model: input.Model, Effort: input.Effort, ProviderOptions: home.CloneStringMap(input.ProviderOptions), Runtime: "idle", RuntimeUpdatedAt: now, LastActivityAt: now, PhaseChangedAt: now, CreatedAt: now, UpdatedAt: now, WorkspaceMode: workspaceMode, WorkspaceBranch: strings.TrimSpace(input.WorkspaceBranch), WorkspaceBaseBranch: strings.TrimSpace(input.WorkspaceBaseBranch), WorkspaceBaseRemote: baseRemote, RemotePublishMode: remotePublishMode, VaultAccess: input.VaultAccess, MailAccess: input.MailAccess, CodeReview: input.CodeReview, Memory: input.Memory, MemoryRole: input.MemoryRole, ProviderAccountID: strings.TrimSpace(input.ProviderAccountID)}
+	item.Position, item.OrderKey, err = s.appendPlacement(item)
 	if err != nil {
 		return model.Card{}, err
 	}
@@ -209,59 +217,11 @@ func (s *Store) cardExists(id string) bool {
 }
 
 func (s *Store) ListAllCards(includeArchived bool) ([]model.Card, error) {
-	return s.listCardsContext(context.Background(), includeArchived)
-}
-
-func (s *Store) listCardsContext(ctx context.Context, includeArchived bool) ([]model.Card, error) {
-	paths, err := home.ListMarkdown(s.home.CardDir())
+	d, err := s.cardDirectory(includeArchived)
 	if err != nil {
 		return nil, err
 	}
-	if includeArchived {
-		archived, archivedErr := home.ListMarkdown(s.home.ArchivedCardDir())
-		if archivedErr != nil {
-			return nil, archivedErr
-		}
-		paths = append(paths, archived...)
-	}
-	result := make([]model.Card, 0, len(paths))
-	for _, path := range paths {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		item, err := s.readCard(path)
-		if errors.Is(err, home.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		if includeArchived || !item.Archived {
-			result = append(result, item)
-		}
-	}
-	_, data, err := s.replica.Snapshot()
-	defer data.Close()
-	if err != nil {
-		return nil, err
-	}
-	seen := map[string]bool{}
-	for _, card := range result {
-		seen[card.ID] = true
-	}
-	for _, id := range replica.EntityIDs(data, "item", "identity") {
-		if !seen[id] {
-			card, ready, err := SharedCard(data, id, model.Card{})
-			if err != nil {
-				return nil, err
-			}
-			if ready && (includeArchived || !card.Archived) {
-				result = append(result, card)
-			}
-		}
-	}
-	materializeCardPositions(result)
-	return result, data.Err()
+	return d.items, s.addDirectoryDetails(context.Background(), d, d.items)
 }
 
 func (s *Store) readCard(path string) (model.Card, error) {
@@ -275,6 +235,15 @@ func (s *Store) readCard(path string) (model.Card, error) {
 // readLocalCard reads a card file and its owner-only details without the
 // shared overlay: placement, title and runtime may lag the peer store.
 func (s *Store) readLocalCard(path string) (model.Card, error) {
+	item, err := readCardFile(path)
+	if err != nil {
+		return model.Card{}, err
+	}
+	s.addOwnerDetails(&item)
+	return item, nil
+}
+
+func readCardFile(path string) (model.Card, error) {
 	var item model.Card
 	body, readErr := home.ReadMarkdown(path, &item)
 	if readErr != nil {
@@ -292,6 +261,10 @@ func (s *Store) readLocalCard(path string) (model.Card, error) {
 	if readErr != nil {
 		return model.Card{}, readErr
 	}
+	return item, nil
+}
+
+func (s *Store) addOwnerDetails(item *model.Card) {
 	// Owner-only details live in other aggregates (workspace, pull request,
 	// transcript), which the composition root connects.
 	if summary := s.hooks.WorkspaceSummary; summary != nil {
@@ -307,7 +280,6 @@ func (s *Store) readLocalCard(path string) (model.Card, error) {
 	if usage := s.hooks.TokenUsage; usage != nil {
 		item.TokenUsage = usage(item.ID)
 	}
-	return item, nil
 }
 
 // OwnedCards returns the live cards and chats this machine runs, read from
@@ -373,10 +345,15 @@ func (s *Store) ListCards(filter CardFilter) ([]model.Card, error) {
 			}
 		}
 	}
-	items, err := s.ListAllCards(filter.IncludeArchived)
+	d, err := s.cardDirectory(filter.IncludeArchived)
 	if err != nil {
 		return nil, err
 	}
+	items := filterCards(d.items, filter, projectID, boardID, activeProjects)
+	return items, s.addDirectoryDetails(context.Background(), d, items)
+}
+
+func filterCards(items []model.Card, filter CardFilter, projectID, boardID string, activeProjects map[string]bool) []model.Card {
 	result := make([]model.Card, 0, len(items))
 	for _, item := range items {
 		if projectID == "" && !activeProjects[item.ProjectID] || projectID != "" && item.ProjectID != projectID || boardID != "" && item.BoardID != boardID || filter.Scope != "" && item.Scope != filter.Scope || filter.Lane != "" && item.Lane != strings.ToLower(filter.Lane) || filter.Runtime != "" && item.Runtime != filter.Runtime {
@@ -402,7 +379,7 @@ func (s *Store) ListCards(filter CardFilter) ([]model.Card, error) {
 	if filter.Limit > 0 && len(result) > filter.Limit {
 		result = result[:filter.Limit]
 	}
-	return result, nil
+	return result
 }
 
 func (s *Store) ResolveCard(ref string) (model.Card, error) {
@@ -497,7 +474,7 @@ func (s *Store) UpdateCardCache(ref string, input CardCacheInput) (model.Card, e
 }
 
 func (s *Store) MarkPromptSent(ref string) (model.Card, error) {
-	release, err := s.home.BeginWrite()
+	release, err := s.home.BeginWriteFor("turn.start", home.MetadataChange)
 	if err != nil {
 		return model.Card{}, err
 	}
@@ -514,8 +491,7 @@ func (s *Store) MarkPromptSent(ref string) (model.Card, error) {
 	}
 	if item.Scope == model.ConversationScopeBoard && item.Lane != model.LaneRunning {
 		item.Lane = model.LaneRunning
-		item.OrderKey, err = s.MoveOrderKey(item, nil)
-		if err != nil {
+		if err = s.AppendToLane(&item); err != nil {
 			return model.Card{}, err
 		}
 	}
@@ -528,7 +504,7 @@ func (s *Store) RenameCard(ref, title string) (model.Card, error) {
 	if strings.TrimSpace(title) == "" {
 		return model.Card{}, fault.New(fault.Invalid, "title is required")
 	}
-	release, err := s.home.BeginWrite()
+	release, err := s.home.BeginWriteFor("card.rename", home.MetadataChange)
 	if err != nil {
 		return model.Card{}, err
 	}
