@@ -10,6 +10,27 @@ copy the **Unreleased** notes into a section named after that exact version
 
 No unreleased changes.
 
+## 0.7.472
+
+### Added
+
+- Use Dieter from Claude or ChatGPT. Add your gateway's `/mcp` address as a
+  custom connector; the app gets one tool, `dieter`, that runs the Dieter CLI
+  as you on one of your online machines. Connecting needs your GitHub sign-in
+  and `dieter connector approve CODE` on a trusted machine.
+  `dieter connector list`, `machines`, `log` and `revoke` manage connected
+  apps. Gateways offer connectors only with `DIETER_MCP_ENABLED=1`; see
+  [Connectors](https://getdieter.com/docs/connectors/).
+
+### Fixed
+
+- Conversations that last ran on a provider account you removed keep working:
+  their next message runs on the provider's default account (or the only one
+  signed in on that machine) instead of failing with "The chosen Claude
+  account was removed". Android also shows daemon errors with their real
+  characters, for example "Settings › Providers" instead of
+  "Settings %E2%80%BA Providers".
+
 ## 0.7.471
 
 ### Changed
