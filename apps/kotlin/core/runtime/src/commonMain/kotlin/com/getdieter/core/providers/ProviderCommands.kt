@@ -41,7 +41,7 @@ object ProviderIds {
 
 /** A failure as one line for the providers slice: the daemon's own words when it gave any. */
 internal fun providerProblem(error: Throwable): String =
-    (error as? GrpcException)?.grpcMessage?.trim()?.takeIf { it.isNotEmpty() }
+    (error as? GrpcException)?.let(Failures::detail)?.trim()?.takeIf { it.isNotEmpty() }
         ?: Failures.message(error)
 
 /**

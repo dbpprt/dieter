@@ -300,8 +300,9 @@ accounts and API keys don't work with Oh My Pi.
 **Sign out** on a machine's row ends that machine's login and deletes it there;
 other machines stay signed in. **Remove** on the account signs it out on every
 machine and deletes its files there; a machine that is offline does this when
-it comes back. Chats that used it ask for another account at their next
-message.
+it comes back. Chats that ran on it continue on the provider's default account
+(or the only one signed in on their machine) at their next message, and keep
+that account from then on.
 
 Removing a machine from your account does not sign it out of anything. Sign it
 out of its accounts first, while it is still reachable.

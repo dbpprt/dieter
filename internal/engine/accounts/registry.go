@@ -63,6 +63,12 @@ func (r registry) live(id string) (schema.ProviderAccountRecord, bool) {
 	return entry.Record, true
 }
 
+// removed reports whether id names an account someone removed.
+func (r registry) removed(id string) bool {
+	entry, ok := r.accounts[id]
+	return ok && entry.Deleted
+}
+
 // signedIn reports whether daemon has a usable login of account.
 func (r registry) signedIn(account, daemon string) bool {
 	login, ok := r.logins[account][daemon]

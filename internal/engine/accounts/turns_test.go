@@ -160,8 +160,13 @@ func TestResolveTurnDefaultsAndRefusals(t *testing.T) {
 		t.Fatalf("default = %+v, %v", auth, err)
 	}
 	must(t, h.svc.Delete(ctx, work.ID))
-	if _, err := h.svc.ResolveTurn(ctx, "claude-code", work.ID); kindOf(err) != fault.FailedPrecondition {
-		t.Fatalf("removed account = %v", err)
+	// Conversations that ran on a removed account continue on the one a new
+	// conversation would use.
+	if auth, err := h.svc.ResolveTurn(ctx, "claude-code", work.ID); err != nil || auth.AccountID != personal.ID {
+		t.Fatalf("removed account = %+v, %v", auth, err)
+	}
+	if _, err := h.svc.ResolveTurn(ctx, "claude-code", "pa_aaaaaaaaaaaaaaaaaaaaaaaaaa"); kindOf(err) != fault.FailedPrecondition || err.Error() != "the chosen Claude account isn't known on this machine; choose another in Settings › Providers" {
+		t.Fatalf("unknown account = %v", err)
 	}
 	chat := h.create(t, ProviderChatGPT, "Chat", "")
 	signInWithFixture(t, h, chat, "")

@@ -145,7 +145,7 @@ class GatewaySession(
                 GrpcStatus.FAILED_PRECONDITION ->
                     throw CoreException(
                         FailureKind.UPDATE_REQUIRED,
-                        error.grpcMessage ?: "Dieter update required",
+                        Failures.detail(error).ifEmpty { "Dieter update required" },
                         error,
                     )
                 else -> throw error

@@ -27,8 +27,8 @@ func harnessProvider(harness string) string {
 }
 
 // ResolveTurn returns the credentials a turn of harness needs on accountID.
-// An empty accountID resolves to the provider's default account, else the
-// single account of that provider signed in on this machine. Harnesses
+// An empty or removed accountID resolves to the provider's default account,
+// else the single account of that provider signed in on this machine. Harnesses
 // without accounts get an empty TurnAuth and must not name one.
 func (s *Service) ResolveTurn(ctx context.Context, harness, accountID string) (TurnAuth, error) {
 	provider := harnessProvider(harness)
@@ -66,13 +66,19 @@ func (s *Service) ResolveTurn(ctx context.Context, harness, accountID string) (T
 func (s *Service) resolveAccount(r registry, provider, accountID, daemon string) (Account, error) {
 	if accountID != "" {
 		account, ok := r.account(accountID)
-		if !ok {
-			return Account{}, fault.Errorf(fault.FailedPrecondition, "the chosen %s account was removed; choose another in Settings › Providers", providerName(provider))
-		}
-		if account.Provider != provider {
+		switch {
+		case ok && account.Provider != provider:
 			return Account{}, fault.Invalidf("%s is a %s account", account.Label, providerName(account.Provider))
+		case ok:
+			return account, nil
+		case !r.removed(accountID):
+			// Not replicated here yet, or never an account: running on another
+			// one would bill an account nobody chose.
+			return Account{}, fault.Errorf(fault.FailedPrecondition, "the chosen %s account isn't known on this machine; choose another in Settings › Providers", providerName(provider))
 		}
-		return account, nil
+		// A removed account no longer speaks for the conversations that ran
+		// on it: they continue on the account a new conversation would use,
+		// and the turn records that one on the card.
 	}
 	fallback, hasDefault := r.account(r.defaults[provider])
 	hasDefault = hasDefault && fallback.Provider == provider

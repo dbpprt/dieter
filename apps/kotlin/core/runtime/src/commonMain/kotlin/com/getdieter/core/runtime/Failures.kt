@@ -65,11 +65,11 @@ object Failures {
             is CancellationException -> FailureKind.CANCELLED
             is GrpcException ->
                 when {
-                    isInsufficientStorage(error.grpcMessage) -> FailureKind.OUT_OF_STORAGE
+                    isInsufficientStorage(detail(error)) -> FailureKind.OUT_OF_STORAGE
                     error.grpcStatus == GrpcStatus.UNAUTHENTICATED -> FailureKind.UNAUTHENTICATED
                     error.grpcStatus == GrpcStatus.ABORTED -> FailureKind.CONFLICT
                     error.grpcStatus == GrpcStatus.FAILED_PRECONDITION &&
-                        isUpdateRequired(error.grpcMessage) -> FailureKind.UPDATE_REQUIRED
+                        isUpdateRequired(detail(error)) -> FailureKind.UPDATE_REQUIRED
                     error.grpcStatus in permanent -> FailureKind.PERMANENT
                     error.grpcStatus in transient -> FailureKind.TRANSIENT
                     else -> FailureKind.PERMANENT
@@ -96,7 +96,7 @@ object Failures {
         when (error) {
             is CoreException -> error.message.orEmpty()
             is GrpcException -> {
-                val detail = scrub(error.grpcMessage.orEmpty())
+                val detail = scrub(detail(error))
                 when {
                     detail.isEmpty() -> "gRPC ${error.grpcStatus.name}"
                     // The daemon words these refusals for people ("an agent is working in this
@@ -108,6 +108,37 @@ object Failures {
             }
             else -> scrub(error.message ?: error.toString())
         }
+
+    /**
+     * [error]'s status message as the daemon wrote it. gRPC percent-encodes it on the wire ("›"
+     * arrives as "%E2%80%BA"); Wire hands it over as it arrived, while grpc-swift has already
+     * decoded it. Escapes that do not decode to UTF-8 are kept as they are, as the gRPC spec asks.
+     */
+    fun detail(error: GrpcException): String = percentDecoded(error.grpcMessage.orEmpty())
+
+    internal fun percentDecoded(value: String): String {
+        if ('%' !in value) return value
+        val bytes = ArrayList<Byte>(value.length)
+        var index = 0
+        while (index < value.length) {
+            val char = value[index]
+            if (char != '%') {
+                val end = if (char.isHighSurrogate()) index + 2 else index + 1
+                value.substring(index, minOf(end, value.length)).encodeToByteArray().forEach {
+                    bytes += it
+                }
+                index = end
+                continue
+            }
+            val high = value.getOrNull(index + 1)?.digitToIntOrNull(16)
+            val low = value.getOrNull(index + 2)?.digitToIntOrNull(16)
+            if (high == null || low == null) return value
+            bytes += (high * 16 + low).toByte()
+            index += 3
+        }
+        return runCatching { bytes.toByteArray().decodeToString(throwOnInvalidSequence = true) }
+            .getOrDefault(value)
+    }
 
     private val humanStatuses =
         setOf(GrpcStatus.FAILED_PRECONDITION, GrpcStatus.ABORTED, GrpcStatus.INVALID_ARGUMENT)
