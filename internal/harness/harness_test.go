@@ -604,6 +604,7 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
             contextWindow: 1000000
             maxTokens: 131072
             reasoningEfforts:
+              off:
               low: low
               high: high
             compat:
@@ -649,9 +650,13 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 	if err != nil || len(discovered) != 1 || discovered[0].ID != "fixture/test-model" || discovered[0].RuntimeModel == nil || *discovered[0].RuntimeModel != `["fixture","test-model"]` {
 		t.Fatalf("discovered DSH models=%#v err=%v", discovered, err)
 	}
+	// The model's reasoning levels, as DSH's reasoning_effort option offers them.
+	if got := strings.Join(discovered[0].Efforts, ","); got != "off,low,high" || discovered[0].DefaultEffort != "high" || discovered[0].NoEffort {
+		t.Fatalf("discovered DSH efforts=%q default=%q", got, discovered[0].DefaultEffort)
+	}
 
 	runner := NewSubprocessRunner(t.TempDir(), env)
-	run := func(prompt, responseID string, session json.RawMessage) (string, string, json.RawMessage, error) {
+	run := func(prompt, responseID, effort string, session json.RawMessage) (string, string, json.RawMessage, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 		defer cancel()
 		var chunks []string
@@ -659,7 +664,7 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 		var state json.RawMessage
 		err := runner.Run(ctx, Request{
 			Harness: "dsh", Adapter: "dsh-acp", Model: *discovered[0].RuntimeModel, ConfiguredModel: discovered[0].ID,
-			Prompt: prompt, SessionID: "dsh-e2e", ResponseMessageID: responseID,
+			Effort: effort, Prompt: prompt, SessionID: "dsh-e2e", ResponseMessageID: responseID,
 			Session: session, ProjectPath: repo, RuntimeRoot: runtimeRoot,
 		}, func(output Output) error {
 			switch output.Type {
@@ -675,11 +680,11 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 		return strings.Join(chunks, ""), strings.Join(capabilities, ""), state, err
 	}
 
-	firstStream, firstCapabilities, state, err := run("Use todo_write once, then answer.", "assistant_dsh_1", nil)
+	firstStream, firstCapabilities, state, err := run("Use todo_write once, then answer.", "assistant_dsh_1", "", nil)
 	if err != nil || !strings.Contains(firstStream, "DSH_E2E_OK") || strings.Contains(firstStream, "tool-input-error") || !strings.Contains(firstCapabilities, "Verify DSH ACP") || !strings.Contains(string(state), `"acpSessionId"`) {
 		t.Fatalf("first stream=%q capabilities=%q state=%s err=%v", firstStream, firstCapabilities, state, err)
 	}
-	secondStream, _, resumedState, err := run("Confirm this resumed session.", "assistant_dsh_2", state)
+	secondStream, _, resumedState, err := run("Confirm this resumed session.", "assistant_dsh_2", "low", state)
 	if err != nil || !strings.Contains(secondStream, "DSH_RESUME_OK") || !strings.Contains(string(resumedState), `"acpSessionId"`) {
 		t.Fatalf("resumed stream=%q state=%s err=%v", secondStream, resumedState, err)
 	}
@@ -689,7 +694,7 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 	if earlier == string(resumedState) {
 		t.Fatalf("resumed state has no ACP agent identity: %s", resumedState)
 	}
-	freshStream, _, freshState, err := run("Continue after the DSH update.", "assistant_dsh_3", json.RawMessage(earlier))
+	freshStream, _, freshState, err := run("Continue after the DSH update.", "assistant_dsh_3", "off", json.RawMessage(earlier))
 	if err != nil || !strings.Contains(freshStream, "DSH_FRESH_OK") || !strings.Contains(string(freshState), `"acpSessionId"`) || string(freshState) == string(resumedState) {
 		t.Fatalf("fresh stream=%q state=%s err=%v", freshStream, freshState, err)
 	}
@@ -699,9 +704,18 @@ func TestSubprocessRunnerDSHACPIntegration(t *testing.T) {
 	if len(apiRequests) != 4 {
 		t.Fatalf("fixture API received %d requests: %#v", len(apiRequests), apiRequests)
 	}
+	// The first turn runs at the model's default level, the resumed one at
+	// the picked "low", the fresh one with thinking off.
 	for index, body := range apiRequests {
 		thinking, ok := body["chat_template_kwargs"].(map[string]any)
-		if body["model"] != "test-model" || !ok || thinking["enable_thinking"] != true || thinking["reasoning_effort"] != "high" {
+		enabled, effort := any(true), any("high")
+		switch index {
+		case 2:
+			effort = "low"
+		case 3:
+			enabled, effort = false, nil
+		}
+		if body["model"] != "test-model" || !ok || thinking["enable_thinking"] != enabled || thinking["reasoning_effort"] != effort {
 			t.Errorf("request %d model=%v chat_template_kwargs=%v", index+1, body["model"], body["chat_template_kwargs"])
 		}
 		if apiAuthorization[index] != "Bearer dieter-e2e-key" {

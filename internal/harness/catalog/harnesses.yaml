@@ -273,6 +273,8 @@ harnesses:
     capabilities:
       - id: model-selection
         level: between-turns
+      - id: effort-selection
+        level: between-turns
       - id: task-plan
         level: snapshots
     defaultModel: default

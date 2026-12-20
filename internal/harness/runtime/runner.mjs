@@ -406,21 +406,14 @@ if (request.harness === "mock") {
 const [
   { HarnessAgent, getHarnessErrorMessage },
   { createPi },
-  { VERSION: acpPackageVersion, createACP },
+  { VERSION: acpPackageVersion },
   { tool, toUIMessageStream },
   { z },
   { createLocalCodex },
   { claudeInactiveBuiltinTools, createLocalClaudeCode },
-  {
-    codexConfig,
-    dshACPArgs,
-    dshHome,
-    dshPackageVersion,
-    ompACPArgs,
-    ompConversationConfig,
-    ompTurnFile,
-  },
+  { codexConfig, dshHome, ompACPArgs, ompConversationConfig, ompTurnFile },
   { createLocalOMP, ompSource },
+  { createLocalDSH, dshEffortVariable },
   { harnessDiagnosticErrorMessage },
   { createContentPresentationTool, contentPresentationInstructions },
   { createBackgroundProcessTools, backgroundProcessInstructions },
@@ -445,6 +438,7 @@ const [
   import("./claude-runtime.mjs"),
   import("./provider-options.mjs"),
   import("./omp-runtime.mjs"),
+  import("./dsh-runtime.mjs"),
   import("./harness-errors.mjs"),
   import("./content-presentation.mjs"),
   import("./background-processes.mjs"),
@@ -524,15 +518,10 @@ switch (adapter) {
   case "dsh-acp": {
     // The bridge starts DSH with a private HOME; keep the user's DSH home.
     process.env.DSH_HOME = dshHome();
-    harness = createACP({
-      harnessId: "dsh",
-      source: {
-        type: "npm-simple",
-        packageName: "@deepseek-ai/dsh",
-        packageVersion: dshPackageVersion,
-      },
-      executable: "dsh",
-      args: dshACPArgs(),
+    // DSH's ACP launcher applies the turn's reasoning level before the
+    // session's first prompt; empty keeps the model's configured level.
+    process.env[dshEffortVariable] = request.effort || "";
+    harness = createLocalDSH({
       // DSH reports implementation-owned tools through ACP's generic tool
       // surface. Mark them dynamic so the AI SDK UI converter does not try to
       // validate them against Dieter's host-tool catalog; retain the original
@@ -541,12 +530,10 @@ switch (adapter) {
         capabilityCollector.consumeACPToolCall(toolCall);
         return true;
       },
-      // DSH owns its provider catalog. Dieter's discovered RuntimeModel is the
-      // opaque value DSH advertised for this standard ACP option.
-      modelMapping: { type: "session-config-option", path: "model" },
       forwardEnv: [
         "HOME",
         "DSH_HOME",
+        dshEffortVariable,
         "DEEPSEEK_API_KEY",
         "DEEPSEEK_BASE_URL",
         "DEEPSEEK_SEARCH_BASE_URL",

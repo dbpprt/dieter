@@ -5,10 +5,10 @@ import { delimiter, join } from "node:path";
 import { harnessStateDirectoryPath } from "@ai-sdk/harness";
 import { prepareSandboxForHarness } from "@ai-sdk/harness/agent";
 import { resolveSandboxHomeDir } from "@ai-sdk/harness/utils";
-import { createACP } from "./acp-runtime.mjs";
 import { createLocalSandboxProvider } from "./local-sandbox.mjs";
-import { parseDSHModelOptions } from "./dsh-models.mjs";
-import { dshACPArgs, dshBootstrapLaunch, dshHome, dshPackageVersion } from "./provider-options.mjs";
+import { parseDSHEffortOption, parseDSHModelOptions } from "./dsh-models.mjs";
+import { createLocalDSH } from "./dsh-runtime.mjs";
+import { dshACPArgs, dshBootstrapLaunch, dshHome } from "./provider-options.mjs";
 
 const runtimeRoot = process.argv[2];
 if (!runtimeRoot) throw new Error("DSH discovery requires a runtime root");
@@ -33,17 +33,8 @@ await writeFile(
   { mode: 0o600 },
 );
 
-const harness = createACP({
-  harnessId: "dsh",
-  source: {
-    type: "npm-simple",
-    packageName: "@deepseek-ai/dsh",
-    packageVersion: dshPackageVersion,
-  },
-  executable: "dsh",
-  args: dshACPArgs(),
-  modelMapping: { type: "session-config-option", path: "model" },
-});
+// The same bootstrap recipe as a turn, so both install DSH once.
+const harness = createLocalDSH();
 const sandboxProvider = await createLocalSandboxProvider({
   root: runtimeRoot,
   projectPath,
@@ -174,6 +165,19 @@ try {
   });
   const created = await rpc.request("session/new", { cwd: projectPath, mcpServers: [] });
   const models = parseDSHModelOptions(created?.configOptions);
+  // Each model has its own reasoning levels: select it to read them.
+  for (const model of models) {
+    const configOptions = model.current
+      ? created.configOptions
+      : (
+          await rpc.request("session/set_config_option", {
+            sessionId: created.sessionId,
+            configId: "model",
+            value: model.runtimeModel,
+          })
+        )?.configOptions;
+    Object.assign(model, parseDSHEffortOption(configOptions));
+  }
   await rpc.request("session/close", { sessionId: created.sessionId });
   await stopChild();
   process.stdout.write(`${JSON.stringify({ models })}\n`);

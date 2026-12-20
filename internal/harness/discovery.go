@@ -266,6 +266,10 @@ type dshDiscoveryDocument struct {
 		ID           string `json:"id"`
 		Name         string `json:"name"`
 		RuntimeModel string `json:"runtimeModel"`
+		// Efforts are the model's ACP reasoning_effort values; DefaultEffort
+		// is the value a new session starts with.
+		Efforts       []string `json:"efforts"`
+		DefaultEffort string   `json:"defaultEffort"`
 	} `json:"models"`
 }
 
@@ -286,7 +290,18 @@ func (c *Catalog) discoverDSHModels(ctx context.Context) ([]Model, error) {
 			continue
 		}
 		seen[id] = true
-		models = append(models, Model{ID: id, Name: name, RuntimeModel: &runtimeModel})
+		model := Model{ID: id, Name: name, RuntimeModel: &runtimeModel}
+		for _, effort := range item.Efforts {
+			if effort = strings.TrimSpace(effort); effort != "" && !supportsEffort(model, effort) {
+				model.Efforts = append(model.Efforts, effort)
+			}
+		}
+		if effort := strings.TrimSpace(item.DefaultEffort); supportsEffort(model, effort) {
+			model.DefaultEffort = effort
+		}
+		// A model without DSH's reasoning option takes no effort.
+		model.NoEffort = len(model.Efforts) == 0
+		models = append(models, model)
 	}
 	if len(models) == 0 {
 		return nil, errors.New("DSH ACP model catalog is empty")
