@@ -39,6 +39,28 @@ func mergeFixture(t *testing.T) (*store.Store, model.Card, model.Card) {
 	return s, a, target
 }
 
+func TestMergeAlreadyDoneDoesNotCountItself(t *testing.T) {
+	t.Parallel()
+	s, source, target := mergeFixture(t)
+	defer s.Close()
+	if _, err := s.Kanban.MoveCard(source.ID, "done", nil); err != nil {
+		t.Fatal(err)
+	}
+	other, err := s.Kanban.CreateCard(kanban.CreateCardInput{
+		Project: source.ProjectID, Board: source.BoardID, Title: "Already done", Lane: "done",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := s.Conversations.MergeCard(source.ID, target.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.OrderKey <= other.OrderKey || result.Position != 2048 {
+		t.Fatalf("merged position %d, order %q after %q", result.Position, result.OrderKey, other.OrderKey)
+	}
+}
+
 func TestMergeCardPreservesRequestAttachmentsAndReceipt(t *testing.T) {
 	t.Parallel()
 	s, a, b := mergeFixture(t)

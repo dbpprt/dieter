@@ -157,7 +157,7 @@ func (s *Store) Ensure() error {
 // transaction applies all pending effects after its own commit, and every new
 // change first commits a pending predecessor (home.Dir.PrepareMutation).
 func (s *Store) Recover() error {
-	release, err := s.BeginWriteLock()
+	release, err := s.BeginWriteLockFor("recovery")
 	if err != nil {
 		return err
 	}

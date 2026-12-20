@@ -106,7 +106,7 @@ func (s *Store) writeConversationCheckpoint(id string, c conversationCheckpoint)
 	if err := file.Close(); err != nil {
 		return err
 	}
-	release, err := s.home.BeginWriteLock()
+	release, err := s.home.BeginWriteLockFor("checkpoint.publish")
 	if err != nil {
 		return err
 	}

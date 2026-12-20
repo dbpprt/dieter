@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"time"
 
 	"github.com/dbpprt/dieter/internal/platform/fault"
 	"github.com/dbpprt/dieter/internal/replication/crdt"
@@ -173,7 +174,12 @@ func (s *Store) readPeerState(account string) (PeerData, error) {
 func (s *Store) WritePeerState(account string, data PeerData, effects ...Effect) error {
 	return s.WritePeerStateReceipt(account, data, nil, effects...)
 }
-func (s *Store) WritePeerStateReceipt(account string, data PeerData, receipt *Receipt, effects ...Effect) error {
+func (s *Store) WritePeerStateReceipt(account string, data PeerData, receipt *Receipt, effects ...Effect) (result error) {
+	defer func() {
+		if code := sqliteCode(result); code != 0 {
+			s.home.WriterPhases().SQLiteCode = code
+		}
+	}()
 	if err := data.Err(); err != nil {
 		return err
 	}
@@ -214,7 +220,10 @@ func (s *Store) WritePeerStateReceipt(account string, data PeerData, receipt *Re
 	if err != nil {
 		return err
 	}
+	started := time.Now()
 	tx, err := db.Begin()
+	s.home.WriterPhases().BeginSQL += time.Since(started)
+	bodyStart := time.Now()
 	if err != nil {
 		return err
 	}
@@ -293,7 +302,12 @@ func (s *Store) WritePeerStateReceipt(account string, data PeerData, receipt *Re
 			return err
 		}
 	}
-	if err = tx.Commit(); err != nil {
+	commitStart := time.Now()
+	s.home.WriterPhases().SQLBody += commitStart.Sub(bodyStart)
+	err = tx.Commit()
+	s.home.WriterPhases().Commit += time.Since(commitStart)
+	s.home.WriterPhases().Commits++
+	if err != nil {
 		return err
 	}
 	if seq != previousSequence {

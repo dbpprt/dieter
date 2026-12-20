@@ -15,7 +15,7 @@ import (
 // A durable intent precedes delivery; the target's event records a receipt so
 // retries (including after the queued message was consumed/removed) are safe.
 func (s *Store) MergeCard(sourceRef, targetRef string) (model.Card, error) {
-	release, err := s.home.BeginWrite()
+	release, err := s.home.BeginWriteFor("card.merge", home.MetadataChange)
 	if err != nil {
 		return model.Card{}, err
 	}
@@ -110,13 +110,7 @@ func (s *Store) MergeCard(sourceRef, targetRef string) (model.Card, error) {
 	}
 	source.MergePending, source.MergeParts = false, nil
 	source.Lane, source.DoneArchiveExempt = "done", false
-	peers, err := s.kanban.ListCards(kanban.CardFilter{Board: source.BoardID, Lane: "done"})
-	if err != nil {
-		return model.Card{}, err
-	}
-	source.Position = int64(len(peers)+1) * 1024
-	source.OrderKey, err = s.kanban.MoveOrderKey(source, nil)
-	if err != nil {
+	if err = s.kanban.AppendToLane(&source); err != nil {
 		return model.Card{}, err
 	}
 	source.UpdatedAt = home.Timestamp()

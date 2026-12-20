@@ -250,27 +250,33 @@ func (s *Store) enrichProjects(projects []model.Project) ([]model.Project, error
 	if boardErr != nil {
 		return nil, boardErr
 	}
-	cards, cardErr := s.ListAllCards(false)
+	d, cardErr := s.cardDirectory(false)
 	if cardErr != nil {
 		return nil, cardErr
 	}
+	addProjectCounts(projects, boards, d.items)
+	return projects, nil
+}
+
+func addProjectCounts(projects []model.Project, boards []model.Board, cards []model.Card) {
+	byID := make(map[string]*model.Project, len(projects))
 	for i := range projects {
-		for _, board := range boards {
-			if board.ProjectID == projects[i].ID {
-				projects[i].BoardCount++
-			}
+		byID[projects[i].ID] = &projects[i]
+	}
+	for _, board := range boards {
+		if p := byID[board.ProjectID]; p != nil {
+			p.BoardCount++
 		}
-		for _, card := range cards {
-			if card.ProjectID == projects[i].ID && !card.Archived {
-				if card.Scope == model.ConversationScopeChat {
-					projects[i].ChatCount++
-				} else {
-					projects[i].CardCount++
-				}
+	}
+	for _, card := range cards {
+		if p := byID[card.ProjectID]; p != nil && !card.Archived {
+			if card.Scope == model.ConversationScopeChat {
+				p.ChatCount++
+			} else {
+				p.CardCount++
 			}
 		}
 	}
-	return projects, nil
 }
 
 func (s *Store) ResolveProject(ref string) (model.Project, error) {

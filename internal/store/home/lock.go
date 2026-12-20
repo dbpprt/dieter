@@ -7,11 +7,39 @@ import (
 	"time"
 )
 
-// WriterSample describes one admission attempt. Held excludes post-release
-// work such as checkpoint encoding. Err is non-nil when admission failed.
+// WritePhases accumulates timings for one writer, which may commit more
+// than one transaction. Durations overlap the total hold time.
+type WritePhases struct {
+	Prepare, Directory, BeginSQL, SQLBody, Commit, Effects, Cleanup, JournalSync, Publish time.Duration
+	Scanned, Matched, Commits                                                             int
+	SQLiteCode                                                                            int
+}
+
+type writerHolder struct {
+	operation string
+	since     time.Time
+	phases    WritePhases
+}
+
+// WriterPhases belongs to one admitted writer only. A timeout may inspect
+// the holder label and start time, never its mutable phases. A direct write
+// under an independent file lock has no local sample to update.
+func (s *Dir) WriterPhases() *WritePhases {
+	if holder := s.holder.Load(); holder != nil {
+		return &holder.phases
+	}
+	return &WritePhases{}
+}
+
+// WriterSample describes one admission attempt. Err reports an admission
+// failure, never an ambiguous failure after a write. Operation and Holder
+// are fixed labels supplied by the store, never user-provided identifiers.
 type WriterSample struct {
-	Wait, Held time.Duration
-	Err        error
+	Operation, Holder                          string
+	QueueDepth                                 int32
+	Wait, LocalWait, FileWait, Held, HolderAge time.Duration
+	WritePhases
+	Err error
 }
 
 // SetWriterObserver configures bounded diagnostics before the store is used.
@@ -24,59 +52,78 @@ func (s *Dir) SetWriterObserver(observer func(WriterSample)) { s.writerObserver 
 // revalidate that a domain change is still necessary before advancing the change
 // counter. Kernel file locking releases the cross-process lock on process exit.
 func (s *Dir) BeginWriteLock() (func(), error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	return s.BeginWriteLockContext(ctx)
+	return s.BeginWriteLockFor("other")
 }
 
-// BeginWriteLockContext is BeginWriteLock bounded by ctx. A timeout before
-// admission is ErrWriterBusy and may be retried.
-func (s *Dir) BeginWriteLockContext(ctx context.Context) (release func(), err error) {
+// BeginWriteLockFor labels a bounded lock acquisition in daemon diagnostics.
+func (s *Dir) BeginWriteLockFor(operation string) (func(), error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return s.BeginWriteLockContextFor(ctx, operation)
+}
+
+// BeginWriteLockContext is BeginWriteLock bounded by ctx.
+func (s *Dir) BeginWriteLockContext(ctx context.Context) (func(), error) {
+	return s.BeginWriteLockContextFor(ctx, "other")
+}
+
+// BeginWriteLockContextFor records local queueing and kernel admission separately.
+func (s *Dir) BeginWriteLockContextFor(ctx context.Context, operation string) (release func(), err error) {
 	requestedAt := time.Now()
+	sample := WriterSample{Operation: operation, QueueDepth: s.waiters.Add(1) - 1}
 	defer func() {
-		if err != nil {
-			wait := time.Since(requestedAt)
-			slog.Debug("store writer admission failed", "waitMs", wait.Milliseconds(), "error", err)
-			if s.writerObserver != nil {
-				s.writerObserver(WriterSample{Wait: wait, Err: err})
-			}
+		if err != nil && s.writerObserver != nil {
+			sample.Wait = time.Since(requestedAt)
+			sample.Err = err
+			s.writerObserver(sample)
 		}
 	}()
-	if err := s.writeMu.LockContext(ctx); err != nil {
+	err = s.writeMu.LockContext(ctx)
+	s.waiters.Add(-1)
+	sample.LocalWait = time.Since(requestedAt)
+	if err != nil {
+		if current := s.holder.Load(); current != nil {
+			sample.Holder = current.operation
+			sample.HolderAge = time.Since(current.since)
+		}
 		return nil, writerBusy(err)
 	}
-	releaseProcess := true
 	defer func() {
-		if releaseProcess {
+		if err != nil {
 			s.writeMu.Unlock()
 		}
 	}()
-	if err := os.MkdirAll(s.Root, 0o700); err != nil {
+	if err = os.MkdirAll(s.Root, 0700); err != nil {
 		return nil, err
 	}
+	fileStart := time.Now()
 	unlockAdmission, err := s.writerAdmission(ctx)
+	sample.FileWait = time.Since(fileStart)
 	if err != nil {
+		if ctx.Err() != nil {
+			sample.Holder = "external"
+		}
 		return nil, writerBusy(err)
 	}
-	defer func() {
-		if releaseProcess {
-			unlockAdmission()
-		}
-	}()
-	if err := s.establishStorageSchema(); err != nil {
+	if err = s.establishStorageSchema(); err != nil {
+		unlockAdmission()
 		return nil, err
 	}
 	acquiredAt := time.Now()
-	releaseProcess = false
+	sample.Wait = acquiredAt.Sub(requestedAt)
+	holder := &writerHolder{operation: operation, since: acquiredAt}
+	s.holder.Store(holder)
 	return func() {
-		held := time.Since(acquiredAt)
-		if held > 100*time.Millisecond || acquiredAt.Sub(requestedAt) > 100*time.Millisecond {
-			slog.Debug("store writer lock", "waitMs", acquiredAt.Sub(requestedAt).Milliseconds(), "heldMs", held.Milliseconds())
-		}
+		sample.Held = time.Since(acquiredAt)
+		sample.WritePhases = holder.phases
 		unlockAdmission()
+		s.holder.Store(nil)
 		s.writeMu.Unlock()
 		if s.writerObserver != nil {
-			s.writerObserver(WriterSample{Wait: acquiredAt.Sub(requestedAt), Held: held})
+			s.writerObserver(sample)
+		}
+		if sample.Held > 100*time.Millisecond || sample.Wait > 100*time.Millisecond {
+			slog.Debug("store writer lock", "operation", operation, "waitMs", sample.Wait.Milliseconds(), "heldMs", sample.Held.Milliseconds())
 		}
 	}, nil
 }
@@ -100,7 +147,12 @@ func (s *Dir) BeginWrite() (func(), error) {
 // BeginWriteKind is BeginWrite for a change of kind (MetadataChange or
 // ConversationChange).
 func (s *Dir) BeginWriteKind(kind string) (func(), error) {
-	write, err := s.BeginConditionalWrite()
+	return s.BeginWriteFor("other", kind)
+}
+
+// BeginWriteFor is BeginWriteKind with a fixed operation label.
+func (s *Dir) BeginWriteFor(operation, kind string) (func(), error) {
+	write, err := s.BeginConditionalWriteFor(operation)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +174,12 @@ type Write struct {
 // BeginConditionalWrite acquires the writer lock; call Prepare before changing
 // domain files and Finish (always) to commit and release.
 func (s *Dir) BeginConditionalWrite() (*Write, error) {
-	release, err := s.BeginWriteLock()
+	return s.BeginConditionalWriteFor("other")
+}
+
+// BeginConditionalWriteFor labels a conditional writer.
+func (s *Dir) BeginConditionalWriteFor(operation string) (*Write, error) {
+	release, err := s.BeginWriteLockFor(operation)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +188,9 @@ func (s *Dir) BeginConditionalWrite() (*Write, error) {
 
 func (w *Write) Prepare(kind string) error {
 	var err error
+	start := time.Now()
 	w.pending, err = w.store.PrepareMutation(kind)
+	w.store.WriterPhases().Prepare += time.Since(start)
 	return err
 }
 
@@ -142,9 +201,11 @@ func (w *Write) Finish() {
 	}
 	// A failed commit leaves the durable pending marker for reader/next
 	// writer recovery. Domain data is already durable; never hide a partial write.
+	start := time.Now()
 	if err := s.CommitMutation(w.pending); err != nil {
 		slog.Error("change commit deferred to recovery", "error", err)
 	}
+	s.WriterPhases().Publish += time.Since(start)
 	w.release()
 	// Recovery may have changed domain data even when the requested update was
 	// a no-op. Waking is a hint; readers compare the counters and send nothing

@@ -93,6 +93,8 @@ func Run(ctx context.Context, cfg Config) error {
 		return fmt.Errorf("open daemon log: %w", err)
 	}
 	defer closeLog()
+	monitor, stopMonitor := monitorStorage(ctx, data, logger)
+	defer stopMonitor()
 	// Rotate before anything listens; the raw API and its forwarders share it.
 	localToken, err := localauth.Rotate(data.Root)
 	if err != nil {
@@ -163,6 +165,7 @@ func Run(ctx context.Context, cfg Config) error {
 	go runStatusHeartbeat(ctx, statusWriter)
 
 	runner := harness.NewSubprocessRunner(data.Root, harnessEnvironment(*env))
+	runner.ObserveWarning = monitor.worker
 	state := daemonstate.New(data)
 	var controlRTC *controlrtc.Manager
 	var deviceTrust *link.Trust

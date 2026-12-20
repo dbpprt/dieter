@@ -281,7 +281,7 @@ func (s *Store) Append(cardRef, eventType, turnID, messageID string, data any) (
 		return model.ConversationEvent{}, model.Conversation{}, err
 	}
 	writeKind := conversationEventWriteKind(eventType, raw)
-	release, err := s.home.BeginWriteKind(writeKind)
+	release, err := s.home.BeginWriteFor("turn.append", writeKind)
 	if err != nil {
 		return model.ConversationEvent{}, model.Conversation{}, err
 	}
@@ -354,7 +354,7 @@ func (s *Store) appendConversationEvents(card model.Card, conversation model.Con
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, model.Conversation{}, err
 	}
-	if err := appendJournalRecords(filepath.Join(dir, "events.ndjson"), records.Bytes()); err != nil {
+	if err := s.appendJournalRecords(filepath.Join(dir, "events.ndjson"), records.Bytes()); err != nil {
 		return nil, model.Conversation{}, err
 	}
 	checkpoint, activity := false, false

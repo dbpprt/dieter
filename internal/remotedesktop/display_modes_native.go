@@ -11,6 +11,7 @@ import (
 	"time"
 
 	dieterv1 "github.com/dbpprt/dieter/internal/gen/dieter/v1"
+	"github.com/dbpprt/dieter/internal/platform/execpipe"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
@@ -43,14 +44,8 @@ func (n *nativeDisplay) start() error {
 	}
 	cmd := exec.CommandContext(ctx, path, args...)
 	configureCaptureCommand(cmd)
-	input, err := cmd.StdinPipe()
+	input, out, err := execpipe.Open(cmd)
 	if err != nil {
-		cancel()
-		return err
-	}
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		input.Close()
 		cancel()
 		return err
 	}

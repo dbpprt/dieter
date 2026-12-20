@@ -9,6 +9,7 @@ import (
 	"os/exec"
 
 	dieterv1 "github.com/dbpprt/dieter/internal/gen/dieter/v1"
+	"github.com/dbpprt/dieter/internal/platform/execpipe"
 )
 
 // A separate instance of the installed signed helper owns clipboard IPC. A
@@ -44,7 +45,7 @@ func (n *nativeClipboard) start() error {
 		return err
 	}
 	ctx, cancel := context.WithCancel(n.ctx)
-	n.cancel = cancel
+
 	args := []string{"--clipboard-service"}
 	if n.options.ClipboardDirectory != "" {
 		args = append(args, "--clipboard-directory", n.options.ClipboardDirectory)
@@ -58,22 +59,17 @@ func (n *nativeClipboard) start() error {
 		args = append(args, "--dry-run")
 	}
 	command := exec.CommandContext(ctx, path, args...)
-	n.input, err = command.StdinPipe()
+	input, out, err := execpipe.Open(command)
 	if err != nil {
 		cancel()
 		return err
 	}
-	out, err := command.StdoutPipe()
-	if err != nil {
-		cancel()
-		return err
-	}
-	n.output = make(chan nativeClipboardReply, 1)
 	if err = command.Start(); err != nil {
 		cancel()
 		return err
 	}
-	n.command = command
+	n.input, n.cancel, n.command = input, cancel, command
+	n.output = make(chan nativeClipboardReply, 1)
 	go func() {
 		scanner := bufio.NewScanner(out)
 		scanner.Buffer(make([]byte, 65536), 16<<20)

@@ -13,37 +13,70 @@ import (
 // Unexported projection helpers run within their caller's existing lock boundary.
 
 func (s *Store) State(projectRef string, filter CardFilter) (model.State, error) {
-	projects, err := s.ListProjects()
+	projects, err := s.listProjects()
 	if err != nil {
 		return model.State{}, err
 	}
+	projects = filterProjectsByArchived(projects, false)
 	state := model.State{StorePath: s.home.Root, Projects: projects, Boards: []model.Board{}, Cards: []model.Card{}, Chats: []model.Card{}}
 	if len(projects) == 0 {
 		if strings.TrimSpace(projectRef) != "" {
 			_, err = s.ResolveProject(projectRef)
-			return model.State{}, err
 		}
-		return state, nil
+		return state, err
 	}
-	project, err := s.ResolveProject(projectRef)
+	project, err := resolveProject(projects, s.CanonicalProjectRef(projectRef))
 	if err != nil && projectRef == "" {
 		project = projects[0]
 	} else if err != nil {
 		return model.State{}, err
 	}
-	state.Project = &project
-	state.Boards, err = s.ListBoards(project.ID)
+	boards, err := s.listBoards()
 	if err != nil {
 		return model.State{}, err
 	}
-	filter.Project = project.ID
+	for _, board := range boards {
+		if board.ProjectID == project.ID {
+			state.Boards = append(state.Boards, board)
+		}
+	}
+	boardID := ""
+	if filter.Board != "" {
+		board, err := resolveBoard(state.Boards, filter.Board)
+		if err != nil {
+			return model.State{}, err
+		}
+		boardID = board.ID
+	}
+	d, err := s.cardDirectory(filter.IncludeArchived)
+	if err != nil {
+		return model.State{}, err
+	}
+	addProjectCounts(projects, boards, d.items)
+	for i := range projects {
+		if projects[i].ID == project.ID {
+			state.Project = &projects[i]
+			break
+		}
+	}
 	filter.Scope = model.ConversationScopeBoard
-	state.Cards, err = s.ListCards(filter)
-	if err != nil {
+	state.Cards = filterCards(d.items, filter, project.ID, boardID, nil)
+	// Chat positions always exclude archives, even on a board archive query.
+	if filter.IncludeArchived {
+		rank := int64(0)
+		for i := range d.items {
+			if !d.items[i].Archived {
+				rank += 1024
+				d.items[i].Position = rank
+			}
+		}
+	}
+	state.Chats = filterCards(d.items, CardFilter{Scope: model.ConversationScopeChat, Query: filter.Query, Runtime: filter.Runtime, Limit: filter.Limit}, project.ID, "", nil)
+	ctx := context.Background()
+	if err = s.addDirectoryDetails(ctx, d, state.Cards); err != nil {
 		return model.State{}, err
 	}
-	state.Chats, err = s.ListCards(CardFilter{Project: project.ID, Scope: model.ConversationScopeChat, Query: filter.Query, Runtime: filter.Runtime, Limit: filter.Limit})
-	return state, err
+	return state, s.addDirectoryDetails(ctx, d, state.Chats)
 }
 
 // GlobalState materializes the active workspace projection in one pass over
@@ -62,7 +95,7 @@ func (s *Store) GlobalStateContext(ctx context.Context) (model.State, error) {
 		return model.State{}, err
 	}
 	defer s.globalStateMu.Unlock()
-	release, err := s.home.BeginWriteLockContext(ctx)
+	release, err := s.home.BeginWriteLockContextFor(ctx, "state.global")
 	if err != nil {
 		return model.State{}, err
 	}
@@ -99,7 +132,10 @@ func (s *Store) materializeGlobalStateContext(ctx context.Context) (model.State,
 	if err != nil {
 		return model.State{}, err
 	}
-	cards, err := s.listCardsContext(ctx, true)
+	started := time.Now()
+	d, err := s.directory(ctx, globalDirectory)
+	s.home.WriterPhases().Directory += time.Since(started)
+	s.home.WriterPhases().Scanned += d.scanned
 	if err != nil {
 		return model.State{}, err
 	}
@@ -119,7 +155,7 @@ func (s *Store) materializeGlobalStateContext(ctx context.Context) (model.State,
 	}
 	cardsByProject := make(map[string][]model.Card, len(projects))
 	chatsByProject := make(map[string][]model.Card, len(projects))
-	for _, card := range cards {
+	for _, card := range d.items {
 		if card.Archived {
 			continue
 		}
@@ -157,6 +193,13 @@ func (s *Store) materializeGlobalStateContext(ctx context.Context) (model.State,
 		result.Boards = append(result.Boards, projectBoards...)
 		result.Cards = append(result.Cards, projectCards...)
 		result.Chats = append(result.Chats, projectChats...)
+	}
+	s.home.WriterPhases().Matched += len(result.Cards) + len(result.Chats)
+	if err := s.addDirectoryDetails(ctx, d, result.Cards); err != nil {
+		return model.State{}, err
+	}
+	if err := s.addDirectoryDetails(ctx, d, result.Chats); err != nil {
+		return model.State{}, err
 	}
 	return result, nil
 }

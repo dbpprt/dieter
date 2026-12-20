@@ -490,10 +490,57 @@ func TestPeerSnapshotAdmissionReleasesCapacity(t *testing.T) {
 	if _, err := s.Replica.OpenPeerSnapshot(identity.Account); !errors.Is(err, crdt.ErrCapacity) {
 		t.Fatalf("snapshot admission did not enforce its bound: %v", err)
 	}
+	full := s.Replica.Resources()
+	if full.SnapshotLimit != len(views) || full.PeakSnapshots != len(views) || full.Snapshots != len(views) ||
+		full.InUse != len(views) || full.Rejected != 1 || full.Oldest <= 0 {
+		t.Fatalf("wrong snapshot pressure: %+v", full)
+	}
 	views[0].Close()
 	replacement, err := s.Replica.OpenPeerSnapshot(identity.Account)
 	if err != nil {
 		t.Fatalf("closed snapshot did not release capacity: %v", err)
 	}
 	replacement.Close()
+	for _, view := range views {
+		view.Close()
+	}
+	idle := s.Replica.Resources()
+	if idle.Snapshots != 0 || idle.InUse != 0 || idle.Oldest != 0 || idle.PeakSnapshots != full.PeakSnapshots || idle.Rejected != 1 {
+		t.Fatalf("snapshot pressure after cleanup: %+v", idle)
+	}
+}
+
+func TestPeerPagePrefixIncludesExactKeyAndExcludesCursor(t *testing.T) {
+	t.Parallel()
+	s := testkit.PeerStore(t, "machine_a")
+	defer s.Close()
+	identity, err := s.Replica.PeerIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"before", "car", "card", "cards", "cart", "next"} {
+		if _, err := s.Replica.PutPeerRecord(identity, "kv.page", id, "", replica.RawValue(id), false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct{ after, want string }{
+		{"", "car,card,cards,cart"},
+		{"kv.page/before", "car,card,cards,cart"},
+		{"kv.page/car", "card,cards,cart"},
+		{"kv.page/card", "cards,cart"},
+		{"kv.page/cart", ""},
+		{"kv.page/next", ""},
+	} {
+		page, err := s.Replica.ListPeerRecordPage(t.Context(), identity.Account, "kv.page", "car", tc.after, "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, record := range page.Records {
+			ids = append(ids, record.ID)
+		}
+		if strings.Join(ids, ",") != tc.want || page.NextKey != "" {
+			t.Fatalf("after %q: %v next %q", tc.after, ids, page.NextKey)
+		}
+	}
 }

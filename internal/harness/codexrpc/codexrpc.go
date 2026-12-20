@@ -19,6 +19,7 @@ import (
 
 	"github.com/dbpprt/dieter/internal/harness/agentexec"
 	"github.com/dbpprt/dieter/internal/platform/buildinfo"
+	"github.com/dbpprt/dieter/internal/platform/execpipe"
 )
 
 // MaxLineBytes bounds one protocol message.
@@ -96,11 +97,7 @@ func Start(ctx context.Context, options Options) (*Client, error) {
 	command := exec.Command(options.Path, options.Args...)
 	command.Env, command.Dir = options.Env, options.Dir
 	agentexec.PrepareCommand(command, false)
-	stdin, err := command.StdinPipe()
-	if err != nil {
-		return nil, err
-	}
-	stdout, err := command.StdoutPipe()
+	stdin, stdout, err := execpipe.Open(command)
 	if err != nil {
 		return nil, err
 	}

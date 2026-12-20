@@ -19,7 +19,7 @@ func (s *Store) MoveCardBetween(ref, lane, after, before, expected string) (mode
 }
 
 func (s *Store) moveCard(ref, lane string, position *int64, after, before, expected string) (model.Card, error) {
-	release, err := s.home.BeginWrite()
+	release, err := s.home.BeginWriteFor("card.move", home.MetadataChange)
 	if err != nil {
 		return model.Card{}, err
 	}
@@ -50,8 +50,10 @@ func (s *Store) moveCard(ref, lane string, position *int64, after, before, expec
 	}
 	if after != "" || before != "" {
 		item.OrderKey, err = s.orderKeyBetweenItems(item, after, before)
+	} else if position != nil {
+		item.OrderKey, err = s.orderKeyAt(item, *position)
 	} else {
-		item.OrderKey, err = s.MoveOrderKey(item, position)
+		item.Position, item.OrderKey, err = s.appendPlacement(item)
 	}
 	if err != nil {
 		return model.Card{}, err

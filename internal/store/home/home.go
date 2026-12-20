@@ -8,6 +8,7 @@ package home
 import (
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 
 	"github.com/dbpprt/dieter/internal/platform/fault"
 )
@@ -22,6 +23,8 @@ type Dir struct {
 	// for the cross-process writer admission lock under Root.
 	writeMu        ContextMutex
 	writerObserver func(WriterSample)
+	waiters        atomic.Int32
+	holder         atomic.Pointer[writerHolder]
 	hooks          Hooks
 	notifications  changeNotifications
 	Root           string
