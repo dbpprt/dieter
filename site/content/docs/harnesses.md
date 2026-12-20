@@ -98,6 +98,57 @@ revalidates npm package metadata, so a cached package list cannot hide a newly
 published pinned dependency. Use `dieter harness list` for the current provider
 configuration and `dieter doctor` for host diagnostics.
 
+## DeepSeek Harness
+
+DSH reads its providers, keys and default model from the DSH home of the
+execution machine: `DSH_HOME`, or `~/.dsh` of the daemon's user. DSH 0.3 needs
+Node.js 24.22.3 or newer (or 26.13.1 or newer). The model picker lists the models
+DSH offers there.
+
+To use a self-hosted or company endpoint that speaks OpenAI Chat Completions,
+put its key in `~/.dsh/.env` and add a provider for every DSH profile in
+`~/.dsh/cordis.patch.yml`. The `acp` entry makes it the default for Dieter's
+conversations:
+
+```yaml
+- insert:
+    - id: llm-pi-ai-gateway
+      name: "@deepseek-ai/dsh-llm-pi-ai/provider"
+      config:
+        provider: gateway
+        displayName: My gateway
+        apiKeyEnv: GATEWAY_API_KEY
+        api: openai-completions
+        baseURL: https://gateway.example/v1
+        reasoning: high
+        compat:
+          supportsUsageInStreaming: true
+          thinkingFormat: deepseek
+          supportsReasoningEffort: true
+        models:
+          - id: deepseek-v4-flash
+            name: DeepSeek V4 Flash
+            contextWindow: 1048576
+            maxTokens: 32768
+            reasoningEfforts:
+              off:
+              high: high
+              max: max
+- id: acp
+  config:
+    provider: gateway
+    model: deepseek-v4-flash
+```
+
+`thinkingFormat: deepseek` switches thinking on and off for DeepSeek V4 models
+behind an OpenAI-compatible server. The reasoning level comes from the provider's
+`reasoning` setting. DSH's own
+[provider guide](https://www.npmjs.com/package/@deepseek-ai/dsh) documents every
+field. DSH runs with a private home directory of its ACP bootstrap, so commands it
+runs do not see your `~/.gitconfig` or `~/.ssh`. A conversation started on an
+earlier DSH version continues in a new DSH session after an update, without the
+earlier context. Its history stays visible in Dieter.
+
 ## Oh My Pi
 
 Oh My Pi (OMP) runs on your [provider accounts](/docs/providers/), like Claude

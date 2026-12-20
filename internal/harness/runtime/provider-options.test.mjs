@@ -6,6 +6,8 @@ import {
   codexChannelHooks,
   codexConfig,
   dshACPArgs,
+  dshBootstrapLaunch,
+  dshHome,
   dshPackageVersion,
   ompACPArgs,
   ompConversationConfig,
@@ -125,7 +127,7 @@ eval:
 });
 
 test("builds a pinned DSH ACP launch without overriding DSH configuration", () => {
-  assert.equal(dshPackageVersion, "0.2.1-rc.5");
+  assert.equal(dshPackageVersion, "0.3.0-rc.4");
   assert.deepEqual(dshACPArgs(), ["--profile", "acp"]);
   assert.deepEqual(dshACPArgs("--patch", "/runtime/discovery.patch.yml"), [
     "--profile",
@@ -133,4 +135,17 @@ test("builds a pinned DSH ACP launch without overriding DSH configuration", () =
     "--patch",
     "/runtime/discovery.patch.yml",
   ]);
+});
+
+test("keeps the user's DSH home although the ACP bridge starts DSH with a private HOME", () => {
+  assert.equal(dshHome({}, "/Users/someone"), "/Users/someone/.dsh");
+  assert.equal(dshHome({ DSH_HOME: "  " }, "/Users/someone"), "/Users/someone/.dsh");
+  assert.equal(dshHome({ DSH_HOME: "/srv/dsh" }, "/Users/someone"), "/srv/dsh");
+});
+
+test("locates the DSH the ACP install command bootstraps", () => {
+  assert.deepEqual(dshBootstrapLaunch("/Users/someone/.ai-sdk-harness"), {
+    home: "/Users/someone/.ai-sdk-harness/.harness-bootstrap/dsh/home",
+    executable: "/Users/someone/.ai-sdk-harness/.harness-bootstrap/dsh/home/.local/bin/dsh",
+  });
 });

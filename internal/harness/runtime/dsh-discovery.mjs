@@ -1,14 +1,14 @@
 import readline from "node:readline";
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { harnessStateDirectoryPath } from "@ai-sdk/harness";
 import { prepareSandboxForHarness } from "@ai-sdk/harness/agent";
 import { resolveSandboxHomeDir } from "@ai-sdk/harness/utils";
 import { createACP } from "./acp-runtime.mjs";
 import { createLocalSandboxProvider } from "./local-sandbox.mjs";
 import { parseDSHModelOptions } from "./dsh-models.mjs";
-import { dshACPArgs, dshPackageVersion } from "./provider-options.mjs";
+import { dshACPArgs, dshBootstrapLaunch, dshHome, dshPackageVersion } from "./provider-options.mjs";
 
 const runtimeRoot = process.argv[2];
 if (!runtimeRoot) throw new Error("DSH discovery requires a runtime root");
@@ -152,18 +152,18 @@ try {
   const stateDirectory = harnessStateDirectoryPath({
     sandboxHomeDir: await resolveSandboxHomeDir({ sandbox: sandboxSession }),
   });
-  const executable = join(
-    stateDirectory,
-    ".harness-bootstrap",
-    "dsh",
-    "implementation",
-    "node_modules",
-    ".bin",
-    "dsh",
-  );
-  child = spawn(executable, dshACPArgs("--patch", patchPath), {
+  // Start the pinned DSH the way a turn does: the install command's binary,
+  // its private HOME, and the user's DSH home.
+  const launch = dshBootstrapLaunch(stateDirectory);
+  child = spawn(launch.executable, dshACPArgs("--patch", patchPath), {
     cwd: projectPath,
-    env: { ...process.env, DSH_TELEMETRY_DISABLED: "1" },
+    env: {
+      ...process.env,
+      DSH_HOME: dshHome(),
+      HOME: launch.home,
+      PATH: [join(launch.home, ".local", "bin"), process.env.PATH].filter(Boolean).join(delimiter),
+      DSH_TELEMETRY_DISABLED: "1",
+    },
     stdio: ["pipe", "pipe", "pipe"],
   });
   rpc = createRPC(child);
