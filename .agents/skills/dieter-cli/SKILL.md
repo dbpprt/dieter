@@ -1437,6 +1437,30 @@ Agent turns cannot change device trust: every mutation fails while
 `DIETER_TURN_TOKEN` is set, also with `--machine`. Never ask for, print or store
 pairing codes or the recovery key in transcripts.
 
+### Connectors (Claude and ChatGPT)
+
+A gateway with connectors on serves `GATEWAY/mcp`, which AI apps add as a
+custom MCP connector. A connected app has one tool, `dieter`, that runs this
+CLI as the operator on an online machine (`args`, optional `stdin`,
+`timeout_seconds` up to 120; output over 100,000 bytes is cut). Connecting
+needs a GitHub sign-in and the page's code typed into `dieter connector
+approve CODE` on a trusted machine, which signs the grant.
+
+```sh
+dieter connector list                     # connected apps (conn_…), approver, last use
+dieter connector review CODE              # which app and GitHub login wait with CODE
+dieter connector approve CODE             # people only
+dieter connector revoke ID                # tokens stop working at once
+dieter connector machines [set M... | clear]   # which online machine serves calls first
+dieter connector log [--connector ID] [--limit N]   # calls this machine ran
+```
+
+Agent turns cannot review, approve, revoke or reorder connectors: every action
+fails while `DIETER_TURN_TOKEN` is set, also with `--machine`. Never approve a
+code for the user or ask them to paste one into chat; tell them to run
+`dieter connector approve` themselves and to approve only a connection they
+started.
+
 ### Shared projects and peer storage
 
 One project can have checkouts on many machines. Use `project attach --name NAME

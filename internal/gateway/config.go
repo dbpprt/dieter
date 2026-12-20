@@ -42,6 +42,18 @@ type Config struct {
 	RTCTTL               time.Duration
 	MinimumClientVersion string
 	MinimumDaemonVersion string
+	// MCP connectors (DIETER_MCP_*): the OAuth authorization server, its
+	// metadata and the /mcp endpoint exist only when MCPEnabled is set.
+	MCPEnabled bool
+	// MCPClientHosts are the hosts whose client metadata documents (OAuth
+	// client_id URLs) may connect.
+	MCPClientHosts map[string]struct{}
+	// MCPRefreshTTL bounds how long a connector refresh token may go unused.
+	MCPRefreshTTL time.Duration
+	// MCPAllowedOrigins are browser origins allowed to call /mcp: the
+	// https origin of every client host plus DIETER_MCP_ALLOWED_ORIGINS.
+	// Requests without an Origin header (AI app servers) are always allowed.
+	MCPAllowedOrigins map[string]struct{}
 }
 
 // ConfigFromEnv parses the gateway configuration from DIETER_* variables in
@@ -183,7 +195,75 @@ func ConfigFromEnv(environment map[string]string, root string) (Config, error) {
 	if config.ProxyMode && config.DevInsecure {
 		return config, errors.New("DIETER_GATEWAY_PROXY_MODE and DIETER_GATEWAY_DEV_INSECURE are mutually exclusive")
 	}
+	if err := parseMCPConfig(&config, getenv); err != nil {
+		return config, err
+	}
 	return config, nil
+}
+
+// defaultMCPClientHosts are the AI apps that connect through client metadata
+// documents: Claude (claude.ai) and ChatGPT (chatgpt.com).
+const defaultMCPClientHosts = "claude.ai,chatgpt.com"
+
+func parseMCPConfig(config *Config, getenv func(string) string) error {
+	config.MCPEnabled = strings.TrimSpace(getenv("DIETER_MCP_ENABLED")) == "1"
+	config.MCPClientHosts, config.MCPAllowedOrigins, config.MCPRefreshTTL = map[string]struct{}{}, map[string]struct{}{}, 30*24*time.Hour
+	hosts := strings.TrimSpace(getenv("DIETER_MCP_CLIENT_HOSTS"))
+	if hosts == "" {
+		hosts = defaultMCPClientHosts
+	}
+	for _, host := range strings.Split(hosts, ",") {
+		host = strings.ToLower(strings.TrimSpace(host))
+		if host == "" {
+			continue
+		}
+		if strings.ContainsAny(host, "/:@?#") && !(config.DevInsecure && isLoopbackHostPort(host)) {
+			return fmt.Errorf("invalid DIETER_MCP_CLIENT_HOSTS entry %q: use a host name", host)
+		}
+		config.MCPClientHosts[host] = struct{}{}
+		if !strings.Contains(host, ":") {
+			// The apps' own web origins may call /mcp from a browser.
+			config.MCPAllowedOrigins["https://"+host] = struct{}{}
+		}
+	}
+	if raw := strings.TrimSpace(getenv("DIETER_MCP_REFRESH_TTL")); raw != "" {
+		ttl, err := time.ParseDuration(raw)
+		if err != nil || ttl < time.Hour || ttl > 90*24*time.Hour {
+			return errors.New("DIETER_MCP_REFRESH_TTL must be between 1h and 2160h")
+		}
+		config.MCPRefreshTTL = ttl
+	}
+	for _, origin := range strings.Split(getenv("DIETER_MCP_ALLOWED_ORIGINS"), ",") {
+		origin = strings.TrimSpace(origin)
+		if origin == "" {
+			continue
+		}
+		parsed, err := url.Parse(origin)
+		if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.Path != "" || parsed.RawQuery != "" {
+			return fmt.Errorf("invalid DIETER_MCP_ALLOWED_ORIGINS entry %q", origin)
+		}
+		config.MCPAllowedOrigins[origin] = struct{}{}
+	}
+	return nil
+}
+
+// isLoopbackHostPort accepts "127.0.0.1:port" style hosts, which disposable
+// development gateways allow for local client metadata documents.
+func isLoopbackHostPort(value string) bool {
+	host, _, err := net.SplitHostPort(value)
+	return err == nil && isLoopbackHost(host)
+}
+
+// MCPResource is the canonical URL of the connector MCP endpoint, the OAuth
+// resource every connector token is bound to.
+func (c Config) MCPResource() string {
+	return strings.TrimRight(c.PublicURL.String(), "/") + "/mcp"
+}
+
+// OAuthIssuer is the authorization server's issuer: the dialable public
+// origin (IdentityOrigin is a trust namespace and never dialed).
+func (c Config) OAuthIssuer() string {
+	return strings.TrimRight(c.PublicURL.String(), "/")
 }
 
 func isLoopbackHost(host string) bool {

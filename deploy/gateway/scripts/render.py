@@ -46,7 +46,9 @@ def settings(value):
     value = dict(value)
     value.setdefault("gatewayIdentityHost", value.get("gatewayHost"))
     value.setdefault("gatewayAliases", [])
-    keys(value, [*FIELDS, "gatewayIdentityHost", "gatewayAliases"], "settings")
+    value.setdefault("mcpConnectors", False)
+    keys(value, [*FIELDS, "gatewayIdentityHost", "gatewayAliases", "mcpConnectors"], "settings")
+    require(type(value["mcpConnectors"]) is bool, "mcpConnectors must be a boolean")
     require(
         type(value["interfaceVersion"]) is int and value["interfaceVersion"] == 1,
         "unsupported bundle interface",
@@ -225,6 +227,10 @@ def render(config, private, image, release, output, compatibility_policy, legacy
         ),
         "DIETER_RTC_TURN_SECRET": private["turnSharedSecret"].encode().hex(),
     }
+    if s.get("mcpConnectors"):
+        # MCP connectors: the OAuth authorization server and /mcp for AI apps
+        # (docs/adr/0009-mcp-connectors.md); client hosts keep their defaults.
+        env["DIETER_MCP_ENABLED"] = "1"
     if "apnsKeyBase64" in private:
         env.update(
             {

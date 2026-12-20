@@ -28,6 +28,7 @@ type (
 	kvAPI            struct{ server *Server }
 	peerAPI          struct{ server *Server }
 	trustAPI         struct{ server *Server }
+	connectorsAPI    struct{ server *Server }
 	channelsAPI      struct{ server *Server }
 	mailAPI          struct{ server *Server }
 	// providerAccountsAPI is ProviderAccountService (provider_accounts.go).
@@ -57,6 +58,7 @@ type service struct {
 	*kvAPI
 	*peerAPI
 	*trustAPI
+	*connectorsAPI
 	*channelsAPI
 	*mailAPI
 	*foldersAPI
@@ -84,6 +86,7 @@ var (
 	_ dieterv1connect.KVServiceHandler              = (*kvAPI)(nil)
 	_ dieterv1connect.PeerServiceHandler            = (*peerAPI)(nil)
 	_ dieterv1connect.TrustServiceHandler           = (*trustAPI)(nil)
+	_ dieterv1connect.ConnectorServiceHandler       = (*connectorsAPI)(nil)
 	_ dieterv1connect.ChannelServiceHandler         = (*channelsAPI)(nil)
 	_ dieterv1connect.MailServiceHandler            = (*mailAPI)(nil)
 	_ dieterv1connect.FolderServiceHandler          = (*foldersAPI)(nil)
@@ -99,7 +102,7 @@ func newService(s *Server) *service {
 		conversationsAPI: &conversationsAPI{s}, gitAPI: &gitAPI{s}, filesAPI: &filesAPI{s},
 		terminalsAPI: &terminalsAPI{s}, executionsAPI: &executionsAPI{s}, screensAPI: &screensAPI{s},
 		controlAPI: &controlAPI{s}, schedulesAPI: &schedulesAPI{s}, vaultAPI: &vaultAPI{s},
-		kvAPI: &kvAPI{s}, peerAPI: &peerAPI{s}, trustAPI: &trustAPI{s}, channelsAPI: &channelsAPI{s},
+		kvAPI: &kvAPI{s}, peerAPI: &peerAPI{s}, trustAPI: &trustAPI{s}, connectorsAPI: &connectorsAPI{s}, channelsAPI: &channelsAPI{s},
 		mailAPI: &mailAPI{s}, foldersAPI: &foldersAPI{s},
 		providerAccountsAPI: &providerAccountsAPI{s}, reviewsAPI: &reviewsAPI{s}, memoryAPI: &memoryAPI{s},
 	}
@@ -127,6 +130,7 @@ func (svc *service) handlers(options ...connect.HandlerOption) map[string]http.H
 	add(dieterv1connect.NewKVServiceHandler(svc.kvAPI, options...))
 	add(dieterv1connect.NewPeerServiceHandler(svc.peerAPI, options...))
 	add(dieterv1connect.NewTrustServiceHandler(svc.trustAPI, options...))
+	add(dieterv1connect.NewConnectorServiceHandler(svc.connectorsAPI, options...))
 	add(dieterv1connect.NewChannelServiceHandler(svc.channelsAPI, options...))
 	add(dieterv1connect.NewMailServiceHandler(svc.mailAPI, options...))
 	add(dieterv1connect.NewFolderServiceHandler(svc.foldersAPI, options...))

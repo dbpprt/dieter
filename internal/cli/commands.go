@@ -181,6 +181,13 @@ func commandTable() []command {
 			subcommands: []string{"status", "roster", "sync", "init", "requests", "approve", "revoke", "recover"},
 		},
 		{
+			name:        "connector",
+			aliases:     []string{"connectors"},
+			summary:     "Approve, list, and revoke AI apps (Claude, ChatGPT) that run this CLI via MCP",
+			run:         (*CLI).rpcConnector,
+			subcommands: []string{"list", "review", "approve", "revoke", "machines", "machines set", "machines clear", "log"},
+		},
+		{
 			name:        "peer",
 			summary:     "Inspect and edit account peer settings (leaderless sync)",
 			run:         (*CLI).rpcPeer,

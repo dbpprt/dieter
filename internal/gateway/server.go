@@ -64,6 +64,9 @@ func NewServer(config Config, store *Store, logger *slog.Logger) (*Server, error
 	gatewayv1.RegisterDaemonLinkServiceServer(api, hub)
 	httpMux := http.NewServeMux()
 	auth.RegisterHTTP(httpMux)
+	if config.MCPEnabled {
+		NewConnectorProxy(auth, store, hub, logger).RegisterHTTP(httpMux)
+	}
 	publicRequests := make(chan struct{}, maxPublicRequests)
 	publicClients := newClientSlots(maxPublicRequestsPerClient)
 	var handler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

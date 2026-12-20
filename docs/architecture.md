@@ -13,7 +13,7 @@ are in [invariants.md](invariants.md); the attacker's view is in
 | -------------------- | --------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `dieter` daemon      | `cmd/dieter` → `internal/daemon`                          | Apple Silicon macOS, Linux amd64/arm64 | Checkouts, conversations, harness workers, files, terminals, processes, schedules, agent mail, synced folder members, the vault replica, this machine's provider logins; a replica of shared account metadata |
 | `dieter` CLI         | `cmd/dieter` → `internal/cli`                             | Same binary                            | Nothing: a client of a daemon's API                                                                                                                                                                           |
-| `dieter-gateway`     | `cmd/dieter-gateway` → `internal/gateway`                 | Linux (container image)                | Account sessions, enrolled daemon identities, presence, route metadata, the signed device roster, pairing requests                                                                                            |
+| `dieter-gateway`     | `cmd/dieter-gateway` → `internal/gateway`                 | Linux (container image)                | Account sessions, enrolled daemon identities, presence, route metadata, the signed device roster, pairing requests, MCP connector grants and tokens                                                           |
 | Kotlin core          | `apps/kotlin/core`                                        | Every client                           | Session, device trust, routing, sync, outbox, the phones' synced folder engine, every client rule                                                                                                             |
 | Android and iOS apps | `apps/kotlin/ui`, `apps/kotlin/android`, `apps/apple/ios` | Phones and tablets                     | Presentation and platform adapters                                                                                                                                                                            |
 | macOS app            | `apps/apple/mac`                                          | macOS 26+                              | Presentation and platform adapters                                                                                                                                                                            |
@@ -141,6 +141,23 @@ so the CLI never links the daemon's storage or engine.
   the limits reported during turns and its token ledger
   (`DIETER_HOME/provider-accounts/ledger.ndjson`), and writes them into its
   login records. The gateway carries no provider data.
+- **MCP connectors.** An AI app such as Claude or ChatGPT adds
+  `https://GATEWAY/mcp` as a custom connector
+  ([ADR 0009](adr/0009-mcp-connectors.md)). The gateway is the OAuth 2.1
+  authorization server: the app identifies itself with a client ID metadata
+  document from an allowlisted host, the user signs in with GitHub, and a
+  trusted machine approves the request with `dieter connector approve CODE`.
+  The approving daemon signs a grant statement with its roster key; the
+  gateway keeps it with the hashed access and refresh tokens. Each `/mcp`
+  request is checked at the gateway, then forwarded as plain HTTP through a
+  connector tunnel (`TUNNEL_TARGET_CONNECTOR` on the command lane) to the
+  first online machine in the account's connector order, or the one connected
+  longest. The daemon verifies the signed grant against its pinned roster and
+  serves a stateless MCP server (`internal/host/connectors`) with one tool,
+  `dieter`, which runs its own CLI binary with the given arguments as the
+  operator. The CLI's help is the tool description, so the connector follows
+  the CLI. Revoking a connector, or removing the machine that approved it,
+  deletes the grant and its tokens at the gateway.
 
 ## Shared metadata and peer replication
 
@@ -220,14 +237,15 @@ internal/
                          (sole writer of both), DirectServer and roster-pinned TLS
                          (tls.go, dial.go), relay tunnels (tunnel.go), possession proofs
   gateway/               auth (GitHub OAuth, enrollment, native sessions), hub,
-                         relay tunnels, device roster and pairing requests, SQLite
-                         storage, ingress limits
+                         relay tunnels, device roster and pairing requests, the MCP
+                         connector authorization server and /mcp proxy (oauth*.go,
+                         mcp.go, connector*.go), SQLite storage, ingress limits
   transport/             relay/ (lane and tunnel bounds, raw codec), controlrtc/
                          (TLS/gRPC over a WebRTC data channel)
   security/              roster/ (device roster, pairing, recovery key), codes/ (typed
                          Crockford codes), trust/ (signed claims), linkauth/ (daemon
                          key proofs), localauth/ (loopback API token), vault/ (vault
-                         cryptography)
+                         cryptography), connectorgrant/ (signed MCP connector grants)
   git/                   exec, status, SCM; changeset/, operations/, workspace/
   filetransfer/          bounded rooted file I/O, checksums and the pure one-way sync planner;
                          the pinned-descriptor walk, directories, trash moves, root identity
@@ -247,7 +265,9 @@ internal/
                          serve: indexing finished turns, recall across daemons, saved
                          memories, dream scheduling, validation, apply and undo
   host/                  machine/ (telemetry, power, updates), terminal/, remoteexec/,
-                         serviceruntime/ (signed executables at stable paths)
+                         serviceruntime/ (signed executables at stable paths),
+                         connectors/ (the MCP server behind the gateway's /mcp: one
+                         `dieter` tool that runs the CLI, call audit log)
   remotedesktop/         screen sessions, WebRTC media, native helper IPC
   cli/                   client commands only; commands.go is the command table that
                          drives dispatch, help, the help contract and tools/clidocs

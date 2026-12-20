@@ -50,6 +50,9 @@ IDs, paths and resource budgets. All fields are required; unknown fields, invali
 hostnames, unpinned images and incompatible versions fail closed. Both native
 redirects remain enabled. Existing gateway state uses the external named volume
 and fixed UID/GID `100:101`; activation refuses a missing database or identity.
+The optional boolean `mcpConnectors` renders `DIETER_MCP_ENABLED=1`, which
+serves [MCP connectors](../../docs/adr/0009-mcp-connectors.md) (the OAuth
+authorization server and `/mcp`) for Claude and ChatGPT; it is off by default.
 
 The protected JSON input must have mode 0600 and these required fields:
 

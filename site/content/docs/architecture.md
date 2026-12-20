@@ -12,7 +12,7 @@ slug: "architecture"
 | Component               | Owns                                                                                                                                                   |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `dieter` daemon and CLI | Local checkouts, conversations, harness workers, files, terminals, processes, schedules, and its provider logins; a replica of shared account metadata |
-| `dieter-gateway`        | Account sessions, enrolled machine identity, presence, route metadata, and the signed device roster                                                    |
+| `dieter-gateway`        | Account sessions, enrolled machine identity, presence, route metadata, the signed device roster, and [connector](/docs/connectors/) grants             |
 | Native clients          | Presentation, local caches, drafts, and durable pending client commands                                                                                |
 
 The Go daemon hosts agents on macOS and Linux. A SwiftUI client serves macOS;
