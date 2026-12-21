@@ -157,6 +157,136 @@ func TestTargetedRefreshDoesNotWaitForStalledFullCatalogRefresh(t *testing.T) {
 	}
 }
 
+// The first DSH discovery after an update installs DSH from npm, which takes
+// longer than a client's RPC deadline: it has to finish anyway.
+func TestRefreshFinishesDiscoveryAfterTheRequestEnds(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	discoveryErr := make(chan error, 1)
+	var calls atomic.Int32
+	catalog := discoveryTestCatalog(t, func(ctx context.Context, _ string) ([]Model, error) {
+		calls.Add(1)
+		close(started)
+		select {
+		case <-release:
+		case <-ctx.Done():
+		}
+		discoveryErr <- ctx.Err()
+		return []Model{{ID: "dynamic/model", Name: "Dynamic model"}}, nil
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	returned := make(chan []Adapter, 1)
+	go func() { returned <- catalog.Refresh(ctx) }()
+	<-started
+	cancel()
+	adapters := <-returned
+	if len(adapters) != 1 || adapters[0].DefaultModel != "default" {
+		t.Fatalf("catalog while discovery runs: %#v", adapters)
+	}
+
+	close(release)
+	if err := <-discoveryErr; err != nil {
+		t.Fatalf("discovery context ended with its request: %v", err)
+	}
+	catalog.Refresh(context.Background())
+	if _, _, err := catalog.ResolveSelection("dynamic", "dynamic/model"); err != nil {
+		t.Fatalf("selection after the request ended: %v", err)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("discovery calls=%d, want 1", got)
+	}
+}
+
+func TestRefreshAnswersBeforeTheCallersDeadline(t *testing.T) {
+	release := make(chan struct{})
+	defer close(release)
+	catalog := discoveryTestCatalog(t, func(context.Context, string) ([]Model, error) {
+		<-release
+		return []Model{{ID: "dynamic/model", Name: "Dynamic model"}}, nil
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), refreshAnswerMargin+300*time.Millisecond)
+	defer cancel()
+	adapters := catalog.Refresh(ctx)
+	if ctx.Err() != nil {
+		t.Fatalf("Refresh returned after its caller's deadline: %v", ctx.Err())
+	}
+	if len(adapters) != 1 || adapters[0].DefaultModel != "default" {
+		t.Fatalf("catalog while discovery runs: %#v", adapters)
+	}
+}
+
+func TestTargetedRefreshFinishesAfterTheRequestEnds(t *testing.T) {
+	release := make(chan struct{})
+	discoveryErr := make(chan error, 1)
+	catalog := discoveryTestCatalog(t, func(ctx context.Context, _ string) ([]Model, error) {
+		select {
+		case <-release:
+		case <-ctx.Done():
+		}
+		discoveryErr <- ctx.Err()
+		return []Model{{ID: "dynamic/model", Name: "Dynamic model"}}, nil
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	_, _, err := catalog.ResolveSelectionWithRefresh(ctx, "dynamic", "dynamic/model")
+	cancel()
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("error=%v, want the request's deadline", err)
+	}
+
+	close(release)
+	if err := <-discoveryErr; err != nil {
+		t.Fatalf("discovery context ended with its request: %v", err)
+	}
+	if _, model, err := catalog.ResolveSelectionWithRefresh(context.Background(), "dynamic", "dynamic/model"); err != nil || model.ID != "dynamic/model" {
+		t.Fatalf("model=%#v err=%v", model, err)
+	}
+}
+
+func TestShutdownStopsDiscoveryThatOutlivedItsRequest(t *testing.T) {
+	started := make(chan struct{})
+	stopped := make(chan struct{})
+	var calls atomic.Int32
+	catalog := discoveryTestCatalog(t, func(ctx context.Context, _ string) ([]Model, error) {
+		if calls.Add(1) > 1 {
+			t.Error("discovery started after shutdown")
+		}
+		close(started)
+		<-ctx.Done()
+		close(stopped)
+		return nil, ctx.Err()
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	returned := make(chan struct{})
+	go func() {
+		catalog.Refresh(ctx)
+		close(returned)
+	}()
+	<-started
+	cancel()
+	<-returned
+
+	shutdown, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelShutdown()
+	catalog.Shutdown(shutdown)
+	select {
+	case <-stopped:
+	default:
+		t.Fatal("Shutdown returned before discovery stopped")
+	}
+
+	catalog.expireDiscoveryCache()
+	if adapters := catalog.Refresh(context.Background()); len(adapters) != 1 || adapters[0].DefaultModel != "default" {
+		t.Fatalf("catalog after shutdown: %#v", adapters)
+	}
+	if _, _, err := catalog.ResolveSelectionWithRefresh(context.Background(), "dynamic", "dynamic/model"); !errors.Is(err, ErrCatalogUnavailable) {
+		t.Fatalf("targeted refresh after shutdown: %v", err)
+	}
+}
+
 func TestLiveProviderDiscovery(t *testing.T) {
 	if os.Getenv("DIETER_TEST_LIVE_DISCOVERY") != "1" {
 		t.Skip("set DIETER_TEST_LIVE_DISCOVERY=1 to query installed provider integrations")

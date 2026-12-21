@@ -301,6 +301,7 @@ func (s *Services) Serve(ctx context.Context, listener net.Listener, activating 
 	s.Terminals.Shutdown(shutdownCtx)
 	s.Executions.Shutdown(shutdownCtx)
 	s.RemoteDesktop.Shutdown(shutdownCtx)
+	s.App.Catalog.Shutdown(shutdownCtx)
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		_ = httpServer.Close()
 	}

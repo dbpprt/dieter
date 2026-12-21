@@ -22,7 +22,13 @@ import (
 
 const discoveryTTL = 5 * time.Minute
 
+// refreshAnswerMargin is how long before its caller's deadline Refresh stops
+// waiting for discovery, so the caller still receives the catalog.
+const refreshAnswerMargin = 2 * time.Second
+
 var ErrCatalogUnavailable = fault.New(fault.Unavailable, "harness model catalog is temporarily unavailable")
+
+var errCatalogShutDown = errors.New("harness catalog is shut down")
 
 type discoveryResult struct {
 	id     string
@@ -35,23 +41,95 @@ type targetedDiscoveryCall struct {
 	err  error
 }
 
-// RefreshCatalog asks each installed harness for its current model and
-// reasoning capabilities. The YAML registry remains the compatibility and
+// Refresh asks each installed harness for its current model and reasoning
+// capabilities. The YAML registry remains the compatibility and
 // provider-options layer; successfully discovered models are what clients see.
+//
+// Discovery outlives the request that starts it: the first DSH discovery after
+// an update installs DSH from npm, which takes longer than a client's RPC
+// deadline. Shortly before ctx's deadline Refresh answers with the current
+// catalog, and the refresh publishes its result when it finishes; each
+// provider command keeps its own timeout.
 func (c *Catalog) Refresh(ctx context.Context) []Adapter {
 	if c.static {
 		return c.Adapters()
 	}
+	if done := c.startRefresh(); done != nil {
+		wait := ctx
+		if deadline, ok := ctx.Deadline(); ok {
+			var cancel context.CancelFunc
+			wait, cancel = context.WithDeadline(ctx, deadline.Add(-refreshAnswerMargin))
+			defer cancel()
+		}
+		select {
+		case <-done:
+		case <-wait.Done():
+		}
+	}
+	return c.Adapters()
+}
+
+// startRefresh starts a full refresh unless the catalog is fresh, joining one
+// that is already running. It returns nil when there is nothing to wait for.
+func (c *Catalog) startRefresh() <-chan struct{} {
 	c.discoveryMu.Lock()
 	defer c.discoveryMu.Unlock()
+	if c.refreshing != nil {
+		return c.refreshing
+	}
 	c.mu.RLock()
 	fresh := time.Since(c.discoveryUpdated) < discoveryTTL && len(c.discovered) > 0
 	c.mu.RUnlock()
 	if fresh {
-		return c.Adapters()
+		return nil
 	}
-	c.refreshLocked(ctx)
-	return c.Adapters()
+	done := make(chan struct{})
+	started := c.goBackground(func(background context.Context) {
+		c.refreshAll(background)
+		c.discoveryMu.Lock()
+		c.refreshing = nil
+		c.discoveryMu.Unlock()
+		close(done)
+	})
+	if !started {
+		return nil
+	}
+	c.refreshing = done
+	return done
+}
+
+// goBackground runs discovery work on the catalog's lifetime unless the
+// catalog is shut down.
+func (c *Catalog) goBackground(work func(context.Context)) bool {
+	c.backgroundMu.Lock()
+	defer c.backgroundMu.Unlock()
+	if c.closed {
+		return false
+	}
+	c.background.Add(1)
+	go func() {
+		defer c.background.Done()
+		work(c.lifetime)
+	}()
+	return true
+}
+
+// Shutdown cancels running discovery and waits, up to ctx, for its commands
+// to stop. Later refreshes keep the catalog as it is.
+func (c *Catalog) Shutdown(ctx context.Context) {
+	c.backgroundMu.Lock()
+	c.closed = true
+	c.backgroundMu.Unlock()
+	c.stop()
+	stopped := make(chan struct{})
+	go func() {
+		c.background.Wait()
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-ctx.Done():
+	}
 }
 
 // ResolveSelectionWithRefresh validates a selection against the current
@@ -81,7 +159,7 @@ func (c *Catalog) ResolveSelectionWithRefresh(ctx context.Context, providerID, m
 	return c.ResolveSelection(providerID, modelID)
 }
 
-func (c *Catalog) refreshLocked(ctx context.Context) {
+func (c *Catalog) refreshAll(ctx context.Context) {
 	base := c.configuredSnapshot()
 
 	results := make(chan discoveryResult, len(base))
@@ -129,27 +207,35 @@ func (c *Catalog) refreshLocked(ctx context.Context) {
 	c.mu.Unlock()
 }
 
+// refreshAdapterOnce runs one provider's discovery, joining a running one for
+// the same provider. Like Refresh, the discovery outlives ctx; a caller whose
+// ctx ends first gets ctx's error.
 func (c *Catalog) refreshAdapterOnce(ctx context.Context, providerID string) error {
 	c.targetedMu.Lock()
-	if call := c.targetedCalls[providerID]; call != nil {
-		c.targetedMu.Unlock()
-		select {
-		case <-call.done:
-			return call.err
-		case <-ctx.Done():
-			return ctx.Err()
+	call := c.targetedCalls[providerID]
+	if call == nil {
+		call = &targetedDiscoveryCall{done: make(chan struct{})}
+		started := c.goBackground(func(background context.Context) {
+			err := c.refreshAdapter(background, providerID)
+			c.targetedMu.Lock()
+			call.err = err
+			delete(c.targetedCalls, providerID)
+			close(call.done)
+			c.targetedMu.Unlock()
+		})
+		if !started {
+			c.targetedMu.Unlock()
+			return errCatalogShutDown
 		}
+		c.targetedCalls[providerID] = call
 	}
-	call := &targetedDiscoveryCall{done: make(chan struct{})}
-	c.targetedCalls[providerID] = call
 	c.targetedMu.Unlock()
-
-	call.err = c.refreshAdapter(ctx, providerID)
-	c.targetedMu.Lock()
-	delete(c.targetedCalls, providerID)
-	close(call.done)
-	c.targetedMu.Unlock()
-	return call.err
+	select {
+	case <-call.done:
+		return call.err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func (c *Catalog) refreshAdapter(ctx context.Context, providerID string) error {

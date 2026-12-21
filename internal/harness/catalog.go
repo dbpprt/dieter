@@ -71,8 +71,18 @@ type Catalog struct {
 
 	discoveryMu      sync.Mutex
 	discoveryUpdated time.Time
-	targetedMu       sync.Mutex
-	targetedCalls    map[string]*targetedDiscoveryCall
+	// refreshing is closed when the running full refresh publishes.
+	refreshing    chan struct{}
+	targetedMu    sync.Mutex
+	targetedCalls map[string]*targetedDiscoveryCall
+
+	// Discovery runs on the catalog's lifetime, not its callers' (Refresh);
+	// Shutdown ends it.
+	lifetime     context.Context
+	stop         context.CancelFunc
+	backgroundMu sync.Mutex
+	closed       bool
+	background   sync.WaitGroup
 
 	// Discovery seams; tests replace them on their own catalog.
 	discoverProvider func(context.Context, string) ([]Model, error)
@@ -112,6 +122,7 @@ func NewCatalog(options CatalogOptions) (*Catalog, error) {
 		configured: items, source: source, mock: options.Mock, static: options.Static,
 		root: options.Root, env: options.Environment, targetedCalls: map[string]*targetedDiscoveryCall{},
 	}
+	c.lifetime, c.stop = context.WithCancel(context.Background())
 	c.discoverProvider = c.discoverModels
 	c.runDiscovery = c.runDiscoveryCommand
 	c.runDSHDiscovery = c.runDSHDiscoveryCommand
