@@ -97,7 +97,10 @@ uses the current runtime.
 DSH is installed lazily from npm through the ACP bootstrap at its tested version,
 so DSH hosts need npm; a global `dsh` installation is not required. Its bootstrap
 revalidates npm package metadata, so a cached package list cannot hide a newly
-published pinned dependency. Use `dieter harness list` for the current provider
+published pinned dependency. The daemon installs it in the background the first
+time an app or `dieter harness list` asks for DSH's models after an update; until
+that install finishes, which can take a few minutes, DSH lists only its
+configured `default` model. Use `dieter harness list` for the current provider
 configuration and `dieter doctor` for host diagnostics.
 
 ## DeepSeek Harness

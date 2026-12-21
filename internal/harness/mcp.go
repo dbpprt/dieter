@@ -80,6 +80,9 @@ func (r *SubprocessRunner) newMCPClient(ctx context.Context, profile MCPProfile,
 		}
 	}
 	cmd := exec.CommandContext(ctx, paths[0], args...)
+	// Codex syncs its plugin repository with git child processes, which
+	// must not outlive the client.
+	prepareProcessGroup(cmd)
 	cmd.Dir = dir
 	cmd.Env = append(r.env.harnessEnvironment(), "CODEX_HOME="+filepath.Join(r.home(), "codex"), "RUST_LOG=off", "CODEX_LOG=off")
 	in, err := cmd.StdinPipe()
@@ -105,7 +108,7 @@ func (r *SubprocessRunner) newMCPClient(ctx context.Context, profile MCPProfile,
 
 func (c *MCPClient) Close() {
 	_ = c.input.Close()
-	_ = c.cmd.Process.Kill()
+	_ = killHarnessProcess(c.cmd.Process.Pid)
 	_ = c.cmd.Wait()
 }
 

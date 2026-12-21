@@ -10,6 +10,12 @@ import (
 	"github.com/dbpprt/dieter/internal/harness"
 )
 
+// CodexConfig is the config.toml of tests that run the real Codex CLI. Codex's
+// plugins feature syncs its plugin repository from GitHub in git child
+// processes, which can still be writing into the test's temporary directory
+// while it is removed.
+const CodexConfig = "[features]\nplugins = false\n"
+
 // MockCatalog is the static release catalog with the deterministic mock
 // harness enabled. It never discovers providers or installs runtimes.
 func MockCatalog() *harness.Catalog { return harness.StaticCatalog(true) }
