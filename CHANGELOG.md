@@ -8,7 +8,10 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
-No unreleased changes.
+### Changed
+
+- Updated the bundled Claude Code to 2.1.354 (Claude Agent SDK 0.3.354). The
+  Claude model picker offers Opus 5.6 on eligible accounts.
 
 ## 0.7.475
 
