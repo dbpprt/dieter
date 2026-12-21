@@ -8,6 +8,10 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
+No unreleased changes.
+
+## 0.7.476
+
 ### Changed
 
 - Updated the bundled Claude Code to 2.1.354 (Claude Agent SDK 0.3.354). The
