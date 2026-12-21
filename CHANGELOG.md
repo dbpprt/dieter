@@ -10,6 +10,18 @@ copy the **Unreleased** notes into a section named after that exact version
 
 No unreleased changes.
 
+## 0.7.475
+
+### Fixed
+
+- After an update, DeepSeek Harness (DSH) offers its configured models again
+  without a manual step. The daemon installs DSH the first time an app or
+  `dieter harness list` asks for its models; that install used to be cancelled
+  when the request timed out, so DSH showed only its `default` model. It now
+  finishes in the background, and DSH lists its models a few minutes later.
+- Signing in to a Codex MCP server no longer leaves Codex's plugin download
+  (`git`) running after the sign-in helper exits.
+
 ## 0.7.474
 
 ### Changed
