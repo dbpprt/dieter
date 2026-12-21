@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -143,4 +145,43 @@ func waitForProviderBridge(t *testing.T, pid int, stateDir string) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("provider bridge did not become observable")
+}
+
+// Codex's app-server syncs its plugin repository in git child processes;
+// closing the MCP client must stop them with it.
+func TestMCPClientCloseStopsCodexChildren(t *testing.T) {
+	pidFile := filepath.Join(t.TempDir(), "child.pid")
+	command := exec.CommandContext(t.Context(), "/bin/sh", "-c", `sleep 60 & echo $! > "$1"; exec cat`, "codex", pidFile)
+	prepareProcessGroup(command)
+	input, err := command.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	var child int
+	deadline := time.Now().Add(5 * time.Second)
+	for child == 0 && time.Now().Before(deadline) {
+		if raw, err := os.ReadFile(pidFile); err == nil {
+			child, _ = strconv.Atoi(strings.TrimSpace(string(raw)))
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if child == 0 {
+		_ = killHarnessProcess(command.Process.Pid)
+		_ = command.Wait()
+		t.Fatal("the stand-in Codex did not start its child")
+	}
+
+	(&MCPClient{cmd: command, input: input}).Close()
+
+	deadline = time.Now().Add(5 * time.Second)
+	for syscall.Kill(child, 0) == nil {
+		if time.Now().After(deadline) {
+			_ = syscall.Kill(child, syscall.SIGKILL)
+			t.Fatalf("child %d outlived the closed MCP client", child)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }

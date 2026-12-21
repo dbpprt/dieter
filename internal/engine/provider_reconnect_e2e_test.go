@@ -19,6 +19,7 @@ import (
 
 	"github.com/dbpprt/dieter/internal/harness"
 	"github.com/dbpprt/dieter/internal/model"
+	"github.com/dbpprt/dieter/internal/testkit"
 )
 
 // These run the daemon's real turn pipeline: SubprocessRunner, runner.mjs, the
@@ -109,6 +110,9 @@ func startCodexReconnectTurn(t *testing.T, fixture *flakyResponsesFixture) (*Ser
 	t.Setenv("CODEX_API_KEY", "dieter-loopback-fixture")
 	t.Setenv("OPENAI_API_KEY", "")
 	if err := os.MkdirAll(filepath.Join(home, "codex"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "codex", "config.toml"), []byte(testkit.CodexConfig), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	service, _, project, board := appSetup(t)

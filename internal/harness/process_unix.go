@@ -21,6 +21,18 @@ func prepareHarnessCommand(command *exec.Cmd) {
 	}
 }
 
+// prepareProcessGroup starts command in its own process group, which
+// cancelling the command kills whole: a helper's children stop with it.
+func prepareProcessGroup(command *exec.Cmd) {
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	command.Cancel = func() error {
+		if command.Process == nil {
+			return os.ErrProcessDone
+		}
+		return killHarnessProcess(command.Process.Pid)
+	}
+}
+
 func interruptHarnessProcess(pid int) error {
 	if pid <= 0 {
 		return errors.New("invalid harness worker PID")

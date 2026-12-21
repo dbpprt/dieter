@@ -146,7 +146,7 @@ func TestRemoteMCP(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(`mcp_oauth_credentials_store = "file"
 [mcp_servers.vibes]
 url = "`+origin+`/mcp"
-`), 0600); err != nil {
+`+testkit.CodexConfig), 0600); err != nil {
 		t.Fatal(err)
 	}
 
