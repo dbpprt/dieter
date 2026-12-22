@@ -30,7 +30,21 @@ type Adapter struct {
 	// this machine that this harness runs on (claude-code, codex, omp);
 	// computed, never configured.
 	AccountModels []AccountModels `json:"accountModels,omitempty" yaml:"-"`
+	// PromptOptional lets a task start without a first message: the
+	// options say what to do.
+	PromptOptional bool `json:"promptOptional,omitempty" yaml:"promptOptional,omitempty"`
+	// PromptPlaceholder replaces the creation form's prompt placeholder.
+	PromptPlaceholder string `json:"promptPlaceholder,omitempty" yaml:"promptPlaceholder,omitempty"`
+	// Workspace is "worktree" when the harness only runs in a new worktree.
+	Workspace string `json:"workspace,omitempty" yaml:"workspace,omitempty"`
+	// Notice says why the harness cannot run on this machine right now;
+	// computed, never configured.
+	Notice string `json:"notice,omitempty" yaml:"-"`
 }
+
+// WorkspaceWorktree is Adapter.Workspace for harnesses that only run in a
+// new worktree.
+const WorkspaceWorktree = "worktree"
 
 type registry struct {
 	Version   int       `yaml:"version"`
@@ -84,7 +98,15 @@ type Catalog struct {
 	closed       bool
 	background   sync.WaitGroup
 
+	// Notices: whether Refresh checks readiness (static catalogs only on
+	// request), and the last Docker check behind Strix's.
+	readiness     bool
+	noticeMu      sync.Mutex
+	noticeChecked time.Time
+	dockerNotice  string
+
 	// Discovery seams; tests replace them on their own catalog.
+	pingDocker       func(context.Context) error
 	discoverProvider func(context.Context, string) ([]Model, error)
 	runDiscovery     func(context.Context, string, ...string) ([]byte, error)
 	runDSHDiscovery  func(context.Context) ([]byte, error)
@@ -126,6 +148,8 @@ func NewCatalog(options CatalogOptions) (*Catalog, error) {
 	c.discoverProvider = c.discoverModels
 	c.runDiscovery = c.runDiscoveryCommand
 	c.runDSHDiscovery = c.runDSHDiscoveryCommand
+	c.pingDocker = func(ctx context.Context) error { return pingDockerEndpoint(ctx, c.env) }
+	c.readiness = !options.Static
 	c.accountModels = options.Environment.AccountModels
 	if !options.Static {
 		c.omp.fetch = c.computeOMPCatalog
@@ -220,6 +244,7 @@ func LoadCatalog(data []byte) ([]Adapter, error) {
 			option.ID, option.Name = strings.TrimSpace(option.ID), strings.TrimSpace(option.Name)
 			option.Type, option.Default = strings.TrimSpace(option.Type), strings.TrimSpace(option.Default)
 			option.Description = strings.TrimSpace(option.Description)
+			option.Placeholder = strings.TrimSpace(option.Placeholder)
 			if option.ID == "" || option.Name == "" || seenOptions[option.ID] {
 				return nil, fault.Invalidf("harness %q has invalid provider option %d", harness.ID, optionIndex)
 			}
@@ -240,6 +265,7 @@ func LoadCatalog(data []byte) ([]Adapter, error) {
 				for choiceIndex := range option.Choices {
 					choice := &option.Choices[choiceIndex]
 					choice.Value, choice.Name = strings.TrimSpace(choice.Value), strings.TrimSpace(choice.Name)
+					choice.Description = strings.TrimSpace(choice.Description)
 					if choice.Value == "" || choice.Name == "" || seenChoices[choice.Value] {
 						return nil, fault.Invalidf("harness %q option %q has invalid choice %d", harness.ID, option.ID, choiceIndex)
 					}
@@ -305,6 +331,14 @@ func LoadCatalog(data []byte) ([]Adapter, error) {
 		if harness.DefaultModel != "" && !seenModels[harness.DefaultModel] {
 			return nil, fault.Invalidf("harness %q default model %q is not registered", harness.ID, harness.DefaultModel)
 		}
+		harness.PromptPlaceholder = strings.TrimSpace(harness.PromptPlaceholder)
+		harness.Workspace = strings.TrimSpace(harness.Workspace)
+		if harness.Workspace != "" && harness.Workspace != WorkspaceWorktree {
+			return nil, fault.Invalidf("harness %q has unsupported workspace %q", harness.ID, harness.Workspace)
+		}
+		if err := validateOptionConditions(harness); err != nil {
+			return nil, err
+		}
 		for optionIndex := range harness.Options {
 			option := &harness.Options[optionIndex]
 			seenOptionModels := map[string]bool{}
@@ -319,6 +353,45 @@ func LoadCatalog(data []byte) ([]Adapter, error) {
 		}
 	}
 	return document.Harnesses, nil
+}
+
+// validateOptionConditions checks each showWhen: it names an earlier enum
+// or boolean option of the same harness and values that option can take.
+func validateOptionConditions(harness *Adapter) error {
+	earlier := map[string]ProviderOption{}
+	for index := range harness.Options {
+		option := &harness.Options[index]
+		if condition := option.ShowWhen; condition != nil {
+			condition.Option = strings.TrimSpace(condition.Option)
+			controller, ok := earlier[condition.Option]
+			if !ok || len(condition.Values) == 0 {
+				return fault.Invalidf("harness %q option %q shows when an unknown or later option %q", harness.ID, option.ID, condition.Option)
+			}
+			for valueIndex := range condition.Values {
+				value := strings.TrimSpace(condition.Values[valueIndex])
+				condition.Values[valueIndex] = value
+				if !optionAccepts(controller, value) {
+					return fault.Invalidf("harness %q option %q shows when %q is %q, which it cannot be", harness.ID, option.ID, controller.ID, value)
+				}
+			}
+		}
+		earlier[option.ID] = *option
+	}
+	return nil
+}
+
+func optionAccepts(option ProviderOption, value string) bool {
+	switch option.Type {
+	case "boolean":
+		return value == "true" || value == "false"
+	case "enum":
+		for _, choice := range option.Choices {
+			if choice.Value == value {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Adapters returns a copy of the current catalog: discovered models when
@@ -352,6 +425,9 @@ func cloneAdapter(adapter Adapter) Adapter {
 	for index := range adapter.Options {
 		adapter.Options[index].Choices = append([]ProviderOptionChoice(nil), adapter.Options[index].Choices...)
 		adapter.Options[index].Models = append([]string(nil), adapter.Options[index].Models...)
+		if condition := adapter.Options[index].ShowWhen; condition != nil {
+			adapter.Options[index].ShowWhen = &ProviderOptionCondition{Option: condition.Option, Values: append([]string(nil), condition.Values...)}
+		}
 	}
 	adapter.Models = cloneModels(adapter.Models)
 	adapter.AccountModels = cloneAccountModels(adapter.AccountModels)
@@ -430,7 +506,35 @@ func ResolveOptionsForModel(adapter Adapter, modelID string, requested map[strin
 		}
 		resolved[id] = value
 	}
+	for _, option := range adapter.Options {
+		if !OptionSupportsModel(option, modelID) {
+			continue
+		}
+		if !OptionShown(option, resolved) {
+			delete(resolved, option.ID)
+			continue
+		}
+		if option.Required && strings.TrimSpace(resolved[option.ID]) == "" {
+			return nil, fault.Invalidf("%s needs a value for %s", adapter.Name, option.Name)
+		}
+	}
 	return resolved, nil
+}
+
+// OptionShown reports whether an option applies given the other options'
+// values: always, unless its showWhen names another value. Conditions only
+// name earlier options, so resolving in catalog order settles them.
+func OptionShown(option ProviderOption, values map[string]string) bool {
+	if option.ShowWhen == nil {
+		return true
+	}
+	current := values[option.ShowWhen.Option]
+	for _, value := range option.ShowWhen.Values {
+		if value == current {
+			return true
+		}
+	}
+	return false
 }
 
 // ValidateOptionUpdate permits a provider-defined mutable option to change

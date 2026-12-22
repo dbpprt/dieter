@@ -78,19 +78,20 @@ func main() {
 	e2eFixture := flag.Bool("e2e-fixture", false, "seed the small persisted workspace that every Maestro flow uses")
 	showcaseFixture := flag.Bool("showcase-fixture", false, "seed the multi-machine workspace with live agent turns used for documentation screenshots")
 	channelsFixture := flag.Bool("channels-fixture", false, "seed the project channel and its agents' conversations with a two-agent coordination")
+	strixFixture := flag.String("strix-fixture", "", "seed a Strix demo project cloned from this Git repository and the strix vault item from STRIX_FIXTURE_* variables; the catalog checks Docker like a daemon's")
 	directRoute := flag.String("direct-route", "", `advertise a loopback direct TLS route for the primary daemon: "live" serves it, "dead" advertises a closed port`)
 	flag.Parse()
 	if *directRoute != "" && *directRoute != "live" && *directRoute != "dead" {
 		fmt.Fprintln(os.Stderr, `error: -direct-route must be "live" or "dead"`)
 		os.Exit(2)
 	}
-	if err := run(*address, *home, *offlineTrigger, *daemonRestartTrigger, *directRoute, *mailReport, *inboxFixture, *e2eFixture, *showcaseFixture, *channelsFixture); err != nil {
+	if err := run(*address, *home, *offlineTrigger, *daemonRestartTrigger, *directRoute, *mailReport, *strixFixture, *inboxFixture, *e2eFixture, *showcaseFixture, *channelsFixture); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
 }
 
-func run(address, home, offlineTrigger, daemonRestartTrigger, directRoute, mailReport string, inboxFixture, e2eFixture, showcaseFixture, channelsFixture bool) error {
+func run(address, home, offlineTrigger, daemonRestartTrigger, directRoute, mailReport, strixFixture string, inboxFixture, e2eFixture, showcaseFixture, channelsFixture bool) error {
 	if home == "" {
 		var err error
 		home, err = os.MkdirTemp("", "dieter-isolated-*")
@@ -202,6 +203,11 @@ func run(address, home, offlineTrigger, daemonRestartTrigger, directRoute, mailR
 			return err
 		}
 	}
+	if strixFixture != "" {
+		if err := seedStrixFixture(ctx, data, home, strixFixture, identity.ID); err != nil {
+			return err
+		}
+	}
 	if inboxFixture {
 		if err := seedInboxFixture(ctx, data, project, board); err != nil {
 			return err
@@ -300,6 +306,9 @@ func run(address, home, offlineTrigger, daemonRestartTrigger, directRoute, mailR
 		// mock harness answers every prompt deterministically, so end-to-end
 		// turns complete without real provider credentials.
 		catalog := harness.StaticCatalog(true)
+		if strixFixture != "" {
+			catalog.CheckReadiness()
+		}
 		providers := providerAccounts.forStore(fixtureData, trusts[fixtureData])
 		// The seeded accounts' model lists (the fixture backend's), grouped
 		// per account in GetHarnesses; Oh My Pi's come from a fixed offline

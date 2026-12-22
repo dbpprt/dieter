@@ -143,18 +143,44 @@ func TestCatalogIncludesStrixWithVaultCredentialsAndBoundedScans(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"credentials": "strix", "scan_mode": "quick", "scope": "full", "max_budget_usd": "10", "targets": ""}
+	want := map[string]string{"test": "code", "credentials": "strix", "scan_mode": "quick", "scope": "full", "max_budget_usd": "10"}
+	if len(options) != len(want) {
+		t.Errorf("default options=%v, want %v (no app address while testing code)", options, want)
+	}
 	for id, value := range want {
 		if options[id] != value {
 			t.Errorf("default option %s=%q want %q (all %v)", id, options[id], value, options)
 		}
 	}
+	if !adapter.PromptOptional || adapter.PromptPlaceholder == "" || adapter.Workspace != WorkspaceWorktree {
+		t.Fatalf("strix prompt optional=%v placeholder=%q workspace=%q", adapter.PromptOptional, adapter.PromptPlaceholder, adapter.Workspace)
+	}
 	if _, err := ResolveOptionsForModel(adapter, "default", map[string]string{"scan_mode": "everything"}); err == nil {
 		t.Fatal("an unknown scan mode was accepted")
 	}
-	// A follow-up resumes the same Strix run, which keeps its scan mode, scope
-	// and targets; budget and credentials apply to every turn.
-	for _, id := range []string{"scan_mode", "scope", "targets"} {
+	// Testing a running app needs its address and has no code scope.
+	if _, err := ResolveOptionsForModel(adapter, "default", map[string]string{"test": "app"}); err == nil || !strings.Contains(err.Error(), "App address") {
+		t.Fatalf("an app test without an address: %v", err)
+	}
+	app, err := ResolveOptionsForModel(adapter, "default", map[string]string{"test": "app", "targets": "http://localhost:3000", "scope": "changes"})
+	if err != nil || app["targets"] != "http://localhost:3000" {
+		t.Fatalf("app options=%v err=%v", app, err)
+	}
+	if _, ok := app["scope"]; ok {
+		t.Fatalf("app options keep the code scope: %v", app)
+	}
+	both, err := ResolveOptionsForModel(adapter, "default", map[string]string{"test": "both", "targets": "https://staging.example.com", "scope": "changes"})
+	if err != nil || both["scope"] != "changes" || both["targets"] != "https://staging.example.com" {
+		t.Fatalf("code and app options=%v err=%v", both, err)
+	}
+	for _, option := range adapter.Options {
+		if advanced := option.ID == "credentials" || option.ID == "max_budget_usd"; option.Advanced != advanced {
+			t.Errorf("option %s advanced=%v", option.ID, option.Advanced)
+		}
+	}
+	// A follow-up resumes the same Strix run, which keeps what it tests, its
+	// scan mode, scope and address; budget and credentials apply to every turn.
+	for _, id := range []string{"test", "scan_mode", "scope", "targets"} {
 		next := map[string]string{}
 		for key, value := range options {
 			next[key] = value
@@ -327,6 +353,58 @@ func containsCapability(capabilities []Capability, want Capability) bool {
 		}
 	}
 	return false
+}
+
+func TestOptionConditionsHideOptionsAndRequiredOptionsNeedValues(t *testing.T) {
+	adapter := Adapter{ID: "custom", Name: "Custom", Options: []ProviderOption{
+		{ID: "remote", Name: "Remote", Type: "boolean", Default: "false"},
+		{ID: "host", Name: "Host", Type: "string", Required: true, ShowWhen: &ProviderOptionCondition{Option: "remote", Values: []string{"true"}}},
+		{ID: "port", Name: "Port", Type: "string", Default: "22", ShowWhen: &ProviderOptionCondition{Option: "host", Values: []string{"jump"}}},
+	}}
+	local, err := ResolveOptions(adapter, map[string]string{"host": "ignored"})
+	if err != nil || len(local) != 1 || local["remote"] != "false" {
+		t.Fatalf("local options=%v err=%v, want hidden options dropped", local, err)
+	}
+	if _, err := ResolveOptions(adapter, map[string]string{"remote": "true"}); err == nil || !strings.Contains(err.Error(), "Custom needs a value for Host") {
+		t.Fatalf("missing required host: %v", err)
+	}
+	remote, err := ResolveOptions(adapter, map[string]string{"remote": "true", "host": "box"})
+	if err != nil || remote["host"] != "box" {
+		t.Fatalf("remote options=%v err=%v", remote, err)
+	}
+	if _, ok := remote["port"]; ok {
+		t.Fatalf("port shows only for the jump host: %v", remote)
+	}
+	if jump, err := ResolveOptions(adapter, map[string]string{"remote": "true", "host": "jump"}); err != nil || jump["port"] != "22" {
+		t.Fatalf("jump options=%v err=%v", jump, err)
+	}
+}
+
+func TestCatalogRejectsBrokenOptionConditionsAndWorkspaces(t *testing.T) {
+	for name, entry := range map[string]string{
+		"unknown option": `
+    options:
+      - {id: host, name: Host, type: string, showWhen: {option: missing, values: ["x"]}}`,
+		"later option": `
+    options:
+      - {id: host, name: Host, type: string, showWhen: {option: remote, values: ["true"]}}
+      - {id: remote, name: Remote, type: boolean}`,
+		"impossible value": `
+    options:
+      - {id: mode, name: Mode, type: enum, default: a, choices: [{value: a, name: A}]}
+      - {id: host, name: Host, type: string, showWhen: {option: mode, values: ["b"]}}`,
+		"text controller": `
+    options:
+      - {id: name, name: Name, type: string}
+      - {id: host, name: Host, type: string, showWhen: {option: name, values: ["x"]}}`,
+		"workspace": `
+    workspace: project`,
+	} {
+		document := "version: 1\nharnesses:\n  - id: custom\n    name: Custom\n    adapter: pi\n    defaultModel: m\n    models: [{id: m, name: M}]" + entry + "\n"
+		if _, err := LoadCatalog([]byte(document)); err == nil {
+			t.Errorf("%s: catalog accepted:\n%s", name, document)
+		}
+	}
 }
 
 func TestResolveOptionsSupportsAdapterDefinedTypes(t *testing.T) {

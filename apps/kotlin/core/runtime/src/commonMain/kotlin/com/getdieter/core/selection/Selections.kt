@@ -149,6 +149,72 @@ object Selections {
         return harness.options.filter { it.models.isEmpty() || selected in it.models }
     }
 
+    /**
+     * [options] whose show_when holds for the values [value] gives, as the daemon judges them: an
+     * option hidden by another hides the options that follow from it too (conditions only name
+     * earlier options).
+     */
+    fun visible(
+        options: List<ProviderOption>,
+        value: (ProviderOption) -> String,
+    ): List<ProviderOption> {
+        val shown = HashMap<String, String>()
+        return options.filter { option ->
+            val condition = option.show_when
+            val visible = condition == null || shown[condition.option] in condition.values
+            if (visible) shown[option.id] = value(option)
+            visible
+        }
+    }
+
+    /** [selection]'s value for [option], else its default. */
+    fun optionValue(selection: HarnessSelection, option: ProviderOption): String =
+        selection.provider_options[option.id] ?: option.default_value
+
+    /** The first shown required option [selection] leaves empty, or null. */
+    fun missingRequired(harness: Harness?, selection: HarnessSelection): ProviderOption? =
+        visible(options(harness, selection.model)) { optionValue(selection, it) }
+            .firstOrNull { it.required && optionValue(selection, it).isBlank() }
+
+    /** Forms list [option]'s choices in place, with their descriptions, rather than in a menu. */
+    fun listsChoices(option: ProviderOption): Boolean =
+        optionKind(option) == ProviderOptionKind.CHOICE &&
+            option.choices.any { it.description.isNotBlank() }
+
+    /**
+     * A title for a task of a prompt-optional agent started without a prompt, from what its form
+     * shows: the listed choices and required text, e.g. "Strix: Running app ·
+     * https://shop.example".
+     */
+    fun runTitle(harness: Harness, selection: HarnessSelection): String {
+        val parts =
+            formOptions(harness, selection).mapNotNull { option ->
+                val value = optionValue(selection, option).trim()
+                when {
+                    listsChoices(option) -> listedChoice(option, value)
+                    option.required && optionKind(option) == ProviderOptionKind.TEXT ->
+                        value.ifEmpty { null }
+                    else -> null
+                }
+            }
+        val name = harness.name.ifEmpty { harness.id }
+        return if (parts.isEmpty()) name else "$name: ${parts.joinToString(" · ")}"
+    }
+
+    /** The names of the listed choices [selection] makes, e.g. ["Running app"]. */
+    fun listedChoices(harness: Harness?, selection: HarnessSelection): List<String> =
+        formOptions(harness, selection).filter(::listsChoices).mapNotNull {
+            listedChoice(it, optionValue(selection, it).trim())
+        }
+
+    /** The options a form shows up front for [selection]: visible and not advanced. */
+    private fun formOptions(harness: Harness?, selection: HarnessSelection): List<ProviderOption> =
+        visible(options(harness, selection.model)) { optionValue(selection, it) }
+            .filterNot { it.advanced }
+
+    private fun listedChoice(option: ProviderOption, value: String): String? =
+        option.choices.firstOrNull { it.value_ == value }?.let(::choiceName)
+
     /** Every advertised option with a valid value: saved when valid, else the default. */
     fun resolvedOptions(harness: Harness?, existing: Map<String, String>): Map<String, String> {
         val values = LinkedHashMap<String, String>()

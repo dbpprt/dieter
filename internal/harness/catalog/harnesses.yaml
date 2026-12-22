@@ -304,18 +304,53 @@ harnesses:
         level: progress
       - id: task-plan
         level: snapshots
+    # A scan needs no message: the options say what to test. Strix's agents
+    # may edit the files they test, so a scan always gets its own worktree.
+    promptOptional: true
+    promptPlaceholder: Anything to focus on? Optional, e.g. "the checkout flow" or "log in as alice / secret first".
+    workspace: worktree
     options:
-      - id: credentials
-        name: Credentials
-        description: Vault item with the model API key (password), an optional API base URL, and optional STRIX_LLM or other settings as KEY=VALUE lines in its notes.
+      # What to test, the app address and the scope are fixed by the first
+      # message: a follow-up resumes the same Strix run, which keeps them.
+      - id: test
+        name: What to test
+        type: enum
+        default: code
+        choices:
+          - value: code
+            name: Code
+            description: Strix reads this project's code and proves what it finds. No running app needed.
+          - value: app
+            name: Running app
+            description: Strix attacks an app at an address from outside, without the code (black box).
+          - value: both
+            name: Code and running app
+            description: Strix reads the code, then attacks the running app with that knowledge (white box). Finds the most.
+      - id: targets
+        name: App address
+        description: Where the app runs, e.g. http://localhost:3000 on this machine or https://staging.example.com. Strix may change its data or crash it, so use a test copy you are allowed to test.
         type: string
-        default: strix
-        mutable: true
-      # Scan mode, scope and targets are fixed by the first message: a
-      # follow-up resumes the same Strix run, which keeps them.
+        placeholder: http://localhost:3000
+        required: true
+        showWhen:
+          option: test
+          values: [app, both]
+      - id: scope
+        name: Code to check
+        description: The whole project, or only what this branch changed since it left the base branch.
+        type: enum
+        default: full
+        showWhen:
+          option: test
+          values: [code, both]
+        choices:
+          - value: full
+            name: Whole project
+          - value: changes
+            name: Changes on this branch
       - id: scan_mode
-        name: Scan mode
-        description: How deep Strix tests. Quick takes minutes; deep can take hours.
+        name: Depth
+        description: Quick takes about 10 to 50 minutes, depending on the app and the model. Standard and Deep take longer, Deep up to several hours.
         type: enum
         default: quick
         choices:
@@ -325,26 +360,20 @@ harnesses:
             name: Standard
           - value: deep
             name: Deep
-      - id: scope
-        name: Scope
-        description: Test the whole worktree, or only the changes on its branch since it left the base branch.
-        type: enum
-        default: full
-        choices:
-          - value: full
-            name: Whole worktree
-          - value: changes
-            name: Changes only
+      - id: credentials
+        name: Credentials
+        description: Vault item with the model's API key as its password, the API base URL as its first URL, and settings such as STRIX_LLM=… as KEY=VALUE lines in its notes.
+        type: string
+        default: strix
+        mutable: true
+        advanced: true
       - id: max_budget_usd
         name: Budget (USD)
-        description: Model spend after which Strix stops the scan. Send a message to continue past it.
+        description: Model spend after which Strix stops. Send a message to continue past it.
         type: string
         default: "10"
         mutable: true
-      - id: targets
-        name: Targets
-        description: Extra targets besides the worktree, such as a staging URL or an OpenAPI file, separated by spaces. Only list systems you are authorized to test.
-        type: string
+        advanced: true
     defaultModel: default
     effort:
       label: Reasoning
@@ -361,7 +390,7 @@ harnesses:
           name: Max
     models:
       - id: default
-        name: From the vault item
+        name: Set in credentials
         runtimeModel: ""
         defaultEffort: high
       - id: openrouter/z-ai/glm-5.3

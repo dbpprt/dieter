@@ -16,13 +16,23 @@ struct AgentPickerFields: View {
     /// after an account was chosen, for forms that keep following the
     /// provider default, e.g. schedules.
     var offersDefaultAccount = false
+    /// Narrow surfaces (a popover) pick listed choices from menus and leave
+    /// out option descriptions, which would squeeze the controls.
+    var compact = false
     let choose: (ClientAgentChoice.OneOf_Choice) -> Void
+    @State private var showsMoreOptions = false
 
     var body: some View {
         Picker("Agent", selection: Binding(get: { controls.selection.provider }, set: { choose(.provider($0)) })) {
             ForEach(controls.providers, id: \.id) { Text($0.name).tag($0.id) }
         }
         .disabled(!controls.providerEnabled)
+        if !controls.notice.isEmpty {
+            Label(controls.notice, systemImage: "exclamationmark.triangle.fill")
+                .symbolRenderingMode(.multicolor)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("agent-fields.notice")
+        }
         if controls.modelGroups.isEmpty, !controls.accounts.isEmpty {
             Picker(
                 "Account",
@@ -86,8 +96,26 @@ struct AgentPickerFields: View {
             AgentAdvisorField(controls: controls, choose: choose)
         }
         ForEach(controls.options, id: \Dieter_V1_ProviderOption.id) { option in
-            ProviderOptionField(option: option, controls: controls, choose: choose)
+            ProviderOptionField(option: option, controls: controls, compact: compact, choose: choose)
                 .disabled(controls.optionEnabled[option.id] == false)
+        }
+        if !controls.advancedOptions.isEmpty {
+            DisclosureGroup(isExpanded: $showsMoreOptions) {
+                ForEach(controls.advancedOptions, id: \Dieter_V1_ProviderOption.id) { option in
+                    ProviderOptionField(option: option, controls: controls, compact: compact, choose: choose)
+                        .disabled(controls.optionEnabled[option.id] == false)
+                }
+            } label: {
+                // The whole row toggles, not only the chevron.
+                Button {
+                    withAnimation { showsMoreOptions.toggle() }
+                } label: {
+                    Text("More options").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .accessibilityIdentifier("agent-fields.more-options")
+            .e2eTarget("agent-fields.more-options")
         }
     }
 }
@@ -175,10 +203,15 @@ private final class AgentControlsMemo {
 }
 
 /// One provider option, edited as the core says it is edited: a switch, a
-/// choice, or text. Each change is a choice the caller applies.
+/// choice in a menu or listed with descriptions, or text with its
+/// placeholder. The option's description is the row's subtitle. Each change
+/// is a choice the caller applies.
 struct ProviderOptionField: View {
     let option: Dieter_V1_ProviderOption
     let controls: ClientAgentControlsState
+    /// Narrow surfaces (the composer's popover) pick listed choices from a
+    /// menu and leave out descriptions.
+    var compact = false
     let choose: (ClientAgentChoice.OneOf_Choice) -> Void
 
     private var value: Binding<String> {
@@ -193,19 +226,88 @@ struct ProviderOptionField: View {
             set: { value.wrappedValue = SharedRules.shared.toggleOptionValue(on: $0) })
     }
 
+    @ViewBuilder private var label: some View {
+        Text(option.name)
+        if !compact, !option.description_p.isEmpty { Text(option.description_p) }
+    }
+
     @ViewBuilder var body: some View {
         switch controls.optionKinds[option.id] ?? .text {
         case .toggle:
-            Toggle(option.name, isOn: on).quickHelp(option.name)
-        case .choice:
-            Picker(option.name, selection: value) {
+            Toggle(isOn: on) { label }.quickHelp(option.description_p.isEmpty ? option.name : option.description_p)
+        case .choiceList where !compact:
+            ProviderOptionChoiceList(option: option, value: value)
+        case .choice, .choiceList:
+            Picker(selection: value) {
                 ForEach(option.choices, id: \Dieter_V1_ProviderOptionChoice.value) { choice in
                     Text(choice.name).tag(choice.value)
                 }
-            }.quickHelp(option.name)
+            } label: {
+                label
+            }
+            .accessibilityIdentifier("agent-option.\(option.id)")
         default:
-            TextField(option.name, text: value).quickHelp(option.name)
+            TextField(text: value, prompt: option.placeholder.isEmpty ? nil : Text(option.placeholder)) { label }
+                .accessibilityIdentifier("agent-option.\(option.id)")
+                .e2eTarget("agent-option.\(option.id)")
         }
+    }
+}
+
+/// An option whose choices explain themselves: each choice is a row with its
+/// name and description, and the selected one is marked.
+struct ProviderOptionChoiceList: View {
+    let option: Dieter_V1_ProviderOption
+    @Binding var value: String
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(option.name)
+            if !option.description_p.isEmpty {
+                Text(option.description_p).font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(option.choices, id: \Dieter_V1_ProviderOptionChoice.value) { choice in
+                let selected = choice.value == value
+                Button {
+                    value = choice.value
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                            .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(choice.name).fontWeight(.medium)
+                            if !choice.description_p.isEmpty {
+                                Text(choice.description_p)
+                                    .font(.caption).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(selected ? Color.accentColor.opacity(0.12) : Color.clear)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(
+                                selected ? Color.accentColor.opacity(0.7) : Color.secondary.opacity(0.25))
+                    )
+                    .contentShape(Rectangle())
+                    .opacity(isEnabled ? 1 : 0.6)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(choice.name)
+                .accessibilityHint(choice.description_p)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("agent-option.\(option.id).\(choice.value)")
+                .e2eTarget("agent-option.\(option.id).\(choice.value)")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("agent-option.\(option.id)")
     }
 }
 
@@ -260,7 +362,7 @@ struct ProviderOptionChip: View {
             .accessibilityLabel(option.name)
             .accessibilityValue(enabled ? "On" : "Off")
             .quickHelp(option.name)
-        case .choice:
+        case .choice, .choiceList:
             Menu {
                 ForEach(option.choices, id: \Dieter_V1_ProviderOptionChoice.value) { choice in
                     Button(choice.name) {

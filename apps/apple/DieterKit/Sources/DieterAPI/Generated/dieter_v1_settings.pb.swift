@@ -66,6 +66,24 @@ public nonisolated struct Dieter_V1_Harness: Sendable {
   /// harnesses without accounts.
   public var accountModels: [Dieter_V1_HarnessAccountModels] = []
 
+  /// The first message may be empty: the agent knows its job from its
+  /// options (Strix scans what its options name). Creation forms then accept
+  /// a task without a prompt.
+  public var promptOptional: Bool = false
+
+  /// The new-task prompt field's placeholder, e.g. "Anything to focus on?";
+  /// empty for the app's own.
+  public var promptPlaceholder: String = String()
+
+  /// "worktree" when the agent only runs in a new isolated worktree; empty
+  /// when it runs in either workspace mode.
+  public var workspace: String = String()
+
+  /// Why the agent cannot run on this machine right now, e.g. "Docker isn't
+  /// running on this machine. Strix needs it for its sandbox."; empty when it
+  /// can. Forms show it; a task saved for later is still allowed.
+  public var notice: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -121,6 +139,43 @@ public nonisolated struct Dieter_V1_ProviderOption: Sendable {
 
   public var models: [String] = []
 
+  /// Shown inside an empty text field, e.g. "https://staging.example.com".
+  public var placeholder: String = String()
+
+  /// A task cannot start while the option is shown and empty.
+  public var required: Bool = false
+
+  /// The option applies only while another option has one of these values;
+  /// forms hide it otherwise and the daemon drops its value.
+  public var showWhen: Dieter_V1_ProviderOptionCondition {
+    get {_showWhen ?? Dieter_V1_ProviderOptionCondition()}
+    set {_showWhen = newValue}
+  }
+  /// Returns true if `showWhen` has been explicitly set.
+  public var hasShowWhen: Bool {self._showWhen != nil}
+  /// Clears the value of `showWhen`. Subsequent reads from it will return its default value.
+  public mutating func clearShowWhen() {self._showWhen = nil}
+
+  /// Forms fold the option under "More options".
+  public var advanced: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _showWhen: Dieter_V1_ProviderOptionCondition? = nil
+}
+
+public nonisolated struct Dieter_V1_ProviderOptionCondition: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Another option's ID.
+  public var option: String = String()
+
+  public var values: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -134,6 +189,11 @@ public nonisolated struct Dieter_V1_ProviderOptionChoice: Sendable {
   public var value: String = String()
 
   public var name: String = String()
+
+  /// One line under the choice's name, e.g. "Reads the checkout. No server
+  /// needed."; forms that show descriptions list the choices instead of a
+  /// menu.
+  public var description_p: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -411,7 +471,7 @@ nonisolated extension Dieter_V1_HarnessCatalog: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension Dieter_V1_Harness: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Harness"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}default_model\0\u{1}models\0\u{1}effort\0\u{1}capabilities\0\u{1}options\0\u{3}account_models\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}default_model\0\u{1}models\0\u{1}effort\0\u{1}capabilities\0\u{1}options\0\u{3}account_models\0\u{3}prompt_optional\0\u{3}prompt_placeholder\0\u{1}workspace\0\u{1}notice\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -427,6 +487,10 @@ nonisolated extension Dieter_V1_Harness: SwiftProtobuf.Message, SwiftProtobuf._M
       case 6: try { try decoder.decodeRepeatedMessageField(value: &self.capabilities) }()
       case 7: try { try decoder.decodeRepeatedMessageField(value: &self.options) }()
       case 8: try { try decoder.decodeRepeatedMessageField(value: &self.accountModels) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self.promptOptional) }()
+      case 10: try { try decoder.decodeSingularStringField(value: &self.promptPlaceholder) }()
+      case 11: try { try decoder.decodeSingularStringField(value: &self.workspace) }()
+      case 12: try { try decoder.decodeSingularStringField(value: &self.notice) }()
       default: break
       }
     }
@@ -461,6 +525,18 @@ nonisolated extension Dieter_V1_Harness: SwiftProtobuf.Message, SwiftProtobuf._M
     if !self.accountModels.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.accountModels, fieldNumber: 8)
     }
+    if self.promptOptional != false {
+      try visitor.visitSingularBoolField(value: self.promptOptional, fieldNumber: 9)
+    }
+    if !self.promptPlaceholder.isEmpty {
+      try visitor.visitSingularStringField(value: self.promptPlaceholder, fieldNumber: 10)
+    }
+    if !self.workspace.isEmpty {
+      try visitor.visitSingularStringField(value: self.workspace, fieldNumber: 11)
+    }
+    if !self.notice.isEmpty {
+      try visitor.visitSingularStringField(value: self.notice, fieldNumber: 12)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -473,6 +549,10 @@ nonisolated extension Dieter_V1_Harness: SwiftProtobuf.Message, SwiftProtobuf._M
     if lhs.capabilities != rhs.capabilities {return false}
     if lhs.options != rhs.options {return false}
     if lhs.accountModels != rhs.accountModels {return false}
+    if lhs.promptOptional != rhs.promptOptional {return false}
+    if lhs.promptPlaceholder != rhs.promptPlaceholder {return false}
+    if lhs.workspace != rhs.workspace {return false}
+    if lhs.notice != rhs.notice {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -530,7 +610,7 @@ nonisolated extension Dieter_V1_HarnessAccountModels: SwiftProtobuf.Message, Swi
 
 nonisolated extension Dieter_V1_ProviderOption: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ProviderOption"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}description\0\u{1}type\0\u{3}default_value\0\u{1}choices\0\u{1}mutable\0\u{1}models\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}description\0\u{1}type\0\u{3}default_value\0\u{1}choices\0\u{1}mutable\0\u{1}models\0\u{1}placeholder\0\u{1}required\0\u{3}show_when\0\u{1}advanced\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -546,12 +626,20 @@ nonisolated extension Dieter_V1_ProviderOption: SwiftProtobuf.Message, SwiftProt
       case 6: try { try decoder.decodeRepeatedMessageField(value: &self.choices) }()
       case 7: try { try decoder.decodeSingularBoolField(value: &self.mutable) }()
       case 8: try { try decoder.decodeRepeatedStringField(value: &self.models) }()
+      case 9: try { try decoder.decodeSingularStringField(value: &self.placeholder) }()
+      case 10: try { try decoder.decodeSingularBoolField(value: &self.required) }()
+      case 11: try { try decoder.decodeSingularMessageField(value: &self._showWhen) }()
+      case 12: try { try decoder.decodeSingularBoolField(value: &self.advanced) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.id.isEmpty {
       try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
     }
@@ -576,6 +664,18 @@ nonisolated extension Dieter_V1_ProviderOption: SwiftProtobuf.Message, SwiftProt
     if !self.models.isEmpty {
       try visitor.visitRepeatedStringField(value: self.models, fieldNumber: 8)
     }
+    if !self.placeholder.isEmpty {
+      try visitor.visitSingularStringField(value: self.placeholder, fieldNumber: 9)
+    }
+    if self.required != false {
+      try visitor.visitSingularBoolField(value: self.required, fieldNumber: 10)
+    }
+    try { if let v = self._showWhen {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+    } }()
+    if self.advanced != false {
+      try visitor.visitSingularBoolField(value: self.advanced, fieldNumber: 12)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -588,6 +688,45 @@ nonisolated extension Dieter_V1_ProviderOption: SwiftProtobuf.Message, SwiftProt
     if lhs.choices != rhs.choices {return false}
     if lhs.mutable != rhs.mutable {return false}
     if lhs.models != rhs.models {return false}
+    if lhs.placeholder != rhs.placeholder {return false}
+    if lhs.required != rhs.required {return false}
+    if lhs._showWhen != rhs._showWhen {return false}
+    if lhs.advanced != rhs.advanced {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Dieter_V1_ProviderOptionCondition: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ProviderOptionCondition"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}option\0\u{1}values\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.option) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.values) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.option.isEmpty {
+      try visitor.visitSingularStringField(value: self.option, fieldNumber: 1)
+    }
+    if !self.values.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.values, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Dieter_V1_ProviderOptionCondition, rhs: Dieter_V1_ProviderOptionCondition) -> Bool {
+    if lhs.option != rhs.option {return false}
+    if lhs.values != rhs.values {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -595,7 +734,7 @@ nonisolated extension Dieter_V1_ProviderOption: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension Dieter_V1_ProviderOptionChoice: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ProviderOptionChoice"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}value\0\u{1}name\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}value\0\u{1}name\0\u{1}description\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -605,6 +744,7 @@ nonisolated extension Dieter_V1_ProviderOptionChoice: SwiftProtobuf.Message, Swi
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.value) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.description_p) }()
       default: break
       }
     }
@@ -617,12 +757,16 @@ nonisolated extension Dieter_V1_ProviderOptionChoice: SwiftProtobuf.Message, Swi
     if !self.name.isEmpty {
       try visitor.visitSingularStringField(value: self.name, fieldNumber: 2)
     }
+    if !self.description_p.isEmpty {
+      try visitor.visitSingularStringField(value: self.description_p, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Dieter_V1_ProviderOptionChoice, rhs: Dieter_V1_ProviderOptionChoice) -> Bool {
     if lhs.value != rhs.value {return false}
     if lhs.name != rhs.name {return false}
+    if lhs.description_p != rhs.description_p {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

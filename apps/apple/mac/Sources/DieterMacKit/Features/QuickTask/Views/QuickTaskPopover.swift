@@ -228,26 +228,28 @@ struct QuickTaskPopover: View {
                 Text(error).font(.caption).foregroundStyle(.orange)
             }
 
-            QuickTaskStoryField(formDraft: formDraft, focus: $storyFocused)
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                .dieterInset(radius: 10)
-                .overlay {
-                    if attachmentDropTargeted {
-                        RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2)
-                    }
+            QuickTaskStoryField(
+                formDraft: formDraft, focus: $storyFocused, placeholder: form.preview.promptPlaceholder
+            )
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .dieterInset(radius: 10)
+            .overlay {
+                if attachmentDropTargeted {
+                    RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2)
                 }
-                .accessibilityIdentifier("quick-task.story")
-                .e2eTarget("quick-task.story")
-                .attachmentDropTarget(isTargeted: $attachmentDropTargeted) { providers in
-                    let generation = formDraft.intakeGeneration
-                    Task {
-                        do {
-                            let parts = try await store.attachmentParts(providers)
-                            try formDraft.appendAttachments(parts, generation: generation)
-                        } catch { store.show(error) }
-                    }
+            }
+            .accessibilityIdentifier("quick-task.story")
+            .e2eTarget("quick-task.story")
+            .attachmentDropTarget(isTargeted: $attachmentDropTargeted) { providers in
+                let generation = formDraft.intakeGeneration
+                Task {
+                    do {
+                        let parts = try await store.attachmentParts(providers)
+                        try formDraft.appendAttachments(parts, generation: generation)
+                    } catch { store.show(error) }
                 }
+            }
 
             HStack(spacing: 8) {
                 Button {
@@ -273,6 +275,13 @@ struct QuickTaskPopover: View {
 
             QuickTaskSourceFields(formDraft: formDraft, capturedBrowser: capturedBrowser)
 
+            if !form.preview.agent.notice.isEmpty {
+                Label(form.preview.agent.notice, systemImage: "exclamationmark.triangle.fill")
+                    .symbolRenderingMode(.multicolor)
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("quick-task.notice")
+            }
             QuickTaskSettingsButton(form: form, disabled: submitting)
 
             Divider()
@@ -363,6 +372,8 @@ private struct QuickTaskStoryField: View {
     @Environment(DieterStore.self) private var store
     @Bindable var formDraft: QuickTaskFormState
     @Binding var focus: Bool
+    /// The agent's own placeholder, e.g. Strix's, which needs no story.
+    var placeholder = ""
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -382,7 +393,7 @@ private struct QuickTaskStoryField: View {
                     return true
                 })
             if formDraft.story.isEmpty {
-                Text("What should the agent accomplish?")
+                Text(placeholder.isEmpty ? "What should the agent accomplish?" : placeholder)
                     .font(.system(size: 13))
                     .foregroundStyle(.tertiary)
                     .allowsHitTesting(false)
@@ -450,7 +461,7 @@ private struct QuickTaskSettingsButton: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Task settings").font(.headline)
                 Form {
-                    AgentPickerFields(controls: form.preview.agent) { choice in
+                    AgentPickerFields(controls: form.preview.agent, compact: true) { choice in
                         Task { await form.refresh(choice: choice) }
                     }
                 }
@@ -483,11 +494,24 @@ private struct QuickTaskSubmitBar: View {
 
     var body: some View {
         let blocked = form.cannotSubmit(submitting: submitting, importing: formDraft.attachmentImportID != nil)
+        // What still blocks the task, once it is more than the empty story
+        // every new form starts with (an agent with a placeholder needs none).
+        let problem = form.preview.problem
+        let showsProblem =
+            form.previewed && !problem.isEmpty
+            && (!formDraft.story.isEmpty || !form.preview.promptPlaceholder.isEmpty)
         HStack(spacing: 9) {
             Button("Cancel") { cancel() }
                 .e2eTarget("quick-task.cancel")
                 .buttonStyle(DieterBarButtonStyle())
             Spacer()
+            if showsProblem {
+                Text(problem)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .accessibilityIdentifier("quick-task.problem")
+            }
             Button {
                 submit(false)
             } label: {

@@ -307,21 +307,25 @@ data class AgentControls(
         get() = enabled && advisorOption?.let(::optionEnabled) == true
 
     /**
-     * [options] as the generic option pickers show them. Oh My Pi's advisor model and account have
-     * their own picker ([advisorGroups]); its thinking shows only while the advisor is on.
+     * [options] as the generic option pickers show them: those whose show_when holds. Oh My Pi's
+     * advisor model and account have their own picker ([advisorGroups]); its thinking shows only
+     * while the advisor is on.
      */
     val shownOptions: List<ProviderOption>
         get() =
-            if (!omp) options
-            else
-                options.filter { option ->
-                    when (option.id) {
-                        OmpAccounts.ADVISOR_MODEL,
-                        OmpAccounts.ADVISOR_ACCOUNT -> false
-                        OmpAccounts.ADVISOR_EFFORT -> advisorKind != null
-                        else -> true
-                    }
-                }
+            Selections.visible(
+                if (!omp) options
+                else
+                    options.filter { option ->
+                        when (option.id) {
+                            OmpAccounts.ADVISOR_MODEL,
+                            OmpAccounts.ADVISOR_ACCOUNT -> false
+                            OmpAccounts.ADVISOR_EFFORT -> advisorKind != null
+                            else -> true
+                        }
+                    },
+                ::optionValue,
+            )
 
     /**
      * [selection] as a send or creation names it. Oh My Pi names an account the daemons would not

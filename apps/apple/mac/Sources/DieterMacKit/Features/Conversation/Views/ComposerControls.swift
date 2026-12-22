@@ -377,7 +377,9 @@ struct ComposerProviderOptions: View {
     private func enabled(_ optionID: String) -> Bool { controls.optionEnabled[optionID] ?? false }
 
     var body: some View {
-        let additionalOptions = controls.options.filter { $0.id != controls.fastOptionID }
+        let additionalOptions = (controls.options + controls.advancedOptions).filter {
+            $0.id != controls.fastOptionID
+        }
         HStack(spacing: 4) {
             if let fast = controls.options.first(where: { $0.id == controls.fastOptionID }) {
                 ProviderOptionChip(option: fast, controls: controls, choose: choose, isEnabled: enabled(fast.id))
@@ -403,7 +405,7 @@ struct ComposerProviderOptions: View {
                                 .e2eTarget("\(identifierPrefix).advisor")
                         }
                         ForEach(additionalOptions, id: \.id) { option in
-                            ProviderOptionField(option: option, controls: controls, choose: choose)
+                            ProviderOptionField(option: option, controls: controls, compact: true, choose: choose)
                                 .disabled(!enabled(option.id))
                                 .e2eTarget("\(identifierPrefix).other-option.\(option.id)")
                         }

@@ -24,7 +24,10 @@ import (
 // platform as a GitHub release asset, without checksums. Dieter pins the
 // SHA-256 of every archive it supports; bumping the version means downloading
 // each archive and updating its digest here.
-const managedStrixVersion = "1.7.1"
+const managedStrixVersion = "1.8.1"
+
+// strixRuntime is the adapter runtime of the Strix harness.
+const strixRuntime = "strix"
 
 type strixAsset struct {
 	Name   string
@@ -32,9 +35,9 @@ type strixAsset struct {
 }
 
 var strixAssets = map[string]strixAsset{
-	"darwin/arm64": {Name: "strix-1.7.1-macos-arm64", SHA256: "147814905c41a7d5f511faa326472bddc31f21602486190a5bfb76e7b20aa692"},
-	"linux/amd64":  {Name: "strix-1.7.1-linux-x86_64", SHA256: "c8e836251578baa228afe9e65f4a901ef6ae1116c444f8f0a67f7ae7898c480f"},
-	"linux/arm64":  {Name: "strix-1.7.1-linux-arm64", SHA256: "e2206de811920a7e0f07933afd931c71204212e0a5f736f0164911365baa6fd2"},
+	"darwin/arm64": {Name: "strix-1.8.1-macos-arm64", SHA256: "f88628fd9b2d8e87d1fc90279bf8260c4d775b94a309760c96834d45f1dc2a3d"},
+	"linux/amd64":  {Name: "strix-1.8.1-linux-x86_64", SHA256: "22ba281c08ed12191555896fdaa83477b6530623039b3cbbc8f8e954b7c6b2bc"},
+	"linux/arm64":  {Name: "strix-1.8.1-linux-arm64", SHA256: "c55810dfb137df14c45e5a9e7f06be5b712e982dbec830e8e1879d92c83665b6"},
 }
 
 // Variables so tests can serve their own archives.

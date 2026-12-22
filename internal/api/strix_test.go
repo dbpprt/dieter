@@ -203,6 +203,12 @@ func TestStrixTurnsFollowTheirSafetyRules(t *testing.T) {
 		Provider: "strix", WorkspaceMode: model.WorkspaceModeProject,
 	})
 	wantCode(t, err, connect.CodeFailedPrecondition, "strix in a shared checkout")
+	// A scan needs no message, but a running app needs its address.
+	_, err = client.CreateCard(ctx, &dieterv1.CreateConversationRequest{
+		ProjectId: project.ID, BoardId: board.ID, Title: "Strix: Running app", Lane: model.LaneTodo,
+		Provider: "strix", WorkspaceMode: model.WorkspaceModeWorktree, ProviderOptions: map[string]string{"test": "app"},
+	})
+	wantCode(t, err, connect.CodeInvalidArgument, "strix app test without an address")
 	shared, err := data.Kanban.CreateCard(kanban.CreateCardInput{Project: project.ID, Board: board.ID, Lane: model.LaneTodo, Title: "Shared", Prompt: "Scan", Provider: "strix", Model: "default", ProviderOptions: map[string]string{"credentials": "strix"}})
 	if err != nil {
 		t.Fatal(err)

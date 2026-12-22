@@ -56,10 +56,15 @@ func (s *Service) IsStrixProvider(provider string) bool {
 	return ok && adapter.Runtime == strixAdapter
 }
 
-// requireStrixWorktree refuses a Strix conversation in a shared checkout.
-func requireStrixWorktree(mode string) error {
+// requireHarnessWorkspace refuses a shared checkout for a harness whose
+// catalog entry only runs in a new worktree (Strix: its agents can edit the
+// files they test).
+func requireHarnessWorkspace(name, workspace, mode string) error {
+	if workspace != harness.WorkspaceWorktree {
+		return nil
+	}
 	if normalized, err := kanban.NormalizeWorkspaceMode(mode); err != nil || normalized != model.WorkspaceModeWorktree {
-		return fault.New(fault.FailedPrecondition, "Strix conversations need a worktree workspace: Strix's agents can edit the files they test")
+		return fault.New(fault.FailedPrecondition, name+" conversations need a new worktree")
 	}
 	return nil
 }
@@ -116,7 +121,7 @@ type strixTurn struct {
 // prepareStrixTurn checks a Strix turn before admission and resolves its
 // credentials, so a missing vault item fails before any turn state exists.
 func (s *Service) prepareStrixTurn(card model.Card, runtimeModel string, options map[string]string) (strixTurn, error) {
-	if err := requireStrixWorktree(card.WorkspaceMode); err != nil {
+	if err := requireHarnessWorkspace("Strix", harness.WorkspaceWorktree, card.WorkspaceMode); err != nil {
 		return strixTurn{}, err
 	}
 	environment, secrets, err := s.strixCredentials(card.ID, options)

@@ -735,6 +735,12 @@ message CreationPreview {
   string workspace_detail = 14;
   // The project has agent memory on: the form shows intent.memory's switch.
   bool memory_available = 15;
+  // The prompt field's placeholder for the selected agent, e.g. "Anything to
+  // focus on? (optional)"; empty for the form's own.
+  string prompt_placeholder = 16;
+  // The agent only runs in a new worktree: the workspace picker shows that
+  // mode and cannot change.
+  bool workspace_locked = 17;
 }
 
 // ---------------------------------------------------------------------------
@@ -801,6 +807,9 @@ enum AgentOptionKind {
   AGENT_OPTION_KIND_TOGGLE = 1;
   // A picker over the option's choices.
   AGENT_OPTION_KIND_CHOICE = 2;
+  // The choices listed in place, each with its description; one is picked.
+  // For options whose choices explain themselves.
+  AGENT_OPTION_KIND_CHOICE_LIST = 3;
 }
 
 message AgentControlsState {
@@ -872,6 +881,13 @@ message AgentControlsState {
   // "Off", or the model and account: "Opus 5.5 · Work".
   string advisor_label = 29;
   bool advisor_enabled = 30;
+  // Options that apply but that forms fold under "More options"; `options`
+  // holds the rest. Options another option's value hides are in neither.
+  repeated dieter.v1.ProviderOption advanced_options = 31;
+  // Why the selected agent cannot run on the target machine now, e.g.
+  // "Docker isn't running on box. Strix needs it for its sandbox."; empty
+  // when it can.
+  string notice = 32;
 }
 
 // One provider account's models in a model picker.

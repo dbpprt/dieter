@@ -6,8 +6,11 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { createSubagentCapabilityCollector } from "./capabilities.mjs";
+import { connect, createServer } from "node:net";
 import {
   createStrixProjection,
+  forwardLoopbackTargets,
+  loopbackPorts,
   runStrixTurn,
   strixArgs,
   strixConsoleError,
@@ -15,7 +18,7 @@ import {
   strixTargets,
 } from "./strix-runtime.mjs";
 
-// A run directory in the layout Strix 1.7.1 writes (see strix/core/paths.py,
+// A run directory in the layout Strix 1.8.1 writes (see strix/core/paths.py,
 // strix/core/sessions.py and strix/report/writer.py).
 async function writeRun(
   runDir,
@@ -116,6 +119,7 @@ test("projects the root agent, its children, todos and findings of a run directo
       },
     },
     findings: [
+      { id: "vuln-0002", title: "Reflected XSS", severity: "medium", cwe: "CWE-79" },
       { id: "vuln-0001", title: "Command injection", severity: "critical", cwe: "CWE-78" },
     ],
     report: "# Penetration test report\n\nOne critical issue.",
@@ -137,7 +141,7 @@ test("projects the root agent, its children, todos and findings of a run directo
   const tools = chunks.filter((chunk) => chunk.type === "tool-input-available");
   assert.deepEqual(
     tools.map((chunk) => chunk.toolName),
-    ["exec_command", "strix_finding"],
+    ["exec_command", "strix_finding", "strix_finding"],
     "child items stay off the transcript",
   );
   assert.deepEqual(tools[0].input, { cmd: "ls" });
@@ -156,7 +160,7 @@ test("projects the root agent, its children, todos and findings of a run directo
     .join("\n");
   assert.match(text, /Mapping the service\./);
   assert.match(text, /# Penetration test report/, "a completed scan ends with its report");
-  assert.match(text, /1 finding \(1 critical\)/);
+  assert.match(text, /2 findings \(1 critical, 1 medium\)/, "most severe first");
   assert.match(text, /Model cost this turn: \$0\.2500/);
 
   const subagent = capabilities.filter((c) => c.id === "subagents").at(-1).subagent;
@@ -252,6 +256,7 @@ test("arguments start a scan of the checkout or resume the conversation's run", 
       configPath: "/s/c.json",
       instructionPath: "/s/i.md",
       options: {
+        test: "both",
         scan_mode: "deep",
         max_budget_usd: "5",
         targets: "https://staging.example.com, ./openapi.yaml",
@@ -275,6 +280,40 @@ test("arguments start a scan of the checkout or resume the conversation's run", 
       "/s/i.md",
       "--max-budget",
       "5",
+    ],
+  );
+  // Code (the default) tests only the checkout, even with a stale address.
+  assert.deepEqual(
+    strixArgs({ request, configPath: "/s/c.json", options: { targets: "http://x.test" } }),
+    [
+      "-n",
+      "--config",
+      "/s/c.json",
+      "--target",
+      "/work/tree",
+      "--scan-mode",
+      "quick",
+      "--scope-mode",
+      "full",
+    ],
+  );
+  // A running app is tested from outside: no checkout, no diff scope.
+  assert.deepEqual(
+    strixArgs({
+      request: { ...request, diffBase: "abc123" },
+      configPath: "/s/c.json",
+      options: { test: "app", targets: "http://localhost:3000", scope: "changes" },
+    }),
+    [
+      "-n",
+      "--config",
+      "/s/c.json",
+      "--target",
+      "http://localhost:3000",
+      "--scan-mode",
+      "quick",
+      "--scope-mode",
+      "full",
     ],
   );
   // Changes only: diff scope against the worktree's base.
@@ -313,6 +352,97 @@ test("arguments start a scan of the checkout or resume the conversation's run", 
   assert.deepEqual(strixTargets(" a\nb ,c "), ["a", "b", "c"]);
 });
 
+test("loopback targets are forwarded from the Linux Docker bridge for the scan", async (t) => {
+  assert.deepEqual(
+    loopbackPorts([
+      "http://localhost:3000",
+      "127.0.0.1:8080/api",
+      "https://localhost",
+      "http://[::1]:9000",
+      "https://staging.example.com",
+      "./openapi.yaml",
+      "http://localhost:3000/again",
+    ]),
+    [3000, 8080, 443, 9000],
+  );
+  // An app on loopback only; the "bridge" is another loopback address.
+  const app = createServer((socket) => socket.end("hello from the app"));
+  await new Promise((resolve) => app.listen(0, "127.0.0.1", resolve));
+  t.after(() => app.close());
+  const port = app.address().port;
+  const interfaces = { docker0: [{ family: "IPv4", address: "127.0.0.2" }] };
+  const none = await forwardLoopbackTargets([`http://localhost:${port}`], {
+    system: "darwin",
+    interfaces,
+  });
+  assert.deepEqual(none.ports, [], "Docker Desktop and Colima reach the host themselves");
+  await none.close();
+  let forwarding;
+  try {
+    forwarding = await forwardLoopbackTargets([`http://localhost:${port}`], {
+      system: "linux",
+      interfaces,
+    });
+  } catch (error) {
+    t.skip(`no second loopback address: ${error.message}`);
+    return;
+  }
+  if (forwarding.ports.length === 0) {
+    t.skip("this machine cannot listen on 127.0.0.2");
+    return;
+  }
+  assert.deepEqual(forwarding.ports, [port]);
+  const reply = await new Promise((resolve, reject) => {
+    const socket = connect(port, "127.0.0.2");
+    let data = "";
+    socket.on("data", (chunk) => (data += chunk));
+    socket.on("end", () => resolve(data));
+    socket.on("error", reject);
+  });
+  assert.equal(reply, "hello from the app");
+  await forwarding.close();
+  await assert.rejects(
+    new Promise((resolve, reject) => {
+      const socket = connect(port, "127.0.0.2", resolve);
+      socket.on("error", reject);
+    }),
+    "the forward ends with the turn",
+  );
+});
+
+test("a connection the sandbox still holds does not keep the turn open", async (t) => {
+  // The app keeps its connections open, on IPv6 loopback so that the
+  // "bridge" can be 127.0.0.1.
+  const app = createServer((socket) => socket.on("error", () => {}).write("hello"));
+  const listening = await new Promise((resolve) => {
+    app.once("error", () => resolve(false));
+    app.listen(0, "::1", () => resolve(true));
+  });
+  if (!listening) {
+    t.skip("this machine has no IPv6 loopback");
+    return;
+  }
+  t.after(() => app.close());
+  const { port } = app.address();
+  const forwarding = await forwardLoopbackTargets([`http://localhost:${port}`], {
+    system: "linux",
+    interfaces: { docker0: [{ family: "IPv4", address: "127.0.0.1" }] },
+    host: "::1",
+  });
+  assert.deepEqual(forwarding.ports, [port]);
+  const socket = connect(port, "127.0.0.1");
+  socket.on("error", () => {});
+  t.after(() => socket.destroy());
+  await new Promise((resolve) => socket.once("data", resolve));
+  let timer;
+  const settled = await Promise.race([
+    forwarding.close().then(() => "closed"),
+    new Promise((resolve) => (timer = setTimeout(resolve, 3_000, "still open"))),
+  ]);
+  clearTimeout(timer);
+  assert.equal(settled, "closed");
+});
+
 test("Strix gets its credentials and Docker settings, never the turn token", () => {
   const env = strixEnvironment({
     env: {
@@ -340,7 +470,7 @@ test("Strix gets its credentials and Docker settings, never the turn token", () 
   assert.equal(env.STRIX_LLM, "openai/glm-5.3");
   assert.equal(env.STRIX_REASONING_EFFORT, "high");
   assert.equal(env.STRIX_TELEMETRY, "0");
-  assert.match(env.STRIX_IMAGE, /^ghcr\.io\/usestrix\/strix-sandbox:1\.4\.1@sha256:[0-9a-f]{64}$/);
+  assert.match(env.STRIX_IMAGE, /^ghcr\.io\/usestrix\/strix-sandbox:1\.4\.2@sha256:[0-9a-f]{64}$/);
 });
 
 test("attachments become files in Strix's workspace, named in the instruction", async (t) => {
@@ -383,12 +513,39 @@ test("the operator's Strix MCP servers apply despite the private HOME", async (t
   );
 });
 
-test("console errors lose Strix's panel borders", () => {
+test("a folder Docker does not share is named with the fix", () => {
+  const colima =
+    'File "docker/errors.py", line 39, in create_api_error_from_http_exception\n' +
+    "docker.errors.APIError: 400 Client Error for http+docker://localhost/v1.54/containers/create: Bad Request " +
+    '("invalid mount config for type "bind": bind source path does not exist: /Volumes/Work/wt/c_1")\n' +
+    "[PYI-38559:ERROR] Failed to execute script 'main' due to unhandled exception!";
+  assert.match(
+    strixConsoleError(colima),
+    /^Docker cannot see \/Volumes\/Work\/wt\/c_1, which Strix mounts/,
+  );
+  const desktop =
+    'docker.errors.APIError: 500 Server Error: ("mounts denied: \nThe path /Volumes/Work/wt/c_2 is not shared from the host and is not known to Docker.")';
+  assert.match(
+    strixConsoleError(desktop),
+    /Docker cannot see \/Volumes\/Work\/wt\/c_2,.*File sharing/,
+  );
+});
+
+test("a usage error is reported by its reason, not the usage text", () => {
+  assert.equal(
+    strixConsoleError(
+      "usage: strix [-h] [-v] [--update] [-t TARGET]\n             [--max-turns N] [-r [RUN_NAME]]\nstrix: error: --resume x: missing\n  agents.json.\n",
+    ),
+    "--resume x: missing agents.json.",
+  );
+});
+
+test("console errors lose Strix's panel borders and title", () => {
   assert.equal(
     strixConsoleError(
       "╭─ STRIX ─╮\n│  Cannot connect to Docker  │\n│  Make sure Docker is running.  │\n╰────╯\n",
     ),
-    "STRIX\nCannot connect to Docker\nMake sure Docker is running.",
+    "Cannot connect to Docker\nMake sure Docker is running.",
   );
 });
 
@@ -414,7 +571,16 @@ if (mode === "no-docker") {
 }
 const runName = flag("--resume") || "tree_abcd";
 const runDir = join(process.cwd(), "strix_runs", runName);
+if (flag("--resume") && !existsSync(join(runDir, ".state", "agents.json"))) {
+  console.log("strix: error: --resume " + runName + ": nothing to resume from");
+  process.exit(2);
+}
 mkdirSync(join(runDir, ".state"), { recursive: true });
+if (mode === "no-snapshot") {
+  writeFileSync(join(runDir, "run.json"), JSON.stringify({ run_name: runName, status: "failed" }));
+  console.log("╭─ STRIX ─╮\\n│ Docker cannot mount the target │\\n╰─────╯");
+  process.exit(1);
+}
 const record = (status) => writeFileSync(join(runDir, "run.json"), JSON.stringify({
   run_name: runName, status, llm_usage: { input_tokens: 10, output_tokens: 2, total_tokens: 12, cost: 0.01 },
 }));
@@ -530,6 +696,20 @@ test("Strix failing before it starts a run fails the turn with its console messa
   assert.equal(await run({ prompt: "Scan" }, "no-docker"), 1);
   const error = frames.find((f) => f.type === "error");
   assert.match(error.error, /Cannot connect to Docker/);
+});
+
+test("a run that failed before its first agent snapshot starts over on the next turn", async (t) => {
+  const { frames, run, state, invocation } = await turnFixture(t);
+  assert.equal(await run({ prompt: "Scan" }, "no-snapshot"), 1);
+  const session = frames.findLast((f) => f.type === "session").state;
+  assert.equal(session.data.strixRunName, "tree_abcd", "the failed run is the session's cursor");
+  frames.length = 0;
+  assert.equal(await run({ prompt: "Scan", session }, "complete"), 0);
+  const seen = await invocation();
+  assert.ok(!seen.args.includes("--resume"), "nothing to resume: a fresh scan");
+  assert.ok(seen.args.includes("--target"));
+  assert.ok(existsSync(join(state, "strix_runs", "tree_abcd", ".state", "agents.json")));
+  assert.ok(!frames.some((f) => f.type === "error"));
 });
 
 test("an interrupted turn stays resumable and settles its agents", async (t) => {

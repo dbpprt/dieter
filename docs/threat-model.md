@@ -466,9 +466,13 @@ and any configured targets. Its model output decides what it attacks.
 `NET_ADMIN`/`NET_RAW` and reaches the daemon host through `host.docker.internal`.
 On macOS that includes services bound to the host's loopback interface, such as
 the daemon's raw API: in the 2026-11-13 spike the sandbox reached
-`127.0.0.1:4242`, which answered 403 without the local API token. The worktree is
-mounted writable, so Strix can edit it. A prompt-injected or misbehaving Strix
-can also attack hosts outside the configured targets.
+`127.0.0.1:4242`, which answered 403 without the local API token. On Linux,
+where `host.docker.internal` is the Docker bridge, Dieter forwards the ports of
+`localhost` app addresses from the bridge address to loopback while the scan
+runs, so any container on that bridge can reach those ports meanwhile. When
+Strix tests code, the worktree is mounted writable, so Strix can edit it; a
+running-app-only scan mounts no checkout. A prompt-injected or misbehaving
+Strix can also attack hosts outside the configured targets.
 
 **Mitigations (guardrails, not isolation):**
 
@@ -491,6 +495,9 @@ can also attack hosts outside the configured targets.
   audited as a `strix` access and redacted from the transcript.
 - The daemon's raw API still requires the user-only local API token, which lives
   under `DIETER_HOME`; the sandbox mounts only the worktree.
+- The Linux loopback forward covers only the ports named in the app address,
+  listens only on the `docker0` address, and closes when the turn ends
+  (`forwardLoopbackTargets`).
 - Telemetry and update checks are off; the executable is pinned by SHA-256.
 
 **Recommendations:** run scans on a machine where loopback services and the

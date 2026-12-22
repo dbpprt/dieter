@@ -51,9 +51,19 @@ type targetedDiscoveryCall struct {
 // catalog, and the refresh publishes its result when it finishes; each
 // provider command keeps its own timeout.
 func (c *Catalog) Refresh(ctx context.Context) []Adapter {
+	var adapters []Adapter
 	if c.static {
-		return c.Adapters()
+		adapters = c.Adapters()
+	} else {
+		adapters = c.refreshed(ctx)
 	}
+	if !c.readiness {
+		return adapters
+	}
+	return c.withNotices(ctx, adapters)
+}
+
+func (c *Catalog) refreshed(ctx context.Context) []Adapter {
 	if done := c.startRefresh(); done != nil {
 		wait := ctx
 		if deadline, ok := ctx.Deadline(); ok {
@@ -317,7 +327,7 @@ func (c *Catalog) discoveredSnapshot() []Adapter {
 // Oh My Pi (whose models are the managed Claude and ChatGPT models its
 // accounts run, ADR 0007) use their catalog models as they are.
 func discoverable(adapter Adapter) bool {
-	return adapter.ID != "mock" && adapter.Runtime != "mock" && adapter.Runtime != "strix" && adapter.Runtime != "omp-acp"
+	return adapter.ID != "mock" && adapter.Runtime != "mock" && adapter.Runtime != strixRuntime && adapter.Runtime != "omp-acp"
 }
 
 func catalogByID(values []Adapter) map[string]Adapter {

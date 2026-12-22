@@ -145,6 +145,8 @@ data class CreationPlan(
     val harnesses: List<Harness>,
     /** Provider accounts judged on [daemonId]. */
     val accounts: AgentAccounts = AgentAccounts(),
+    /** The agent only runs in a new worktree: [input] has that mode and it cannot change. */
+    val workspaceLocked: Boolean = false,
 ) {
     /**
      * The catalog [input] is validated against; null while it loads, or for a chat whose machine is
@@ -340,12 +342,17 @@ object Creation {
         }
         if (harnesses == null) return "Loading agent models…"
         if (!Selections.supports(harnesses, input.selection)) return "Choose an agent and model."
+        val harness = Selections.harness(harnesses, input.selection.provider)
         if (
             input.prompt.isBlank() &&
                 input.attachments.isEmpty() &&
-                (input.chat || input.title.isBlank())
+                (input.chat || input.title.isBlank()) &&
+                harness?.prompt_optional != true
         )
             return "Describe the task."
+        Selections.missingRequired(harness, input.selection)?.let {
+            return "Enter the ${it.name.replaceFirstChar(Char::lowercaseChar)}."
+        }
         Attachments.limitError(input.attachments)?.let {
             return it
         }
@@ -365,12 +372,18 @@ object Creation {
 
     /**
      * The title the new card or chat shows at once: the explicit one, else a placeholder from the
-     * prompt or an attachment.
+     * prompt or an attachment, else, for a prompt-optional [harness], one from its options
+     * ([Selections.runTitle]).
      */
-    fun title(input: CreationInput): String =
+    fun title(input: CreationInput, harness: Harness? = null): String =
         input.title.trim().ifEmpty {
-            if (input.chat) Titles.chat(input.prompt, input.attachments)
-            else Titles.creation("", input.prompt, input.attachments)
+            when {
+                input.chat -> Titles.chat(input.prompt, input.attachments)
+                harness?.prompt_optional == true &&
+                    input.prompt.isBlank() &&
+                    input.attachments.isEmpty() -> Selections.runTitle(harness, input.selection)
+                else -> Titles.creation("", input.prompt, input.attachments)
+            }
         }
 
     /**
@@ -378,7 +391,7 @@ object Creation {
      * generated one ([Titles.generated]); worktree fields, with the input's overrides of the
      * project's and board's defaults, are sent only in worktree mode.
      */
-    fun request(input: CreationInput): CreateConversationRequest {
+    fun request(input: CreationInput, harness: Harness? = null): CreateConversationRequest {
         val board = input.board
         val worktree = input.workspaceMode == WorkspaceMode.WORKTREE
         val lane = if (input.chat) "" else input.lane.ifEmpty { defaultLane(board) }
@@ -387,7 +400,7 @@ object Creation {
             project_id = input.project.id,
             board_id = if (input.chat) "" else board?.id.orEmpty(),
             lane = lane,
-            title = title(input),
+            title = title(input, harness),
             prompt = input.prompt.trim(),
             provider = input.selection.provider,
             model = input.selection.model,
@@ -425,7 +438,8 @@ object Creation {
     /**
      * "Todo · Worktree · Codex / Sol · Fast": where a new task goes and who runs it; a chat leaves
      * out the lane. The lane is [lane] on [board], else its first; "Agent defaults" until the agent
-     * is known; "Fast" when the model's fast mode is on.
+     * is known; "Fast" when the model's fast mode is on; then the choices the form lists, e.g.
+     * Strix's "Running app".
      */
     fun summary(
         chat: Boolean,
@@ -453,6 +467,7 @@ object Creation {
                 add(mode.title)
                 add(agent)
                 if (fast) add("Fast")
+                if (harness != null) addAll(Selections.listedChoices(harness, selection))
             }
             .joinToString(" · ")
     }
@@ -475,16 +490,27 @@ object Creation {
         val loaded = daemonId?.takeIf { it in destinations.catalogs }
         val catalogMachine =
             catalogMachine(checkout, destinations.projectMachines[input.project.id])
+        val harnesses = catalogMachine?.let(destinations.catalogs::get).orEmpty()
+        val worktreeOnly =
+            !input.chat &&
+                AgentControls(input.selection, harnesses).harness?.workspace == WORKTREE_ONLY
         return CreationPlan(
-            input = input,
+            input = if (worktreeOnly) input.copy(workspaceMode = WorkspaceMode.WORKTREE) else input,
             checkout = checkout,
             daemonId = daemonId,
             machineOnline = online,
             catalogState = catalogState(checkout, loaded, online),
-            harnesses = catalogMachine?.let(destinations.catalogs::get).orEmpty(),
+            harnesses = harnesses,
             accounts = AgentAccountRules.forMachine(destinations.providers, daemonId),
+            workspaceLocked = worktreeOnly,
         )
     }
+
+    /** How often an open form rechecks the machine behind an agent's notice. */
+    val NOTICE_RECHECK: Duration = 15.seconds
+
+    /** Harness.workspace of agents that only run in a new worktree. */
+    const val WORKTREE_ONLY = "worktree"
 }
 
 /**

@@ -64,7 +64,8 @@ internal fun CreationScreen(store: MobileStore, chat: Boolean) {
     val project = workspace.projects.firstOrNull { it.id == intent.project_id }
     val boards = workspace.boards.filter { it.project_id == intent.project_id }
     val board = boards.firstOrNull { it.id == intent.board_id }
-    val ready = preview.problem.isEmpty() && intent.prompt.isNotBlank() && !busy
+    // The core says when the prompt may stay empty (Strix's scans need none).
+    val ready = preview.problem.isEmpty() && !busy
     fun submit() = store.action {
         val id =
             store.creation.submit(intent.copy(lane = if (chat || runNow) "running" else "todo"))
@@ -150,8 +151,12 @@ internal fun CreationScreen(store: MobileStore, chat: Boolean) {
                             Box {
                                 if (intent.prompt.isEmpty())
                                     Text(
-                                        if (chat) "What would you like to talk about?"
-                                        else "What should we do?",
+                                        when {
+                                            chat -> "What would you like to talk about?"
+                                            preview.prompt_placeholder.isNotEmpty() ->
+                                                preview.prompt_placeholder
+                                            else -> "What should we do?"
+                                        },
                                         style = type.body,
                                         color = palette.tertiaryLabel,
                                     )
@@ -337,17 +342,29 @@ internal fun CreationScreen(store: MobileStore, chat: Boolean) {
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Segmented(
-                        listOf("New worktree", "Project directory"),
-                        if (intent.workspace_mode == "worktree") 0 else 1,
-                        {
-                            store.creation.update(
-                                intent.copy(workspace_mode = if (it == 0) "worktree" else "project")
-                            )
-                        },
-                        testTagPrefix = "workspace-mode",
-                    )
-                    if (intent.workspace_mode == "worktree") {
+                    val worktree = preview.workspace_locked || intent.workspace_mode == "worktree"
+                    // An agent that only runs in a new worktree (Strix) fixes the mode.
+                    if (preview.workspace_locked)
+                        Text(
+                            "New worktree · always for ${preview.agent?.provider_label.orEmpty()}",
+                            Modifier.padding(horizontal = 4.dp).testTag("workspace-locked"),
+                            style = type.body,
+                            color = palette.label,
+                        )
+                    else
+                        Segmented(
+                            listOf("New worktree", "Project directory"),
+                            if (worktree) 0 else 1,
+                            {
+                                store.creation.update(
+                                    intent.copy(
+                                        workspace_mode = if (it == 0) "worktree" else "project"
+                                    )
+                                )
+                            },
+                            testTagPrefix = "workspace-mode",
+                        )
+                    if (worktree) {
                         MobileTextField(
                             intent.workspace_branch,
                             { store.creation.update(intent.copy(workspace_branch = it)) },
@@ -470,7 +487,12 @@ internal fun CreationScreen(store: MobileStore, chat: Boolean) {
                             tone = Tone.WARNING,
                             glyph = Glyph.OFFLINE,
                         )
-                    if (preview.problem.isNotEmpty() && intent.prompt.isNotBlank())
+                    // An agent with its own placeholder needs no prompt: its
+                    // problems show from the start.
+                    if (
+                        preview.problem.isNotEmpty() &&
+                            (intent.prompt.isNotBlank() || preview.prompt_placeholder.isNotEmpty())
+                    )
                         Text(
                             preview.problem,
                             Modifier.padding(horizontal = 16.dp),

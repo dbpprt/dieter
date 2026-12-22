@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -128,15 +130,79 @@ internal fun AgentSettings(agent: AgentControlsState?, onChoice: (AgentChoice) -
                     )
                 }
         }
+    if (agent.notice.isNotEmpty())
+        Group(listOf(agent.notice), Modifier.padding(bottom = 12.dp)) { notice, position ->
+            ListRow(
+                notice,
+                Modifier.testTag("agent-notice"),
+                position = position,
+                glyph = Glyph.WARNING,
+                glyphTint = palette.warning,
+                titleMaxLines = 4,
+            )
+        }
     Group(rows) { row, position -> row(position) }
+    // Options whose choices explain themselves get a section of their own.
+    val lists = agent.options.filter { agent.option_kinds[it.id] == LIST }
+    for (option in lists) ChoiceListSection(agent, option, onChoice)
     val advisor = agent.advisor_model.isNotEmpty()
-    if (agent.options.isNotEmpty() || advisor) {
+    val others = (if (advisor) listOf(ADVISOR) else emptyList()) + (agent.options - lists.toSet())
+    var more by rememberSaveable(agent.selection?.provider) { mutableStateOf(false) }
+    val advanced =
+        if (agent.advanced_options.isEmpty()) emptyList()
+        else listOf(MORE) + if (more) agent.advanced_options else emptyList()
+    if (others.isNotEmpty() || advanced.isNotEmpty()) {
         SectionHeader("Options")
-        Group((if (advisor) listOf(ADVISOR) else emptyList()) + agent.options) { option, position ->
-            if (option === ADVISOR) AdvisorRow(agent, position, onChoice)
-            else OptionRow(agent, option, position, onChoice)
+        Group(others + advanced) { option, position ->
+            when {
+                option === ADVISOR -> AdvisorRow(agent, position, onChoice)
+                option === MORE ->
+                    ListRow(
+                        "More options",
+                        Modifier.testTag("agent-more-options"),
+                        position = position,
+                        onClick = { more = !more },
+                        trailing = {
+                            Icon(
+                                if (more) Glyph.CHEVRON_DOWN else Glyph.CHEVRON_RIGHT,
+                                null,
+                                tint = palette.secondaryLabel,
+                                size = 16.dp,
+                            )
+                        },
+                    )
+                else -> OptionRow(agent, option, position, onChoice)
+            }
         }
     }
+}
+
+/** An option whose choices explain themselves: a row per choice, the chosen one checked. */
+@Composable
+private fun ChoiceListSection(
+    agent: AgentControlsState,
+    option: ProviderOption,
+    onChoice: (AgentChoice) -> Unit,
+) {
+    val value = agent.option_values[option.id].orEmpty()
+    val enabled = agent.option_enabled[option.id] == true
+    SectionHeader(option.name)
+    Group(option.choices) { choice, position ->
+        ListRow(
+            choice.name.ifEmpty { choice.value_ },
+            Modifier.testTag("option-${option.id}-${choice.value_}"),
+            position = position,
+            subtitle = choice.description.ifEmpty { null },
+            subtitleMaxLines = 3,
+            accessory = if (choice.value_ == value) Accessory.CHECK else Accessory.NONE,
+            enabled = enabled,
+            onClick = {
+                if (choice.value_ != value)
+                    onChoice(AgentChoice(option = AgentOptionChoice(option.id, choice.value_)))
+            },
+        )
+    }
+    if (option.description.isNotEmpty()) SectionFooter(option.description)
 }
 
 /** Oh My Pi's advisor: "Off", or a model of one of its accounts. */
@@ -180,6 +246,8 @@ private fun OptionRow(
             ListRow(
                 option.name,
                 position = position,
+                subtitle = option.description.ifEmpty { null },
+                subtitleMaxLines = 4,
                 enabled = enabled,
                 trailing = {
                     DSwitch(
@@ -193,7 +261,8 @@ private fun OptionRow(
                     )
                 },
             )
-        AgentOptionKind.AGENT_OPTION_KIND_CHOICE ->
+        AgentOptionKind.AGENT_OPTION_KIND_CHOICE,
+        LIST ->
             PickerRow(
                 option.name,
                 option.choices.firstOrNull { it.value_ == value }?.name?.ifEmpty { value } ?: value,
@@ -201,27 +270,60 @@ private fun OptionRow(
                 value,
                 enabled,
                 position,
+                details = option.choices.associate { it.value_ to it.description },
+                subtitle = option.description.ifEmpty { null },
             ) {
                 onChoice(AgentChoice(option = AgentOptionChoice(option.id, it)))
             }
-        else ->
+        else -> {
+            // The field keeps what is typed while it has focus: the core's value
+            // arrives after each keystroke and would overwrite faster typing.
+            var text by remember(option.id) { mutableStateOf(value) }
+            var editing by remember(option.id) { mutableStateOf(false) }
+            LaunchedEffect(value, editing) { if (!editing) text = value }
             GroupItem(position) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Text(option.name, style = type.footnote, color = palette.secondaryLabel)
-                    BasicTextField(
-                        value,
-                        {
-                            onChoice(AgentChoice(option = AgentOptionChoice(option.id, it)))
-                        },
-                        Modifier.fillMaxWidth().padding(top = 4.dp),
-                        enabled = enabled,
-                        textStyle = type.body.copy(color = palette.label),
-                        cursorBrush = SolidColor(palette.info),
-                    )
+                    Box(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        if (text.isEmpty() && option.placeholder.isNotEmpty())
+                            Text(
+                                option.placeholder,
+                                style = type.body,
+                                color = palette.tertiaryLabel,
+                            )
+                        BasicTextField(
+                            text,
+                            {
+                                text = it
+                                onChoice(AgentChoice(option = AgentOptionChoice(option.id, it)))
+                            },
+                            Modifier.fillMaxWidth()
+                                .onFocusChanged { editing = it.isFocused }
+                                .testTag("option-${option.id}"),
+                            enabled = enabled,
+                            singleLine = true,
+                            textStyle = type.body.copy(color = palette.label),
+                            cursorBrush = SolidColor(palette.info),
+                        )
+                    }
+                    if (option.description.isNotEmpty())
+                        Text(
+                            option.description,
+                            Modifier.padding(top = 6.dp),
+                            style = type.footnote,
+                            color = palette.secondaryLabel,
+                        )
                 }
             }
+        }
     }
 }
+
+/** Choices listed in place (AgentOptionKind.AGENT_OPTION_KIND_CHOICE_LIST). */
+private val LIST = AgentOptionKind.AGENT_OPTION_KIND_CHOICE_LIST
+
+/** The "More options" row's place among the option rows. */
+private val MORE = ProviderOption(id = "more-options")
 
 /** The advisor row's place among the option rows. */
 private val ADVISOR = ProviderOption(id = "advisor")
