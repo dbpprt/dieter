@@ -3,6 +3,7 @@ package com.getdieter.core.client
 import com.getdieter.api.v1.Card
 import com.getdieter.api.v1.HarnessSelection
 import com.getdieter.api.v1.Project
+import com.getdieter.api.v1.ProviderOption
 import com.getdieter.client.v1.AgentChoice
 import com.getdieter.client.v1.AgentControlsState
 import com.getdieter.client.v1.AgentOptionKind
@@ -260,7 +261,7 @@ internal fun creationPreview(plan: CreationPlan): CreationPreview {
         offline_hint = plan.offlineHint.orEmpty(),
         agent = agentControlsState(plan.controls),
         start_lanes = if (input.chat) emptyList() else Creation.startLanes(input.board),
-        title = Creation.title(input),
+        title = Creation.title(input, plan.controls.harness),
         defers_start = Creation.defersStart(input.chat, input.lane),
         opens_after_create = Creation.opensAfterCreate(input.chat, input.lane),
         summary =
@@ -275,8 +276,14 @@ internal fun creationPreview(plan: CreationPlan): CreationPreview {
         daemon_id = plan.daemonId.orEmpty(),
         workspace_detail = input.workspaceMode.detail,
         memory_available = input.project.memory_enabled,
+        prompt_placeholder = plan.controls.harness?.prompt_placeholder.orEmpty(),
+        workspace_locked = plan.workspaceLocked,
     )
 }
+
+/** [option] with each choice named, falling back to its value. */
+private fun namedChoices(option: ProviderOption): ProviderOption =
+    option.copy(choices = option.choices.map { it.copy(name = it.name.ifEmpty { it.value_ }) })
 
 /**
  * Agent pickers as the client contract carries them; picker entries are named by the catalog, else
@@ -297,12 +304,9 @@ internal fun agentControlsState(controls: AgentControls): AgentControlsState {
         model_label = controls.modelLabel,
         effort_label = controls.effortLabel,
         efforts = controls.efforts,
-        options =
-            options.map { option ->
-                option.copy(
-                    choices = option.choices.map { it.copy(name = it.name.ifEmpty { it.value_ }) }
-                )
-            },
+        options = options.filterNot { it.advanced }.map(::namedChoices),
+        advanced_options = options.filter { it.advanced }.map(::namedChoices),
+        notice = controls.harness?.notice.orEmpty(),
         option_values = options.associate { it.id to controls.optionValue(it) },
         option_enabled = options.associate { it.id to controls.optionEnabled(it) },
         effort_choices = controls.effortChoices,
@@ -314,7 +318,10 @@ internal fun agentControlsState(controls: AgentControls): AgentControlsState {
                 it.id to
                     when (Selections.optionKind(it)) {
                         ProviderOptionKind.TOGGLE -> AgentOptionKind.AGENT_OPTION_KIND_TOGGLE
-                        ProviderOptionKind.CHOICE -> AgentOptionKind.AGENT_OPTION_KIND_CHOICE
+                        ProviderOptionKind.CHOICE ->
+                            if (Selections.listsChoices(it))
+                                AgentOptionKind.AGENT_OPTION_KIND_CHOICE_LIST
+                            else AgentOptionKind.AGENT_OPTION_KIND_CHOICE
                         ProviderOptionKind.TEXT -> AgentOptionKind.AGENT_OPTION_KIND_TEXT
                     }
             },

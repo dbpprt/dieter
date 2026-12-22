@@ -115,6 +115,10 @@ public nonisolated enum ClientAgentOptionKind: SwiftProtobuf.Enum, Swift.CaseIte
 
   /// A picker over the option's choices.
   case choice // = 2
+
+  /// The choices listed in place, each with its description; one is picked.
+  /// For options whose choices explain themselves.
+  case choiceList // = 3
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -126,6 +130,7 @@ public nonisolated enum ClientAgentOptionKind: SwiftProtobuf.Enum, Swift.CaseIte
     case 0: self = .text
     case 1: self = .toggle
     case 2: self = .choice
+    case 3: self = .choiceList
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -135,6 +140,7 @@ public nonisolated enum ClientAgentOptionKind: SwiftProtobuf.Enum, Swift.CaseIte
     case .text: return 0
     case .toggle: return 1
     case .choice: return 2
+    case .choiceList: return 3
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -144,6 +150,7 @@ public nonisolated enum ClientAgentOptionKind: SwiftProtobuf.Enum, Swift.CaseIte
     .text,
     .toggle,
     .choice,
+    .choiceList,
   ]
 
 }
@@ -4259,6 +4266,14 @@ public nonisolated struct ClientCreationPreview: Sendable {
   /// The project has agent memory on: the form shows intent.memory's switch.
   public var memoryAvailable: Bool = false
 
+  /// The prompt field's placeholder for the selected agent, e.g. "Anything to
+  /// focus on? (optional)"; empty for the form's own.
+  public var promptPlaceholder: String = String()
+
+  /// The agent only runs in a new worktree: the workspace picker shows that
+  /// mode and cannot change.
+  public var workspaceLocked: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -4638,6 +4653,21 @@ public nonisolated struct ClientAgentControlsState: @unchecked Sendable {
   public var advisorEnabled: Bool {
     get {_storage._advisorEnabled}
     set {_uniqueStorage()._advisorEnabled = newValue}
+  }
+
+  /// Options that apply but that forms fold under "More options"; `options`
+  /// holds the rest. Options another option's value hides are in neither.
+  public var advancedOptions: [DieterAPI.Dieter_V1_ProviderOption] {
+    get {_storage._advancedOptions}
+    set {_uniqueStorage()._advancedOptions = newValue}
+  }
+
+  /// Why the selected agent cannot run on the target machine now, e.g.
+  /// "Docker isn't running on box. Strix needs it for its sandbox."; empty
+  /// when it can.
+  public var notice: String {
+    get {_storage._notice}
+    set {_uniqueStorage()._notice = newValue}
   }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -18526,7 +18556,7 @@ nonisolated extension ClientCreationCatalogState: SwiftProtobuf._ProtoNameProvid
 }
 
 nonisolated extension ClientAgentOptionKind: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0AGENT_OPTION_KIND_TEXT\0\u{1}AGENT_OPTION_KIND_TOGGLE\0\u{1}AGENT_OPTION_KIND_CHOICE\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0AGENT_OPTION_KIND_TEXT\0\u{1}AGENT_OPTION_KIND_TOGGLE\0\u{1}AGENT_OPTION_KIND_CHOICE\0\u{1}AGENT_OPTION_KIND_CHOICE_LIST\0")
 }
 
 nonisolated extension ClientTerminalKey: SwiftProtobuf._ProtoNameProviding {
@@ -23575,7 +23605,7 @@ nonisolated extension ClientCreationPreviewCommand: SwiftProtobuf.Message, Swift
 
 nonisolated extension ClientCreationPreview: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CreationPreview"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}problem\0\u{1}intent\0\u{1}catalog\0\u{3}destination_status\0\u{3}offline_hint\0\u{1}agent\0\u{3}start_lanes\0\u{2}\u{2}title\0\u{3}defers_start\0\u{3}opens_after_create\0\u{1}summary\0\u{3}daemon_id\0\u{3}workspace_detail\0\u{3}memory_available\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}problem\0\u{1}intent\0\u{1}catalog\0\u{3}destination_status\0\u{3}offline_hint\0\u{1}agent\0\u{3}start_lanes\0\u{2}\u{2}title\0\u{3}defers_start\0\u{3}opens_after_create\0\u{1}summary\0\u{3}daemon_id\0\u{3}workspace_detail\0\u{3}memory_available\0\u{3}prompt_placeholder\0\u{3}workspace_locked\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -23597,6 +23627,8 @@ nonisolated extension ClientCreationPreview: SwiftProtobuf.Message, SwiftProtobu
       case 13: try { try decoder.decodeSingularStringField(value: &self.daemonID) }()
       case 14: try { try decoder.decodeSingularStringField(value: &self.workspaceDetail) }()
       case 15: try { try decoder.decodeSingularBoolField(value: &self.memoryAvailable) }()
+      case 16: try { try decoder.decodeSingularStringField(value: &self.promptPlaceholder) }()
+      case 17: try { try decoder.decodeSingularBoolField(value: &self.workspaceLocked) }()
       default: break
       }
     }
@@ -23649,6 +23681,12 @@ nonisolated extension ClientCreationPreview: SwiftProtobuf.Message, SwiftProtobu
     if self.memoryAvailable != false {
       try visitor.visitSingularBoolField(value: self.memoryAvailable, fieldNumber: 15)
     }
+    if !self.promptPlaceholder.isEmpty {
+      try visitor.visitSingularStringField(value: self.promptPlaceholder, fieldNumber: 16)
+    }
+    if self.workspaceLocked != false {
+      try visitor.visitSingularBoolField(value: self.workspaceLocked, fieldNumber: 17)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -23667,6 +23705,8 @@ nonisolated extension ClientCreationPreview: SwiftProtobuf.Message, SwiftProtobu
     if lhs.daemonID != rhs.daemonID {return false}
     if lhs.workspaceDetail != rhs.workspaceDetail {return false}
     if lhs.memoryAvailable != rhs.memoryAvailable {return false}
+    if lhs.promptPlaceholder != rhs.promptPlaceholder {return false}
+    if lhs.workspaceLocked != rhs.workspaceLocked {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -23955,7 +23995,7 @@ nonisolated extension ClientAgentPickerItem: SwiftProtobuf.Message, SwiftProtobu
 
 nonisolated extension ClientAgentControlsState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AgentControlsState"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}selection\0\u{1}providers\0\u{1}models\0\u{3}provider_enabled\0\u{3}model_enabled\0\u{3}effort_enabled\0\u{3}provider_label\0\u{3}model_label\0\u{3}effort_label\0\u{1}efforts\0\u{1}options\0\u{3}option_values\0\u{3}option_enabled\0\u{3}effort_choices\0\u{3}effort_value\0\u{3}fast_mode\0\u{3}option_kinds\0\u{3}option_on\0\u{3}fast_option_id\0\u{1}accounts\0\u{3}account_enabled\0\u{3}account_label\0\u{3}account_blocked\0\u{3}account_hint\0\u{3}model_groups\0\u{3}advisor_groups\0\u{3}advisor_model\0\u{3}advisor_account_id\0\u{3}advisor_label\0\u{3}advisor_enabled\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}selection\0\u{1}providers\0\u{1}models\0\u{3}provider_enabled\0\u{3}model_enabled\0\u{3}effort_enabled\0\u{3}provider_label\0\u{3}model_label\0\u{3}effort_label\0\u{1}efforts\0\u{1}options\0\u{3}option_values\0\u{3}option_enabled\0\u{3}effort_choices\0\u{3}effort_value\0\u{3}fast_mode\0\u{3}option_kinds\0\u{3}option_on\0\u{3}fast_option_id\0\u{1}accounts\0\u{3}account_enabled\0\u{3}account_label\0\u{3}account_blocked\0\u{3}account_hint\0\u{3}model_groups\0\u{3}advisor_groups\0\u{3}advisor_model\0\u{3}advisor_account_id\0\u{3}advisor_label\0\u{3}advisor_enabled\0\u{3}advanced_options\0\u{1}notice\0")
 
   fileprivate class _StorageClass {
     var _selection: DieterAPI.Dieter_V1_HarnessSelection? = nil
@@ -23988,6 +24028,8 @@ nonisolated extension ClientAgentControlsState: SwiftProtobuf.Message, SwiftProt
     var _advisorAccountID: String = String()
     var _advisorLabel: String = String()
     var _advisorEnabled: Bool = false
+    var _advancedOptions: [DieterAPI.Dieter_V1_ProviderOption] = []
+    var _notice: String = String()
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -24028,6 +24070,8 @@ nonisolated extension ClientAgentControlsState: SwiftProtobuf.Message, SwiftProt
       _advisorAccountID = source._advisorAccountID
       _advisorLabel = source._advisorLabel
       _advisorEnabled = source._advisorEnabled
+      _advancedOptions = source._advancedOptions
+      _notice = source._notice
     }
   }
 
@@ -24076,6 +24120,8 @@ nonisolated extension ClientAgentControlsState: SwiftProtobuf.Message, SwiftProt
         case 28: try { try decoder.decodeSingularStringField(value: &_storage._advisorAccountID) }()
         case 29: try { try decoder.decodeSingularStringField(value: &_storage._advisorLabel) }()
         case 30: try { try decoder.decodeSingularBoolField(value: &_storage._advisorEnabled) }()
+        case 31: try { try decoder.decodeRepeatedMessageField(value: &_storage._advancedOptions) }()
+        case 32: try { try decoder.decodeSingularStringField(value: &_storage._notice) }()
         default: break
         }
       }
@@ -24178,6 +24224,12 @@ nonisolated extension ClientAgentControlsState: SwiftProtobuf.Message, SwiftProt
       if _storage._advisorEnabled != false {
         try visitor.visitSingularBoolField(value: _storage._advisorEnabled, fieldNumber: 30)
       }
+      if !_storage._advancedOptions.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._advancedOptions, fieldNumber: 31)
+      }
+      if !_storage._notice.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._notice, fieldNumber: 32)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -24217,6 +24269,8 @@ nonisolated extension ClientAgentControlsState: SwiftProtobuf.Message, SwiftProt
         if _storage._advisorAccountID != rhs_storage._advisorAccountID {return false}
         if _storage._advisorLabel != rhs_storage._advisorLabel {return false}
         if _storage._advisorEnabled != rhs_storage._advisorEnabled {return false}
+        if _storage._advancedOptions != rhs_storage._advancedOptions {return false}
+        if _storage._notice != rhs_storage._notice {return false}
         return true
       }
       if !storagesAreEqual {return false}

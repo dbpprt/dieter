@@ -87,8 +87,16 @@ type EffortConfig struct {
 }
 
 type ProviderOptionChoice struct {
-	Value string `json:"value" yaml:"value"`
-	Name  string `json:"name" yaml:"name"`
+	Value       string `json:"value" yaml:"value"`
+	Name        string `json:"name" yaml:"name"`
+	Description string `json:"description,omitempty" yaml:"description,omitempty"`
+}
+
+// ProviderOptionCondition makes an option apply only while another option
+// has one of Values.
+type ProviderOptionCondition struct {
+	Option string   `json:"option" yaml:"option"`
+	Values []string `json:"values" yaml:"values"`
 }
 
 // ProviderOption describes a harness-specific setting without coupling the
@@ -103,6 +111,15 @@ type ProviderOption struct {
 	Choices     []ProviderOptionChoice `json:"choices,omitempty" yaml:"choices,omitempty"`
 	Mutable     bool                   `json:"mutable,omitempty" yaml:"mutable,omitempty"`
 	Models      []string               `json:"models,omitempty" yaml:"models,omitempty"`
+	// Placeholder is shown inside an empty text field.
+	Placeholder string `json:"placeholder,omitempty" yaml:"placeholder,omitempty"`
+	// Required options need a value while they apply.
+	Required bool `json:"required,omitempty" yaml:"required,omitempty"`
+	// ShowWhen limits the option to some values of another option; its value
+	// is dropped otherwise.
+	ShowWhen *ProviderOptionCondition `json:"showWhen,omitempty" yaml:"showWhen,omitempty"`
+	// Advanced options are folded under "More options" in forms.
+	Advanced bool `json:"advanced,omitempty" yaml:"advanced,omitempty"`
 }
 
 type Capability struct {

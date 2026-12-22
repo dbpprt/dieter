@@ -82,6 +82,20 @@ type Harness struct {
 	// yet use `models`, which also stays what older clients read. Empty for
 	// harnesses without accounts.
 	AccountModels []*HarnessAccountModels `protobuf:"bytes,8,rep,name=account_models,json=accountModels,proto3" json:"account_models,omitempty"`
+	// The first message may be empty: the agent knows its job from its
+	// options (Strix scans what its options name). Creation forms then accept
+	// a task without a prompt.
+	PromptOptional bool `protobuf:"varint,9,opt,name=prompt_optional,json=promptOptional,proto3" json:"prompt_optional,omitempty"`
+	// The new-task prompt field's placeholder, e.g. "Anything to focus on?";
+	// empty for the app's own.
+	PromptPlaceholder string `protobuf:"bytes,10,opt,name=prompt_placeholder,json=promptPlaceholder,proto3" json:"prompt_placeholder,omitempty"`
+	// "worktree" when the agent only runs in a new isolated worktree; empty
+	// when it runs in either workspace mode.
+	Workspace string `protobuf:"bytes,11,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	// Why the agent cannot run on this machine right now, e.g. "Docker isn't
+	// running on this machine. Strix needs it for its sandbox."; empty when it
+	// can. Forms show it; a task saved for later is still allowed.
+	Notice        string `protobuf:"bytes,12,opt,name=notice,proto3" json:"notice,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -172,6 +186,34 @@ func (x *Harness) GetAccountModels() []*HarnessAccountModels {
 	return nil
 }
 
+func (x *Harness) GetPromptOptional() bool {
+	if x != nil {
+		return x.PromptOptional
+	}
+	return false
+}
+
+func (x *Harness) GetPromptPlaceholder() string {
+	if x != nil {
+		return x.PromptPlaceholder
+	}
+	return ""
+}
+
+func (x *Harness) GetWorkspace() string {
+	if x != nil {
+		return x.Workspace
+	}
+	return ""
+}
+
+func (x *Harness) GetNotice() string {
+	if x != nil {
+		return x.Notice
+	}
+	return ""
+}
+
 // One provider account's models on one machine.
 type HarnessAccountModels struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -256,15 +298,24 @@ func (x *HarnessAccountModels) GetStale() bool {
 }
 
 type ProviderOption struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	Id            string                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                  `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Description   string                  `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	Type          string                  `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
-	DefaultValue  string                  `protobuf:"bytes,5,opt,name=default_value,json=defaultValue,proto3" json:"default_value,omitempty"`
-	Choices       []*ProviderOptionChoice `protobuf:"bytes,6,rep,name=choices,proto3" json:"choices,omitempty"`
-	Mutable       bool                    `protobuf:"varint,7,opt,name=mutable,proto3" json:"mutable,omitempty"`
-	Models        []string                `protobuf:"bytes,8,rep,name=models,proto3" json:"models,omitempty"`
+	state        protoimpl.MessageState  `protogen:"open.v1"`
+	Id           string                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name         string                  `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description  string                  `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Type         string                  `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
+	DefaultValue string                  `protobuf:"bytes,5,opt,name=default_value,json=defaultValue,proto3" json:"default_value,omitempty"`
+	Choices      []*ProviderOptionChoice `protobuf:"bytes,6,rep,name=choices,proto3" json:"choices,omitempty"`
+	Mutable      bool                    `protobuf:"varint,7,opt,name=mutable,proto3" json:"mutable,omitempty"`
+	Models       []string                `protobuf:"bytes,8,rep,name=models,proto3" json:"models,omitempty"`
+	// Shown inside an empty text field, e.g. "https://staging.example.com".
+	Placeholder string `protobuf:"bytes,9,opt,name=placeholder,proto3" json:"placeholder,omitempty"`
+	// A task cannot start while the option is shown and empty.
+	Required bool `protobuf:"varint,10,opt,name=required,proto3" json:"required,omitempty"`
+	// The option applies only while another option has one of these values;
+	// forms hide it otherwise and the daemon drops its value.
+	ShowWhen *ProviderOptionCondition `protobuf:"bytes,11,opt,name=show_when,json=showWhen,proto3" json:"show_when,omitempty"`
+	// Forms fold the option under "More options".
+	Advanced      bool `protobuf:"varint,12,opt,name=advanced,proto3" json:"advanced,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -355,17 +406,102 @@ func (x *ProviderOption) GetModels() []string {
 	return nil
 }
 
+func (x *ProviderOption) GetPlaceholder() string {
+	if x != nil {
+		return x.Placeholder
+	}
+	return ""
+}
+
+func (x *ProviderOption) GetRequired() bool {
+	if x != nil {
+		return x.Required
+	}
+	return false
+}
+
+func (x *ProviderOption) GetShowWhen() *ProviderOptionCondition {
+	if x != nil {
+		return x.ShowWhen
+	}
+	return nil
+}
+
+func (x *ProviderOption) GetAdvanced() bool {
+	if x != nil {
+		return x.Advanced
+	}
+	return false
+}
+
+type ProviderOptionCondition struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Another option's ID.
+	Option        string   `protobuf:"bytes,1,opt,name=option,proto3" json:"option,omitempty"`
+	Values        []string `protobuf:"bytes,2,rep,name=values,proto3" json:"values,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProviderOptionCondition) Reset() {
+	*x = ProviderOptionCondition{}
+	mi := &file_dieter_v1_settings_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderOptionCondition) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderOptionCondition) ProtoMessage() {}
+
+func (x *ProviderOptionCondition) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_v1_settings_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderOptionCondition.ProtoReflect.Descriptor instead.
+func (*ProviderOptionCondition) Descriptor() ([]byte, []int) {
+	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ProviderOptionCondition) GetOption() string {
+	if x != nil {
+		return x.Option
+	}
+	return ""
+}
+
+func (x *ProviderOptionCondition) GetValues() []string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
 type ProviderOptionChoice struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Value         string                 `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Value string                 `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// One line under the choice's name, e.g. "Reads the checkout. No server
+	// needed."; forms that show descriptions list the choices instead of a
+	// menu.
+	Description   string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ProviderOptionChoice) Reset() {
 	*x = ProviderOptionChoice{}
-	mi := &file_dieter_v1_settings_proto_msgTypes[4]
+	mi := &file_dieter_v1_settings_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -377,7 +513,7 @@ func (x *ProviderOptionChoice) String() string {
 func (*ProviderOptionChoice) ProtoMessage() {}
 
 func (x *ProviderOptionChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_settings_proto_msgTypes[4]
+	mi := &file_dieter_v1_settings_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -390,7 +526,7 @@ func (x *ProviderOptionChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderOptionChoice.ProtoReflect.Descriptor instead.
 func (*ProviderOptionChoice) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{4}
+	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ProviderOptionChoice) GetValue() string {
@@ -407,6 +543,13 @@ func (x *ProviderOptionChoice) GetName() string {
 	return ""
 }
 
+func (x *ProviderOptionChoice) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
 type HarnessCapability struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -417,7 +560,7 @@ type HarnessCapability struct {
 
 func (x *HarnessCapability) Reset() {
 	*x = HarnessCapability{}
-	mi := &file_dieter_v1_settings_proto_msgTypes[5]
+	mi := &file_dieter_v1_settings_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -429,7 +572,7 @@ func (x *HarnessCapability) String() string {
 func (*HarnessCapability) ProtoMessage() {}
 
 func (x *HarnessCapability) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_settings_proto_msgTypes[5]
+	mi := &file_dieter_v1_settings_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -442,7 +585,7 @@ func (x *HarnessCapability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HarnessCapability.ProtoReflect.Descriptor instead.
 func (*HarnessCapability) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{5}
+	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *HarnessCapability) GetId() string {
@@ -482,7 +625,7 @@ type HarnessModel struct {
 
 func (x *HarnessModel) Reset() {
 	*x = HarnessModel{}
-	mi := &file_dieter_v1_settings_proto_msgTypes[6]
+	mi := &file_dieter_v1_settings_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -494,7 +637,7 @@ func (x *HarnessModel) String() string {
 func (*HarnessModel) ProtoMessage() {}
 
 func (x *HarnessModel) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_settings_proto_msgTypes[6]
+	mi := &file_dieter_v1_settings_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -507,7 +650,7 @@ func (x *HarnessModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HarnessModel.ProtoReflect.Descriptor instead.
 func (*HarnessModel) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{6}
+	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *HarnessModel) GetId() string {
@@ -576,7 +719,7 @@ type EffortConfig struct {
 
 func (x *EffortConfig) Reset() {
 	*x = EffortConfig{}
-	mi := &file_dieter_v1_settings_proto_msgTypes[7]
+	mi := &file_dieter_v1_settings_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -588,7 +731,7 @@ func (x *EffortConfig) String() string {
 func (*EffortConfig) ProtoMessage() {}
 
 func (x *EffortConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_settings_proto_msgTypes[7]
+	mi := &file_dieter_v1_settings_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -601,7 +744,7 @@ func (x *EffortConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffortConfig.ProtoReflect.Descriptor instead.
 func (*EffortConfig) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{7}
+	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *EffortConfig) GetLabel() string {
@@ -630,7 +773,7 @@ type Settings struct {
 
 func (x *Settings) Reset() {
 	*x = Settings{}
-	mi := &file_dieter_v1_settings_proto_msgTypes[8]
+	mi := &file_dieter_v1_settings_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -642,7 +785,7 @@ func (x *Settings) String() string {
 func (*Settings) ProtoMessage() {}
 
 func (x *Settings) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_settings_proto_msgTypes[8]
+	mi := &file_dieter_v1_settings_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -655,7 +798,7 @@ func (x *Settings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Settings.ProtoReflect.Descriptor instead.
 func (*Settings) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{8}
+	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Settings) GetPromptTemplate() string {
@@ -697,7 +840,7 @@ type SettingsOptions struct {
 
 func (x *SettingsOptions) Reset() {
 	*x = SettingsOptions{}
-	mi := &file_dieter_v1_settings_proto_msgTypes[9]
+	mi := &file_dieter_v1_settings_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -709,7 +852,7 @@ func (x *SettingsOptions) String() string {
 func (*SettingsOptions) ProtoMessage() {}
 
 func (x *SettingsOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_settings_proto_msgTypes[9]
+	mi := &file_dieter_v1_settings_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -722,7 +865,7 @@ func (x *SettingsOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SettingsOptions.ProtoReflect.Descriptor instead.
 func (*SettingsOptions) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{9}
+	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SettingsOptions) GetProjects() []*Project {
@@ -755,7 +898,7 @@ type UpdateSettingsRequest struct {
 
 func (x *UpdateSettingsRequest) Reset() {
 	*x = UpdateSettingsRequest{}
-	mi := &file_dieter_v1_settings_proto_msgTypes[10]
+	mi := &file_dieter_v1_settings_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -767,7 +910,7 @@ func (x *UpdateSettingsRequest) String() string {
 func (*UpdateSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_settings_proto_msgTypes[10]
+	mi := &file_dieter_v1_settings_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -780,7 +923,7 @@ func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{10}
+	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateSettingsRequest) GetSettings() *Settings {
@@ -802,7 +945,7 @@ type PromptSettings struct {
 
 func (x *PromptSettings) Reset() {
 	*x = PromptSettings{}
-	mi := &file_dieter_v1_settings_proto_msgTypes[11]
+	mi := &file_dieter_v1_settings_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -814,7 +957,7 @@ func (x *PromptSettings) String() string {
 func (*PromptSettings) ProtoMessage() {}
 
 func (x *PromptSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_settings_proto_msgTypes[11]
+	mi := &file_dieter_v1_settings_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -827,7 +970,7 @@ func (x *PromptSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PromptSettings.ProtoReflect.Descriptor instead.
 func (*PromptSettings) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{11}
+	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PromptSettings) GetPromptTemplate() string {
@@ -869,7 +1012,7 @@ type UpdatePromptSettingsRequest struct {
 
 func (x *UpdatePromptSettingsRequest) Reset() {
 	*x = UpdatePromptSettingsRequest{}
-	mi := &file_dieter_v1_settings_proto_msgTypes[12]
+	mi := &file_dieter_v1_settings_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -881,7 +1024,7 @@ func (x *UpdatePromptSettingsRequest) String() string {
 func (*UpdatePromptSettingsRequest) ProtoMessage() {}
 
 func (x *UpdatePromptSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_settings_proto_msgTypes[12]
+	mi := &file_dieter_v1_settings_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -894,7 +1037,7 @@ func (x *UpdatePromptSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePromptSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdatePromptSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{12}
+	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *UpdatePromptSettingsRequest) GetPromptTemplate() string {
@@ -929,7 +1072,7 @@ type SetScopedPromptTemplateRequest struct {
 
 func (x *SetScopedPromptTemplateRequest) Reset() {
 	*x = SetScopedPromptTemplateRequest{}
-	mi := &file_dieter_v1_settings_proto_msgTypes[13]
+	mi := &file_dieter_v1_settings_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -941,7 +1084,7 @@ func (x *SetScopedPromptTemplateRequest) String() string {
 func (*SetScopedPromptTemplateRequest) ProtoMessage() {}
 
 func (x *SetScopedPromptTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_settings_proto_msgTypes[13]
+	mi := &file_dieter_v1_settings_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -954,7 +1097,7 @@ func (x *SetScopedPromptTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetScopedPromptTemplateRequest.ProtoReflect.Descriptor instead.
 func (*SetScopedPromptTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{13}
+	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SetScopedPromptTemplateRequest) GetScopeId() string {
@@ -991,7 +1134,7 @@ type PreviewPromptRequest struct {
 
 func (x *PreviewPromptRequest) Reset() {
 	*x = PreviewPromptRequest{}
-	mi := &file_dieter_v1_settings_proto_msgTypes[14]
+	mi := &file_dieter_v1_settings_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1003,7 +1146,7 @@ func (x *PreviewPromptRequest) String() string {
 func (*PreviewPromptRequest) ProtoMessage() {}
 
 func (x *PreviewPromptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_settings_proto_msgTypes[14]
+	mi := &file_dieter_v1_settings_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1016,7 +1159,7 @@ func (x *PreviewPromptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewPromptRequest.ProtoReflect.Descriptor instead.
 func (*PreviewPromptRequest) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{14}
+	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PreviewPromptRequest) GetProjectId() string {
@@ -1070,7 +1213,7 @@ type PromptPreview struct {
 
 func (x *PromptPreview) Reset() {
 	*x = PromptPreview{}
-	mi := &file_dieter_v1_settings_proto_msgTypes[15]
+	mi := &file_dieter_v1_settings_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1082,7 +1225,7 @@ func (x *PromptPreview) String() string {
 func (*PromptPreview) ProtoMessage() {}
 
 func (x *PromptPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_settings_proto_msgTypes[15]
+	mi := &file_dieter_v1_settings_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1095,7 +1238,7 @@ func (x *PromptPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PromptPreview.ProtoReflect.Descriptor instead.
 func (*PromptPreview) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{15}
+	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PromptPreview) GetSource() string {
@@ -1164,7 +1307,7 @@ type EffortOption struct {
 
 func (x *EffortOption) Reset() {
 	*x = EffortOption{}
-	mi := &file_dieter_v1_settings_proto_msgTypes[16]
+	mi := &file_dieter_v1_settings_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1176,7 +1319,7 @@ func (x *EffortOption) String() string {
 func (*EffortOption) ProtoMessage() {}
 
 func (x *EffortOption) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_settings_proto_msgTypes[16]
+	mi := &file_dieter_v1_settings_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1189,7 +1332,7 @@ func (x *EffortOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffortOption.ProtoReflect.Descriptor instead.
 func (*EffortOption) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{16}
+	return file_dieter_v1_settings_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *EffortOption) GetId() string {
@@ -1212,7 +1355,7 @@ const file_dieter_v1_settings_proto_rawDesc = "" +
 	"\n" +
 	"\x18dieter/v1/settings.proto\x12\tdieter.v1\x1a\x16dieter/v1/common.proto\x1a\x1bgoogle/protobuf/empty.proto\"B\n" +
 	"\x0eHarnessCatalog\x120\n" +
-	"\tharnesses\x18\x01 \x03(\v2\x12.dieter.v1.HarnessR\tharnesses\"\xf3\x02\n" +
+	"\tharnesses\x18\x01 \x03(\v2\x12.dieter.v1.HarnessR\tharnesses\"\x81\x04\n" +
 	"\aHarness\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12#\n" +
@@ -1221,7 +1364,12 @@ const file_dieter_v1_settings_proto_rawDesc = "" +
 	"\x06effort\x18\x05 \x01(\v2\x17.dieter.v1.EffortConfigR\x06effort\x12@\n" +
 	"\fcapabilities\x18\x06 \x03(\v2\x1c.dieter.v1.HarnessCapabilityR\fcapabilities\x123\n" +
 	"\aoptions\x18\a \x03(\v2\x19.dieter.v1.ProviderOptionR\aoptions\x12F\n" +
-	"\x0eaccount_models\x18\b \x03(\v2\x1f.dieter.v1.HarnessAccountModelsR\raccountModels\"\xc0\x01\n" +
+	"\x0eaccount_models\x18\b \x03(\v2\x1f.dieter.v1.HarnessAccountModelsR\raccountModels\x12'\n" +
+	"\x0fprompt_optional\x18\t \x01(\bR\x0epromptOptional\x12-\n" +
+	"\x12prompt_placeholder\x18\n" +
+	" \x01(\tR\x11promptPlaceholder\x12\x1c\n" +
+	"\tworkspace\x18\v \x01(\tR\tworkspace\x12\x16\n" +
+	"\x06notice\x18\f \x01(\tR\x06notice\"\xc0\x01\n" +
 	"\x14HarnessAccountModels\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12/\n" +
@@ -1229,7 +1377,7 @@ const file_dieter_v1_settings_proto_rawDesc = "" +
 	"\rdefault_model\x18\x03 \x01(\tR\fdefaultModel\x12\x1d\n" +
 	"\n" +
 	"fetched_at\x18\x04 \x01(\tR\tfetchedAt\x12\x14\n" +
-	"\x05stale\x18\x05 \x01(\bR\x05stale\"\xfc\x01\n" +
+	"\x05stale\x18\x05 \x01(\bR\x05stale\"\x97\x03\n" +
 	"\x0eProviderOption\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1238,10 +1386,19 @@ const file_dieter_v1_settings_proto_rawDesc = "" +
 	"\rdefault_value\x18\x05 \x01(\tR\fdefaultValue\x129\n" +
 	"\achoices\x18\x06 \x03(\v2\x1f.dieter.v1.ProviderOptionChoiceR\achoices\x12\x18\n" +
 	"\amutable\x18\a \x01(\bR\amutable\x12\x16\n" +
-	"\x06models\x18\b \x03(\tR\x06models\"@\n" +
+	"\x06models\x18\b \x03(\tR\x06models\x12 \n" +
+	"\vplaceholder\x18\t \x01(\tR\vplaceholder\x12\x1a\n" +
+	"\brequired\x18\n" +
+	" \x01(\bR\brequired\x12?\n" +
+	"\tshow_when\x18\v \x01(\v2\".dieter.v1.ProviderOptionConditionR\bshowWhen\x12\x1a\n" +
+	"\badvanced\x18\f \x01(\bR\badvanced\"I\n" +
+	"\x17ProviderOptionCondition\x12\x16\n" +
+	"\x06option\x18\x01 \x01(\tR\x06option\x12\x16\n" +
+	"\x06values\x18\x02 \x03(\tR\x06values\"b\n" +
 	"\x14ProviderOptionChoice\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\tR\x05value\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"9\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"9\n" +
 	"\x11HarnessCapability\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05level\x18\x02 \x01(\tR\x05level\"\xef\x01\n" +
@@ -1327,68 +1484,70 @@ func file_dieter_v1_settings_proto_rawDescGZIP() []byte {
 	return file_dieter_v1_settings_proto_rawDescData
 }
 
-var file_dieter_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_dieter_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_dieter_v1_settings_proto_goTypes = []any{
 	(*HarnessCatalog)(nil),                 // 0: dieter.v1.HarnessCatalog
 	(*Harness)(nil),                        // 1: dieter.v1.Harness
 	(*HarnessAccountModels)(nil),           // 2: dieter.v1.HarnessAccountModels
 	(*ProviderOption)(nil),                 // 3: dieter.v1.ProviderOption
-	(*ProviderOptionChoice)(nil),           // 4: dieter.v1.ProviderOptionChoice
-	(*HarnessCapability)(nil),              // 5: dieter.v1.HarnessCapability
-	(*HarnessModel)(nil),                   // 6: dieter.v1.HarnessModel
-	(*EffortConfig)(nil),                   // 7: dieter.v1.EffortConfig
-	(*Settings)(nil),                       // 8: dieter.v1.Settings
-	(*SettingsOptions)(nil),                // 9: dieter.v1.SettingsOptions
-	(*UpdateSettingsRequest)(nil),          // 10: dieter.v1.UpdateSettingsRequest
-	(*PromptSettings)(nil),                 // 11: dieter.v1.PromptSettings
-	(*UpdatePromptSettingsRequest)(nil),    // 12: dieter.v1.UpdatePromptSettingsRequest
-	(*SetScopedPromptTemplateRequest)(nil), // 13: dieter.v1.SetScopedPromptTemplateRequest
-	(*PreviewPromptRequest)(nil),           // 14: dieter.v1.PreviewPromptRequest
-	(*PromptPreview)(nil),                  // 15: dieter.v1.PromptPreview
-	(*EffortOption)(nil),                   // 16: dieter.v1.EffortOption
-	(*Project)(nil),                        // 17: dieter.v1.Project
-	(*Board)(nil),                          // 18: dieter.v1.Board
-	(*Label)(nil),                          // 19: dieter.v1.Label
-	(*emptypb.Empty)(nil),                  // 20: google.protobuf.Empty
+	(*ProviderOptionCondition)(nil),        // 4: dieter.v1.ProviderOptionCondition
+	(*ProviderOptionChoice)(nil),           // 5: dieter.v1.ProviderOptionChoice
+	(*HarnessCapability)(nil),              // 6: dieter.v1.HarnessCapability
+	(*HarnessModel)(nil),                   // 7: dieter.v1.HarnessModel
+	(*EffortConfig)(nil),                   // 8: dieter.v1.EffortConfig
+	(*Settings)(nil),                       // 9: dieter.v1.Settings
+	(*SettingsOptions)(nil),                // 10: dieter.v1.SettingsOptions
+	(*UpdateSettingsRequest)(nil),          // 11: dieter.v1.UpdateSettingsRequest
+	(*PromptSettings)(nil),                 // 12: dieter.v1.PromptSettings
+	(*UpdatePromptSettingsRequest)(nil),    // 13: dieter.v1.UpdatePromptSettingsRequest
+	(*SetScopedPromptTemplateRequest)(nil), // 14: dieter.v1.SetScopedPromptTemplateRequest
+	(*PreviewPromptRequest)(nil),           // 15: dieter.v1.PreviewPromptRequest
+	(*PromptPreview)(nil),                  // 16: dieter.v1.PromptPreview
+	(*EffortOption)(nil),                   // 17: dieter.v1.EffortOption
+	(*Project)(nil),                        // 18: dieter.v1.Project
+	(*Board)(nil),                          // 19: dieter.v1.Board
+	(*Label)(nil),                          // 20: dieter.v1.Label
+	(*emptypb.Empty)(nil),                  // 21: google.protobuf.Empty
 }
 var file_dieter_v1_settings_proto_depIdxs = []int32{
 	1,  // 0: dieter.v1.HarnessCatalog.harnesses:type_name -> dieter.v1.Harness
-	6,  // 1: dieter.v1.Harness.models:type_name -> dieter.v1.HarnessModel
-	7,  // 2: dieter.v1.Harness.effort:type_name -> dieter.v1.EffortConfig
-	5,  // 3: dieter.v1.Harness.capabilities:type_name -> dieter.v1.HarnessCapability
+	7,  // 1: dieter.v1.Harness.models:type_name -> dieter.v1.HarnessModel
+	8,  // 2: dieter.v1.Harness.effort:type_name -> dieter.v1.EffortConfig
+	6,  // 3: dieter.v1.Harness.capabilities:type_name -> dieter.v1.HarnessCapability
 	3,  // 4: dieter.v1.Harness.options:type_name -> dieter.v1.ProviderOption
 	2,  // 5: dieter.v1.Harness.account_models:type_name -> dieter.v1.HarnessAccountModels
-	6,  // 6: dieter.v1.HarnessAccountModels.models:type_name -> dieter.v1.HarnessModel
-	4,  // 7: dieter.v1.ProviderOption.choices:type_name -> dieter.v1.ProviderOptionChoice
-	16, // 8: dieter.v1.EffortConfig.options:type_name -> dieter.v1.EffortOption
-	17, // 9: dieter.v1.SettingsOptions.projects:type_name -> dieter.v1.Project
-	18, // 10: dieter.v1.SettingsOptions.boards:type_name -> dieter.v1.Board
-	0,  // 11: dieter.v1.SettingsOptions.agents:type_name -> dieter.v1.HarnessCatalog
-	8,  // 12: dieter.v1.UpdateSettingsRequest.settings:type_name -> dieter.v1.Settings
-	19, // 13: dieter.v1.PromptPreview.applied_labels:type_name -> dieter.v1.Label
-	20, // 14: dieter.v1.SettingsService.GetHarnesses:input_type -> google.protobuf.Empty
-	20, // 15: dieter.v1.SettingsService.GetSettings:input_type -> google.protobuf.Empty
-	20, // 16: dieter.v1.SettingsService.GetSettingsOptions:input_type -> google.protobuf.Empty
-	10, // 17: dieter.v1.SettingsService.UpdateSettings:input_type -> dieter.v1.UpdateSettingsRequest
-	20, // 18: dieter.v1.SettingsService.GetPromptSettings:input_type -> google.protobuf.Empty
-	12, // 19: dieter.v1.SettingsService.UpdatePromptSettings:input_type -> dieter.v1.UpdatePromptSettingsRequest
-	13, // 20: dieter.v1.SettingsService.SetProjectPromptTemplate:input_type -> dieter.v1.SetScopedPromptTemplateRequest
-	13, // 21: dieter.v1.SettingsService.SetBoardPromptTemplate:input_type -> dieter.v1.SetScopedPromptTemplateRequest
-	14, // 22: dieter.v1.SettingsService.PreviewPrompt:input_type -> dieter.v1.PreviewPromptRequest
-	0,  // 23: dieter.v1.SettingsService.GetHarnesses:output_type -> dieter.v1.HarnessCatalog
-	8,  // 24: dieter.v1.SettingsService.GetSettings:output_type -> dieter.v1.Settings
-	9,  // 25: dieter.v1.SettingsService.GetSettingsOptions:output_type -> dieter.v1.SettingsOptions
-	8,  // 26: dieter.v1.SettingsService.UpdateSettings:output_type -> dieter.v1.Settings
-	11, // 27: dieter.v1.SettingsService.GetPromptSettings:output_type -> dieter.v1.PromptSettings
-	11, // 28: dieter.v1.SettingsService.UpdatePromptSettings:output_type -> dieter.v1.PromptSettings
-	17, // 29: dieter.v1.SettingsService.SetProjectPromptTemplate:output_type -> dieter.v1.Project
-	18, // 30: dieter.v1.SettingsService.SetBoardPromptTemplate:output_type -> dieter.v1.Board
-	15, // 31: dieter.v1.SettingsService.PreviewPrompt:output_type -> dieter.v1.PromptPreview
-	23, // [23:32] is the sub-list for method output_type
-	14, // [14:23] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	7,  // 6: dieter.v1.HarnessAccountModels.models:type_name -> dieter.v1.HarnessModel
+	5,  // 7: dieter.v1.ProviderOption.choices:type_name -> dieter.v1.ProviderOptionChoice
+	4,  // 8: dieter.v1.ProviderOption.show_when:type_name -> dieter.v1.ProviderOptionCondition
+	17, // 9: dieter.v1.EffortConfig.options:type_name -> dieter.v1.EffortOption
+	18, // 10: dieter.v1.SettingsOptions.projects:type_name -> dieter.v1.Project
+	19, // 11: dieter.v1.SettingsOptions.boards:type_name -> dieter.v1.Board
+	0,  // 12: dieter.v1.SettingsOptions.agents:type_name -> dieter.v1.HarnessCatalog
+	9,  // 13: dieter.v1.UpdateSettingsRequest.settings:type_name -> dieter.v1.Settings
+	20, // 14: dieter.v1.PromptPreview.applied_labels:type_name -> dieter.v1.Label
+	21, // 15: dieter.v1.SettingsService.GetHarnesses:input_type -> google.protobuf.Empty
+	21, // 16: dieter.v1.SettingsService.GetSettings:input_type -> google.protobuf.Empty
+	21, // 17: dieter.v1.SettingsService.GetSettingsOptions:input_type -> google.protobuf.Empty
+	11, // 18: dieter.v1.SettingsService.UpdateSettings:input_type -> dieter.v1.UpdateSettingsRequest
+	21, // 19: dieter.v1.SettingsService.GetPromptSettings:input_type -> google.protobuf.Empty
+	13, // 20: dieter.v1.SettingsService.UpdatePromptSettings:input_type -> dieter.v1.UpdatePromptSettingsRequest
+	14, // 21: dieter.v1.SettingsService.SetProjectPromptTemplate:input_type -> dieter.v1.SetScopedPromptTemplateRequest
+	14, // 22: dieter.v1.SettingsService.SetBoardPromptTemplate:input_type -> dieter.v1.SetScopedPromptTemplateRequest
+	15, // 23: dieter.v1.SettingsService.PreviewPrompt:input_type -> dieter.v1.PreviewPromptRequest
+	0,  // 24: dieter.v1.SettingsService.GetHarnesses:output_type -> dieter.v1.HarnessCatalog
+	9,  // 25: dieter.v1.SettingsService.GetSettings:output_type -> dieter.v1.Settings
+	10, // 26: dieter.v1.SettingsService.GetSettingsOptions:output_type -> dieter.v1.SettingsOptions
+	9,  // 27: dieter.v1.SettingsService.UpdateSettings:output_type -> dieter.v1.Settings
+	12, // 28: dieter.v1.SettingsService.GetPromptSettings:output_type -> dieter.v1.PromptSettings
+	12, // 29: dieter.v1.SettingsService.UpdatePromptSettings:output_type -> dieter.v1.PromptSettings
+	18, // 30: dieter.v1.SettingsService.SetProjectPromptTemplate:output_type -> dieter.v1.Project
+	19, // 31: dieter.v1.SettingsService.SetBoardPromptTemplate:output_type -> dieter.v1.Board
+	16, // 32: dieter.v1.SettingsService.PreviewPrompt:output_type -> dieter.v1.PromptPreview
+	24, // [24:33] is the sub-list for method output_type
+	15, // [15:24] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_dieter_v1_settings_proto_init() }
@@ -1403,7 +1562,7 @@ func file_dieter_v1_settings_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dieter_v1_settings_proto_rawDesc), len(file_dieter_v1_settings_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -236,16 +236,43 @@ for OMP itself; it works only inside the turn and only on its own machine.
 ## Strix
 
 [Strix](https://github.com/usestrix/strix) is an open-source autonomous
-pentesting agent. A Strix conversation scans its card's worktree, plus any
-targets you add, with a team of agents that use offensive tooling in a Docker
-sandbox and validate each finding with a proof of concept. Only test systems
-you own or are authorized to test.
+pentesting agent. A team of agents uses offensive tooling in a Docker sandbox
+and validates each finding with a proof of concept. Only test systems you own
+or are authorized to test.
+
+**Starting a scan.** Pick **Strix** as the agent in the new task form. The form
+asks what to test, and the message is optional:
+
+- **What to test**: **Code** reads the card's worktree (white box). **Running
+  app** attacks an app from the outside only, without the code (black box).
+  **Code and running app** reads the code and confirms findings against the
+  running app.
+- **App address** (for the running app): one or more URLs, domains or IP
+  addresses, for example `http://localhost:3000` or
+  `https://staging.example.com`. Strix may change the app's data or crash it,
+  so use a test copy.
+- **Code to check** (for code): the whole project, or only the commits on the
+  worktree branch since it left its base branch.
+- **Depth**: Quick takes about 10 to 50 minutes, depending on the app and the
+  model. Standard and Deep take longer, Deep up to several hours.
+- **More options**: the vault item with the credentials and the budget.
+
+The message, if you write one, tells Strix what to focus on, for example "the
+checkout flow" or "log in as alice / secret first". Without one, the card is
+named after the choices, e.g. "Strix: Code and running app ·
+http://localhost:3000". A Strix card always gets its own worktree, because
+Strix's agents may edit the files they test.
 
 **Requirements on the execution machine**
 
 - A running Docker engine (Docker Desktop, OrbStack or Colima on macOS). Dieter
-  uses `DOCKER_HOST`, otherwise the current Docker context. The first scan pulls
-  the ~1.5 GB sandbox image.
+  uses `DOCKER_HOST`, otherwise the current Docker context. The form warns when
+  Docker isn't reachable. The first scan pulls the sandbox image (several GB).
+- Docker must be able to mount the worktree. Docker Desktop shares `/Users` and
+  Colima shares your home folder by default; for a project elsewhere, for
+  example on an external disk, share that folder (Docker Desktop: Settings ›
+  Resources › File sharing; Colima: `mounts` in `colima.yaml`). A scan that
+  cannot mount it fails with this hint.
 - A vault item with the model credentials, named `strix` unless you set the
   **Credentials** option. Its password is the model API key, its first URL is an
   optional OpenAI-compatible API base, and `KEY=VALUE` lines in its notes may set
@@ -254,37 +281,40 @@ you own or are authorized to test.
   `STRIX_LLM_*_COST_PER_MTOK` prices, and keys for Strix's web search
   (`PERPLEXITY_API_KEY` or `EXA_API_KEY`, with `STRIX_WEB_SEARCH_PROVIDER`) and
   Postman targets (`POSTMAN_API_KEY`). The keys reach only the Strix process.
-- A worktree workspace: Strix's agents can edit the files they test.
+
+The **Set in credentials** model uses the item's `STRIX_LLM`, which suits a
+self-hosted OpenAI-compatible endpoint (`STRIX_LLM=openai/MODEL` with the
+endpoint as the item's URL and `STRIX_API_TYPE=chat_completions`).
+
+**Apps on the execution machine.** An address on `localhost` means the
+execution machine. Strix reaches it from its sandbox through
+`host.docker.internal`; on Linux, where that address is the Docker bridge,
+Dieter forwards the named localhost ports from the bridge for the scan.
+
+**From the CLI** (`--provider-option` sets the same options):
 
 ```sh
 printf '%s' "$API_KEY" | dieter vault add --name strix --password-file -
 dieter card create --project PROJECT --board BOARD --workspace worktree \
-  --provider strix --model openrouter/z-ai/glm-5.3 \
-  --provider-option max_budget_usd=5 --title "Security review" \
-  --prompt "White-box review; focus on injection and access control" --lane running
+  --provider strix --provider-option test=both \
+  --provider-option targets=http://localhost:3000 \
+  --title "Security review" --prompt "Focus on access control" --lane running
 ```
 
-The **From the vault item** model uses the item's `STRIX_LLM`, which suits a
-self-hosted OpenAI-compatible endpoint (`STRIX_LLM=openai/MODEL` with the
-endpoint as the item's URL and `STRIX_API_TYPE=chat_completions`).
+| Option           | Values                                                                      | Changes after the first message |
+| ---------------- | --------------------------------------------------------------------------- | ------------------------------- |
+| `test`           | `code` (default), `app` or `both`                                           | no                              |
+| `targets`        | app addresses, separated by spaces or commas; required for `app` and `both` | no                              |
+| `scope`          | `full` (default) or `changes`; for `code` and `both`                        | no                              |
+| `scan_mode`      | `quick` (default), `standard`, `deep`                                       | no                              |
+| `max_budget_usd` | model spend at which Strix stops (default 10)                               | yes                             |
+| `credentials`    | vault item name (default `strix`)                                           | yes                             |
 
-**Options** (shown in every app's agent settings; `--provider-option` in the
-CLI):
-
-| Option           | Values                                        | Changes after the first message |
-| ---------------- | --------------------------------------------- | ------------------------------- |
-| `scan_mode`      | `quick` (default), `standard`, `deep`         | no                              |
-| `scope`          | `full` (default) or `changes`                 | no                              |
-| `targets`        | extra URLs, domains or an OpenAPI file        | no                              |
-| `max_budget_usd` | model spend at which Strix stops (default 10) | yes                             |
-| `credentials`    | vault item name (default `strix`)             | yes                             |
-
-A follow-up continues the same Strix run, which keeps its scan mode, scope and
-targets; start a new card for a different scan. **Changes only** tests the
-worktree branch's commits since it left its base branch (Strix's diff scope).
-Model and reasoning can change between messages. Strix counts spend from
-LiteLLM prices; for a free or unknown model, set prices in the item's notes so
-the budget still bounds the scan.
+A follow-up continues the same Strix run, which keeps what it tests, its
+address, scope and depth; start a new card for a different scan. Model and
+reasoning can change between messages. Strix counts spend from LiteLLM prices;
+for a free or unknown model, set prices in the item's notes so the budget still
+bounds the scan.
 
 Files attached to a message are placed in Strix's sandbox workspace and named
 in that turn's instruction, for example an OpenAPI file or a wordlist. MCP
@@ -300,7 +330,8 @@ stay in the run directory named at the end, under `DIETER_HOME/runtime`.
 **Follow-ups and stopping.** A new message continues the same Strix run with
 that message as its instruction, for example to dig into a finding. Stopping
 the turn interrupts Strix, which removes its sandbox; the next message resumes
-the run. A budget stop is not a failure: send a message to continue past it.
+the run. Retrying a scan that failed before it started (Docker, credentials)
+starts it over. A budget stop is not a failure: send a message to continue past it.
 
 **Automation.** Coding agents can create a running Strix card or chat, start a
 draft, move it to Running, and send follow-ups through the same CLI operations.

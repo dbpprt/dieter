@@ -41,6 +41,20 @@ message Harness {
   // yet use `models`, which also stays what older clients read. Empty for
   // harnesses without accounts.
   repeated HarnessAccountModels account_models = 8;
+  // The first message may be empty: the agent knows its job from its
+  // options (Strix scans what its options name). Creation forms then accept
+  // a task without a prompt.
+  bool prompt_optional = 9;
+  // The new-task prompt field's placeholder, e.g. "Anything to focus on?";
+  // empty for the app's own.
+  string prompt_placeholder = 10;
+  // "worktree" when the agent only runs in a new isolated worktree; empty
+  // when it runs in either workspace mode.
+  string workspace = 11;
+  // Why the agent cannot run on this machine right now, e.g. "Docker isn't
+  // running on this machine. Strix needs it for its sandbox."; empty when it
+  // can. Forms show it; a task saved for later is still allowed.
+  string notice = 12;
 }
 
 // One provider account's models on one machine.
@@ -67,11 +81,30 @@ message ProviderOption {
   repeated ProviderOptionChoice choices = 6;
   bool mutable = 7;
   repeated string models = 8;
+  // Shown inside an empty text field, e.g. "https://staging.example.com".
+  string placeholder = 9;
+  // A task cannot start while the option is shown and empty.
+  bool required = 10;
+  // The option applies only while another option has one of these values;
+  // forms hide it otherwise and the daemon drops its value.
+  ProviderOptionCondition show_when = 11;
+  // Forms fold the option under "More options".
+  bool advanced = 12;
+}
+
+message ProviderOptionCondition {
+  // Another option's ID.
+  string option = 1;
+  repeated string values = 2;
 }
 
 message ProviderOptionChoice {
   string value = 1;
   string name = 2;
+  // One line under the choice's name, e.g. "Reads the checkout. No server
+  // needed."; forms that show descriptions list the choices instead of a
+  // menu.
+  string description = 3;
 }
 
 message HarnessCapability {

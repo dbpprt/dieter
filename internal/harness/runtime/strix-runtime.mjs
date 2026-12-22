@@ -18,13 +18,14 @@
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
+import { connect, createServer } from "node:net";
+import { homedir, networkInterfaces, platform } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-// The sandbox image Strix 1.7.1 expects, pinned by its multi-arch index digest.
+// The sandbox image Strix 1.8.1 expects, pinned by its multi-arch index digest.
 export const strixSandboxImage =
-  "ghcr.io/usestrix/strix-sandbox:1.4.1@sha256:c8e70302ba4a69b678b4001c909b134d8d0b84625d7b23feed59ece02672c1d2";
+  "ghcr.io/usestrix/strix-sandbox:1.4.2@sha256:3f1bf575830745935d8102aadcf70de66e4c3df174ecc375c715c51bf81ca719";
 
 const terminalRunStatuses = new Set(["completed", "stopped", "failed", "interrupted"]);
 const pollIntervalMs = 500;
@@ -454,7 +455,12 @@ export function createStrixProjection({ runsRoot, emit, collector, cursor = {} }
       const severity = String(finding.severity || "unknown").toLowerCase();
       counts[severity] = (counts[severity] || 0) + 1;
     }
+    const rank = (severity) => {
+      const index = ["critical", "high", "medium", "low", "info"].indexOf(severity);
+      return index < 0 ? 5 : index;
+    };
     const severityText = Object.entries(counts)
+      .sort(([a], [b]) => rank(a) - rank(b))
       .map(([severity, count]) => `${count} ${severity}`)
       .join(", ");
     const lines = [
@@ -515,10 +521,14 @@ export function strixArgs({
     // A resumed run keeps its targets, scan mode and scope.
     args.push("--resume", runName);
   } else {
-    args.push("--target", request.projectPath);
-    for (const target of strixTargets(options.targets)) args.push("--target", target);
+    // "What to test": the checkout (code), an app's address (app), or both.
+    const test = options.test || "code";
+    if (test !== "app") args.push("--target", request.projectPath);
+    if (test !== "code") {
+      for (const target of strixTargets(options.targets)) args.push("--target", target);
+    }
     args.push("--scan-mode", options.scan_mode || "quick");
-    if (options.scope === "changes") {
+    if (test !== "app" && options.scope === "changes") {
       args.push("--scope-mode", "diff");
       if (request.diffBase) args.push("--diff-base", request.diffBase);
     } else {
@@ -531,6 +541,72 @@ export function strixArgs({
   const budget = Number(options.max_budget_usd);
   if (Number.isFinite(budget) && budget > 0) args.push("--max-budget", String(budget));
   return args;
+}
+
+const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
+
+// The ports of the targets on this machine's loopback: Strix reaches them
+// through host.docker.internal.
+export function loopbackPorts(targets) {
+  const ports = new Set();
+  for (const target of targets) {
+    let url;
+    try {
+      url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : `http://${target}`);
+    } catch {
+      continue;
+    }
+    if (!loopbackHosts.has(url.hostname)) continue;
+    const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
+    if (Number.isInteger(port) && port > 0) ports.add(port);
+  }
+  return [...ports];
+}
+
+// On Linux, host.docker.internal is the docker0 bridge address, where an app
+// bound to 127.0.0.1 does not listen (Docker Desktop and Colima forward it
+// themselves). For the scan, forward each loopback target's port from the
+// bridge to loopback; a port the app already serves there (0.0.0.0) is left
+// alone. Returns the forwarded ports and a close function.
+export async function forwardLoopbackTargets(
+  targets,
+  { system = platform(), interfaces = networkInterfaces(), host = "127.0.0.1" } = {},
+) {
+  const servers = [];
+  const sockets = new Set();
+  const bridge = (interfaces.docker0 || []).find(
+    (address) => address.family === "IPv4" || address.family === 4,
+  )?.address;
+  if (system === "linux" && bridge) {
+    for (const port of loopbackPorts(targets)) {
+      const server = createServer((socket) => {
+        const upstream = connect(port, host);
+        for (const end of [socket, upstream]) {
+          sockets.add(end);
+          end.once("close", () => sockets.delete(end));
+        }
+        socket.pipe(upstream).pipe(socket);
+        socket.on("error", () => upstream.destroy());
+        upstream.on("error", () => socket.destroy());
+      });
+      const listening = await new Promise((resolve) => {
+        server.once("error", () => resolve(false));
+        server.listen(port, bridge, () => resolve(true));
+      });
+      if (listening) servers.push({ server, port });
+    }
+  }
+  return {
+    bridge,
+    ports: servers.map((entry) => entry.port),
+    // A server closes only after its last connection: drop the open ones, so
+    // a sandbox that is still up cannot hold the turn.
+    close: () => {
+      const closed = servers.map(({ server }) => new Promise((done) => server.close(done)));
+      for (const socket of sockets) socket.destroy();
+      return Promise.all(closed);
+    },
+  };
 }
 
 // Files attached to the message become files in Strix's sandbox workspace.
@@ -572,13 +648,41 @@ export function strixEnvironment({ env = process.env, request, stateDir }) {
   return child;
 }
 
+// Strix mounts the checkout into its sandbox. Docker Desktop and Colima can
+// only mount folders they share from the Mac, and say so in API errors that
+// end in a long traceback; name the folder and the fix instead.
+export function strixDockerShareError(output) {
+  const text = String(output || "");
+  const path =
+    /bind source path does not exist: ([^\s"')]+)/.exec(text)?.[1] ||
+    /mounts denied:[\s\S]*?The path ([^\s"')]+) is not shared/.exec(text)?.[1];
+  if (!path) return "";
+  return (
+    `Docker cannot see ${path}, which Strix mounts into its sandbox. ` +
+    "Share that folder with Docker (Docker Desktop: Settings › Resources › File sharing; " +
+    "Colima: mounts in colima.yaml), then retry."
+  );
+}
+
 // The text of Strix's last console panel, without box-drawing characters.
 export function strixConsoleError(output) {
+  const shared = strixDockerShareError(output);
+  if (shared) return shared;
   const lines = String(output || "")
     .replace(/\x1b\[[0-9;]*[A-Za-z]/g, "")
     .split("\n")
     .map((line) => line.replace(/[│╭╮╰╯─━┃┏┓┗┛]/g, "").trim())
-    .filter(Boolean);
+    // The panel's title names Strix, which the message already does.
+    .filter((line) => line && line !== "STRIX");
+  // A usage error prints the whole usage text first; the reason is last.
+  const usage = lines.findIndex((line) => line.startsWith("strix: error:"));
+  if (usage >= 0) {
+    const reason = lines
+      .slice(usage)
+      .join(" ")
+      .replace(/^strix: error:\s*/, "");
+    return bounded(reason, 2_000);
+  }
   return bounded(lines.slice(-12).join("\n"), 2_000);
 }
 
@@ -601,8 +705,13 @@ export async function runStrixTurn({ request, send, collector, executable, env =
   await writeFile(configPath, '{"env": {}}\n', { mode: 0o600 });
 
   const cursor = sessionCursor(request.session);
-  const runName =
-    cursor.runName && findRunDir(runsRoot, cursor.runName) ? cursor.runName : undefined;
+  let runName = cursor.runName && findRunDir(runsRoot, cursor.runName) ? cursor.runName : undefined;
+  // A run that failed before its first agent snapshot (Docker, the model's
+  // credentials) has nothing to resume, and Strix refuses it: start over.
+  if (runName && !existsSync(join(runsRoot, runName, ".state", "agents.json"))) {
+    await rm(join(runsRoot, runName), { recursive: true, force: true });
+    runName = undefined;
+  }
   const workspaceFiles = request.continue ? [] : await strixWorkspaceFiles(request, stateDir);
   let prompt = request.continue ? "" : String(request.prompt || "").trim();
   if (workspaceFiles.length) {
@@ -643,6 +752,10 @@ export async function runStrixTurn({ request, send, collector, executable, env =
     workspaceFiles,
     mcpConfig: existsSync(operatorMCP) ? operatorMCP : undefined,
   });
+  // Every turn, resumed ones too, may reach the app's address.
+  const forwarding = await forwardLoopbackTargets(
+    (options.test || "code") === "code" ? [] : strixTargets(options.targets),
+  );
   // Strix stays in the worker's process group, so the daemon's cancel
   // (SIGINT to the group) reaches it directly.
   const child = spawn(executable, args, {
@@ -660,7 +773,7 @@ export async function runStrixTurn({ request, send, collector, executable, env =
       emit({
         type: "text-delta",
         id: "strix-pull",
-        delta: "Downloading the Strix sandbox image (first run on this machine, about 1.5 GB)…",
+        delta: "Downloading the Strix sandbox image (first scan on this machine; several GB)…",
       });
       emit({ type: "text-end", id: "strix-pull" });
     }
@@ -701,6 +814,7 @@ export async function runStrixTurn({ request, send, collector, executable, env =
   } finally {
     clearInterval(timer);
     for (const [signal, listener] of listeners) process.removeListener(signal, listener);
+    await forwarding.close();
     await rm(configPath, { force: true });
     await rm(instructionPath, { force: true });
   }

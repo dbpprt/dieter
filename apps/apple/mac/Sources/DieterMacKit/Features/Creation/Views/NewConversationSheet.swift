@@ -92,11 +92,18 @@ struct NewConversationSheet: View {
                     .accessibilityIdentifier("new-card.lane")
                     .e2eTarget("new-card.lane")
                     LabeledContent("Workspace") {
-                        Picker("Workspace", selection: $workspaceDraft.mode) {
+                        // An agent that only runs in a new worktree (Strix) fixes the mode.
+                        Picker(
+                            "Workspace",
+                            selection: Binding(
+                                get: { preview.workspaceLocked ? .worktree : workspaceDraft.mode },
+                                set: { workspaceDraft.mode = $0 })
+                        ) {
                             Text("New worktree").tag(ConversationWorkspaceMode.worktree)
                             Text("Project folder").tag(ConversationWorkspaceMode.project)
                         }
                         .labelsHidden()
+                        .disabled(preview.workspaceLocked)
                         .accessibilityIdentifier("new-card.workspace-mode")
                         Button("Options…") { workspacePickerPresented = true }
                             .buttonStyle(DieterBarButtonStyle(size: 26))
@@ -289,10 +296,14 @@ struct NewConversationSheet: View {
             .dieterInset(radius: 6)
             .overlay(alignment: .topLeading) {
                 if form.intent.prompt.isEmpty {
-                    Text("Describe the outcome, context, and anything the agent should know…")
-                        .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 11).padding(.vertical, 8)
-                        .allowsHitTesting(false)
+                    Text(
+                        preview.promptPlaceholder.isEmpty
+                            ? "Describe the outcome, context, and anything the agent should know…"
+                            : preview.promptPlaceholder
+                    )
+                    .foregroundStyle(.tertiary)
+                    .padding(.horizontal, 11).padding(.vertical, 8)
+                    .allowsHitTesting(false)
                 }
             }
             .overlay {

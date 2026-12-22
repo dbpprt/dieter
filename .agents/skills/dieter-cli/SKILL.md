@@ -437,18 +437,22 @@ dieter card create --project <project-id> --board <board-id> --workspace worktre
 dieter card send --provider-option advisor_model=off --message "Continue." <card-id>
 ```
 
-The `strix` provider runs a security scan against the card's worktree and listed
-targets. Agent turns may create a running Strix card (`--lane running`,
+The `strix` provider runs a security scan of the card's worktree, a running app,
+or both. Agent turns may create a running Strix card (`--lane running`,
 `--workspace worktree`), start a draft, move it to Running or send follow-ups.
+The prompt is optional: without one the card is titled from the options.
 The execution host needs Docker and the credentials vault item; general vault
 access on the initiating or scan conversation is not required for these model
 credentials. A direct `channel post --to CARD --wake` may start an idle scan
 within the normal wake budget. It retains peer attribution; a failed admission
 leaves the messages pending. Headless Strix has no live steering: messages to a
 running scan stay pending until another explicit wake or inbox read.
-Its options are `scan_mode` (quick, standard, deep), `scope` (full, changes) and
-`targets`, fixed by the first message, plus `max_budget_usd` and `credentials`
-(vault item, default `strix`), which may change per message.
+Its options are `test` (code, app, both; default code), `targets` (the app's
+addresses, required for app and both; `localhost` means the execution machine),
+`scope` (full, changes; for code and both) and `scan_mode` (quick, standard,
+deep), fixed by the first message, plus `max_budget_usd` and `credentials`
+(vault item, default `strix`), which may change per message. Example:
+`--provider-option test=both --provider-option targets=http://localhost:3000`.
 
 To review committed changes on a coding card, create the scan with
 `--base-branch CODING_BRANCH`; the default new worktree does not inherit another

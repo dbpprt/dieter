@@ -519,14 +519,25 @@ func modelUserAttachmentParts(values []*dieterv1.MessagePart) ([]model.UIMessage
 func protoHarnessCatalog(values []harness.Adapter) *dieterv1.HarnessCatalog {
 	result := &dieterv1.HarnessCatalog{}
 	for _, value := range values {
-		item := &dieterv1.Harness{Id: value.ID, Name: value.Name, DefaultModel: value.DefaultModel}
+		item := &dieterv1.Harness{
+			Id: value.ID, Name: value.Name, DefaultModel: value.DefaultModel,
+			PromptOptional: value.PromptOptional, PromptPlaceholder: value.PromptPlaceholder,
+			Workspace: value.Workspace, Notice: value.Notice,
+		}
 		for _, capability := range value.Capabilities {
 			item.Capabilities = append(item.Capabilities, &dieterv1.HarnessCapability{Id: capability.ID, Level: capability.Level})
 		}
 		for _, option := range value.Options {
-			wireOption := &dieterv1.ProviderOption{Id: option.ID, Name: option.Name, Description: option.Description, Type: option.Type, DefaultValue: option.Default, Mutable: option.Mutable, Models: append([]string(nil), option.Models...)}
+			wireOption := &dieterv1.ProviderOption{
+				Id: option.ID, Name: option.Name, Description: option.Description, Type: option.Type,
+				DefaultValue: option.Default, Mutable: option.Mutable, Models: append([]string(nil), option.Models...),
+				Placeholder: option.Placeholder, Required: option.Required, Advanced: option.Advanced,
+			}
+			if option.ShowWhen != nil {
+				wireOption.ShowWhen = &dieterv1.ProviderOptionCondition{Option: option.ShowWhen.Option, Values: append([]string(nil), option.ShowWhen.Values...)}
+			}
 			for _, choice := range option.Choices {
-				wireOption.Choices = append(wireOption.Choices, &dieterv1.ProviderOptionChoice{Value: choice.Value, Name: choice.Name})
+				wireOption.Choices = append(wireOption.Choices, &dieterv1.ProviderOptionChoice{Value: choice.Value, Name: choice.Name, Description: choice.Description})
 			}
 			item.Options = append(item.Options, wireOption)
 		}

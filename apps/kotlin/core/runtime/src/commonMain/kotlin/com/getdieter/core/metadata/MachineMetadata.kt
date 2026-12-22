@@ -8,6 +8,7 @@ import com.getdieter.core.runtime.Failures
 import com.getdieter.core.session.MachineSessions
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -87,6 +88,13 @@ class MachineMetadataStore(
                 }
             }
         }
+    }
+
+    /** Reloads [daemonId]'s metadata unless it loaded within [age] or is loading now. */
+    fun refreshOlderThan(daemonId: String, age: Duration) {
+        if (loads[daemonId]?.isActive == true) return
+        val refreshed = mutableMachines.value[daemonId]?.refreshedAt
+        ensure(daemonId, refresh = refreshed == null || clock.now() - refreshed >= age)
     }
 
     fun forget() {

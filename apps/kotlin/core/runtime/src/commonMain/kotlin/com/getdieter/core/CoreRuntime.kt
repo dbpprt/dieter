@@ -743,7 +743,11 @@ class CoreRuntime(val platform: Platform, val config: RuntimeConfig) {
         val plan = Creation.plan(input, destinations)
         Creation.catalogMachine(plan.checkout, destinations.projectMachines[input.project.id])
             ?.takeIf { it in destinations.online }
-            ?.let { metadata.ensure(it) }
+            ?.let { machine ->
+                // A notice ("Docker isn't running") may be stale: recheck while the form shows it.
+                if (plan.controls.harness?.notice.isNullOrEmpty()) metadata.ensure(machine)
+                else metadata.refreshOlderThan(machine, Creation.NOTICE_RECHECK)
+            }
         plan
     }
 
@@ -775,7 +779,11 @@ class CoreRuntime(val platform: Platform, val config: RuntimeConfig) {
             )
         }
         // Oh My Pi names the accounts the daemons would not fall back to.
-        val request = Creation.request(plan.input.copy(selection = plan.controls.settledSelection))
+        val request =
+            Creation.request(
+                plan.input.copy(selection = plan.controls.settledSelection),
+                plan.controls.harness,
+            )
         val card =
             if (captureId != null) submitCapture(captureId, request, input.chat)
             else outbox.createConversation(request, input.chat, submissionId)

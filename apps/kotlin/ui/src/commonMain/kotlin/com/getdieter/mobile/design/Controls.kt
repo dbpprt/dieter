@@ -516,6 +516,8 @@ internal fun PickerRow(
     glyph: Glyph? = null,
     details: Map<String, String> = emptyMap(),
     tag: String = "picker-${title.lowercase().replace(' ', '-')}",
+    /** A line under the title, e.g. what the setting does. */
+    subtitle: String? = null,
     onSelect: (String) -> Unit,
 ) {
     val menu = rememberMenuState()
@@ -574,8 +576,10 @@ internal fun PickerRow(
             title,
             Modifier.testTag(tag),
             position = position,
+            subtitle = subtitle,
             glyph = glyph,
             enabled = enabled && options.isNotEmpty(),
+            subtitleMaxLines = 4,
             onClick = {
                 if (!nativeMenu) choosing = true
                 else {

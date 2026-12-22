@@ -8,7 +8,36 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
-No unreleased changes.
+### Changed
+
+- Starting a Strix security scan no longer needs security jargon or a prompt.
+  The new-task form asks what to test: the code, a running app, or both. It
+  then shows only the fields that choice needs, such as the app's address, and
+  says what is missing before you can start. Credentials and the budget are
+  under **More options**, and the task is titled from your choices. The Mac,
+  Android and iPhone apps and `dieter card create` use the same options.
+- The Strix options changed: `test` (`code`, `app` or `both`) says what to
+  scan, and `targets` holds the running app's address instead of extra targets.
+  A task or schedule saved earlier with `targets` scans only the code until you
+  set `test` to `both`.
+- Updated Strix to 1.8.1 with sandbox image 1.4.2, a download of several GB on
+  the first scan.
+
+### Added
+
+- The new-task form says when Docker is not running on the machine Strix would
+  use, and clears the message once it is.
+- On Linux, Strix can scan an app that listens only on `localhost`. Dieter
+  forwards the ports you name to the scan's sandbox while the turn runs.
+
+### Fixed
+
+- Retrying a Strix scan that failed before it began starts a new scan instead
+  of failing again.
+- Strix failures show their reason, including a folder that Docker cannot
+  share, instead of "Strix failed: STRIX" or the command's usage text.
+- Typing quickly into an agent option on Android and iPhone no longer drops
+  characters.
 
 ## 0.7.476
 
