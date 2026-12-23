@@ -8,7 +8,13 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
-No unreleased changes.
+### Fixed
+
+- Deep Strix scans on a self-hosted model no longer fail with
+  `stream_first_event_timeout (120s)` when several agents share the model. A
+  credentials item with its own URL now gives the model up to 30 minutes to
+  start an answer instead of 2, and an hour to finish it instead of 10 minutes.
+  The item's notes can set other limits (`LLM_TIMEOUT` and `LLM_STREAM_*`).
 
 ## 0.7.477
 

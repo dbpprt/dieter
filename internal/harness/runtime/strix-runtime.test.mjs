@@ -473,6 +473,33 @@ test("Strix gets its credentials and Docker settings, never the turn token", () 
   assert.match(env.STRIX_IMAGE, /^ghcr\.io\/usestrix\/strix-sandbox:1\.4\.2@sha256:[0-9a-f]{64}$/);
 });
 
+test("an own model endpoint gets longer timeouts, which the notes can change", () => {
+  const timeouts = (env) =>
+    Object.fromEntries(
+      Object.entries(
+        strixEnvironment({ env, request: { model: "openai/local" }, stateDir: "/state/card" }),
+      ).filter(([name]) => name.endsWith("_TIMEOUT")),
+    );
+  const own = timeouts({ LLM_API_BASE: "https://gpu.example/v1" });
+  assert.deepEqual(own, {
+    LLM_PREFLIGHT_TIMEOUT: "300",
+    LLM_STREAM_FIRST_EVENT_TIMEOUT: "1800",
+    LLM_TIMEOUT: "1800",
+    LLM_STREAM_IDLE_TIMEOUT: "600",
+    LLM_STREAM_TOTAL_TIMEOUT: "3600",
+  });
+  assert.deepEqual(
+    timeouts({
+      LLM_API_BASE: "https://gpu.example/v1",
+      LLM_STREAM_FIRST_EVENT_TIMEOUT: "60",
+      LLM_STREAM_TOTAL_TIMEOUT: "0",
+    }),
+    { ...own, LLM_STREAM_FIRST_EVENT_TIMEOUT: "60", LLM_STREAM_TOTAL_TIMEOUT: "0" },
+  );
+  assert.deepEqual(timeouts({ LLM_API_KEY: "sk-cloud" }), {}, "a cloud model keeps Strix's limits");
+  assert.deepEqual(timeouts({ LLM_TIMEOUT: "900" }), { LLM_TIMEOUT: "900" });
+});
+
 test("attachments become files in Strix's workspace, named in the instruction", async (t) => {
   const { frames, run, state, invocation } = await turnFixture(t);
   const spec = Buffer.from("openapi: 3.1.0\n").toString("base64");

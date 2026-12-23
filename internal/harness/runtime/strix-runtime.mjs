@@ -68,6 +68,11 @@ const forwardedEnv = [
   "LLM_API_BASE",
   "LLM_EXTRA_HEADERS",
   "LLM_EXTRA_BODY",
+  "LLM_TIMEOUT",
+  "LLM_PREFLIGHT_TIMEOUT",
+  "LLM_STREAM_FIRST_EVENT_TIMEOUT",
+  "LLM_STREAM_IDLE_TIMEOUT",
+  "LLM_STREAM_TOTAL_TIMEOUT",
   // Optional integrations: web search for the agents' research, and Postman
   // collections as targets.
   "PERPLEXITY_API_KEY",
@@ -77,6 +82,21 @@ const forwardedEnv = [
   "STRIX_EXA_NUM_RESULTS",
   "POSTMAN_API_KEY",
 ];
+
+// Strix's own limits (120 s to the first token, 300 s per read, 600 s per
+// answer) suit cloud models. A self-hosted model shared by a scan's parallel
+// agents can need many minutes to read their long histories, and each timeout
+// throws that work away until the scan fails. An endpoint of the user's own
+// (LLM_API_BASE) gets these limits, in seconds, unless the notes set others.
+const ownEndpointTimeouts = {
+  // The first request may wait for the server to load the model.
+  LLM_PREFLIGHT_TIMEOUT: "300",
+  LLM_STREAM_FIRST_EVENT_TIMEOUT: "1800",
+  // Bounds each read, so also the wait for the first token.
+  LLM_TIMEOUT: "1800",
+  LLM_STREAM_IDLE_TIMEOUT: "600",
+  LLM_STREAM_TOTAL_TIMEOUT: "3600",
+};
 
 function readJSON(path) {
   try {
@@ -634,6 +654,9 @@ export function strixEnvironment({ env = process.env, request, stateDir }) {
   const child = {};
   for (const name of forwardedEnv) {
     if (env[name] != null && env[name] !== "") child[name] = env[name];
+  }
+  if (child.LLM_API_BASE) {
+    for (const [name, seconds] of Object.entries(ownEndpointTimeouts)) child[name] ??= seconds;
   }
   // HOME is private to the conversation; Docker contexts still resolve from
   // the operator's Docker configuration.
