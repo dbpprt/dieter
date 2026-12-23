@@ -109,6 +109,32 @@ function processAlive(pid) {
   }
 }
 
+async function lockOwnerDied(path) {
+  const owner = Number.parseInt(await readFile(path, "utf8").catch(() => ""), 10);
+  return Number.isInteger(owner) && owner > 0 && !processAlive(owner);
+}
+
+// Several waiters can find the same dead owner. Only one at a time may remove
+// its lock, after another look: a slower one would otherwise remove the lock
+// of the waiter that has already taken over.
+async function removeDeadLock(path, token) {
+  const guard = `${path}.takeover`;
+  try {
+    await writeFile(guard, token, { flag: "wx", mode: 0o600 });
+  } catch (error) {
+    if (error?.code !== "EEXIST") throw error;
+    if (await lockOwnerDied(guard)) await rm(guard, { force: true });
+    return false;
+  }
+  try {
+    if (!(await lockOwnerDied(path))) return false;
+    await rm(path, { force: true });
+    return true;
+  } finally {
+    await rm(guard, { force: true });
+  }
+}
+
 async function acquireBootstrapLock(directory, abortSignal) {
   await mkdir(directory, { recursive: true });
   const path = join(directory, ".bootstrap.lock");
@@ -125,12 +151,8 @@ async function acquireBootstrapLock(directory, abortSignal) {
     } catch (error) {
       if (error?.code !== "EEXIST") throw error;
     }
-    const owner = Number.parseInt(await readFile(path, "utf8").catch(() => ""), 10);
-    if (Number.isInteger(owner) && owner > 0 && !processAlive(owner)) {
-      // The owner died mid-install. The next install repairs its partial state.
-      await rm(path, { force: true });
-      continue;
-    }
+    // The owner died mid-install. The next install repairs its partial state.
+    if ((await lockOwnerDied(path)) && (await removeDeadLock(path, token))) continue;
     await new Promise((resolveDelay) => setTimeout(resolveDelay, delay));
   }
 }

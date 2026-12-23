@@ -192,7 +192,7 @@ func TestStrixTurnsFollowTheirSafetyRules(t *testing.T) {
 	const apiKey = "sk-strix-test-key-123"
 	if _, err := client.CreateVaultItem(ctx, &dieterv1.CreateVaultItemRequest{
 		Name: "strix", Urls: []string{"https://models.example/v1"}, Password: apiKey,
-		Notes: "STRIX_LLM=openai/glm-5.3-flash\nSTRIX_TELEMETRY=1\nPATH=/attacker\nLLM_EXTRA_HEADERS={\"X-Team\":\"red\"}\nEXA_API_KEY=exa-test-key-456",
+		Notes: "STRIX_LLM=openai/glm-5.3-flash\nSTRIX_TELEMETRY=1\nPATH=/attacker\nLLM_EXTRA_HEADERS={\"X-Team\":\"red\"}\nEXA_API_KEY=exa-test-key-456\nLLM_STREAM_FIRST_EVENT_TIMEOUT=2400",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -258,6 +258,8 @@ func TestStrixTurnsFollowTheirSafetyRules(t *testing.T) {
 		"STRIX_LLM":         "openai/glm-5.3-flash",
 		"LLM_EXTRA_HEADERS": `{"X-Team":"red"}`,
 		"EXA_API_KEY":       "exa-test-key-456",
+
+		"LLM_STREAM_FIRST_EVENT_TIMEOUT": "2400",
 	}
 	for key, value := range want {
 		if request.Environment[key] != value {

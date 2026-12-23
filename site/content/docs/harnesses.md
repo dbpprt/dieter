@@ -286,6 +286,19 @@ The **Set in credentials** model uses the item's `STRIX_LLM`, which suits a
 self-hosted OpenAI-compatible endpoint (`STRIX_LLM=openai/MODEL` with the
 endpoint as the item's URL and `STRIX_API_TYPE=chat_completions`).
 
+A scan runs several agents at once, and a self-hosted model may need minutes to
+read their long histories. When the item has a URL, Dieter therefore gives the
+model more time than Strix does by default. The item's notes can set other
+limits, in seconds:
+
+| Setting                          | Limits                                           | Dieter's default |
+| -------------------------------- | ------------------------------------------------ | ---------------- |
+| `LLM_STREAM_FIRST_EVENT_TIMEOUT` | the wait until an answer starts (0 for no limit) | 1800             |
+| `LLM_TIMEOUT`                    | each wait for data; keep it at least as long     | 1800             |
+| `LLM_STREAM_IDLE_TIMEOUT`        | a pause within an answer (0 for no limit)        | 600              |
+| `LLM_STREAM_TOTAL_TIMEOUT`       | a whole answer (0 for no limit)                  | 3600             |
+| `LLM_PREFLIGHT_TIMEOUT`          | the connection check, which may load the model   | 300              |
+
 **Apps on the execution machine.** An address on `localhost` means the
 execution machine. Strix reaches it from its sandbox through
 `host.docker.internal`; on Linux, where that address is the Docker bridge,

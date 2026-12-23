@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import fs, { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLocalSandboxProvider } from "./local-sandbox.mjs";
@@ -92,6 +93,59 @@ test("only trusts the bootstrap marker for the currently materialized recipe", a
     assert.equal(await session.readTextFile({ path: first }), null);
     assert.equal(await session.readTextFile({ path: second }), "");
   } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test("only one waiter takes over the lock of a dead installer", async (t) => {
+  const base = await mkdtemp(join(tmpdir(), "board-local-sandbox-"));
+  const deadPid = 2147483646;
+  try {
+    const projectPath = join(base, "project");
+    const directory = join(base, "state", ".harness-bootstrap", "codex");
+    const lock = join(directory, ".bootstrap.lock");
+    await Promise.all([mkdir(projectPath), mkdir(directory, { recursive: true })]);
+    const provider = await createLocalSandboxProvider({ root: join(base, "runtime"), projectPath });
+    const session = await provider.createSession();
+    const command = "mkdir installing || exit 9; sleep 0.4; rmdir installing";
+    const install = async (count) => {
+      const runs = Array.from({ length: count }, () =>
+        session.run({ command, workingDirectory: directory }),
+      );
+      return (await Promise.all(runs)).map((result) => result.exitCode);
+    };
+
+    // The unlucky order: both waiters see the dead owner before either removes
+    // its lock, and the second removal comes after the first waiter took over.
+    let sightings = 0;
+    let bothSaw;
+    const seen = new Promise((resolve) => (bothSaw = resolve));
+    const kill = process.kill.bind(process);
+    t.mock.method(process, "kill", (pid, signal) => {
+      if (pid === deadPid && ++sightings === 2) bothSaw();
+      return kill(pid, signal);
+    });
+    const remove = fs.rm;
+    let removals = 0;
+    t.mock.method(fs, "rm", async (path, options) => {
+      if (path === lock) {
+        if (++removals === 1) await seen;
+        else await new Promise((resolve) => setTimeout(resolve, 150));
+      }
+      return remove(path, options);
+    });
+    syncBuiltinESMExports();
+    await writeFile(lock, `${deadPid} stale\n`);
+    assert.deepEqual(await install(2), [0, 0]);
+
+    // A waiter that died during its takeover must not block later ones.
+    await writeFile(lock, `${deadPid} stale\n`);
+    await writeFile(`${lock}.takeover`, `${deadPid} stale\n`);
+    assert.deepEqual(await install(1), [0]);
+    assert.deepEqual(await readdir(directory), []);
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
     await rm(base, { recursive: true, force: true });
   }
 });
