@@ -8,6 +8,10 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
+No unreleased changes.
+
+## 0.7.478
+
 ### Fixed
 
 - Deep Strix scans on a self-hosted model no longer fail with
