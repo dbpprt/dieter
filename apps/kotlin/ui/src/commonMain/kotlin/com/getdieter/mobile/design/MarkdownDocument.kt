@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.getdieter.core.files.CodeLanguage
 import com.getdieter.core.files.SyntaxKind
 import com.getdieter.core.files.syntaxRanges
 import com.getdieter.core.presentation.Markdown
@@ -89,6 +90,8 @@ private data class MarkdownStyle(
     /** Changes whenever [MarkdownLinks.linkable] may answer differently. */
     val linkKey: Any?,
     val diagrams: Boolean,
+    /** A file wraps its source: only hard breaks end a line. Messages keep every line. */
+    val wrapped: Boolean,
 ) {
     val body: TextStyle
         get() = type.body.copy(color = text)
@@ -105,7 +108,11 @@ private data class MarkdownStyle(
 }
 
 @Composable
-private fun rememberMarkdownStyle(linkKey: Any?, diagrams: Boolean = false): MarkdownStyle {
+private fun rememberMarkdownStyle(
+    linkKey: Any?,
+    diagrams: Boolean = false,
+    wrapped: Boolean = false,
+): MarkdownStyle {
     val content = LocalContentColor.current
     val text = if (content == Color.Unspecified) palette.label else content
     val link =
@@ -113,7 +120,7 @@ private fun rememberMarkdownStyle(linkKey: Any?, diagrams: Boolean = false): Mar
         else palette.accent
     val colors = palette
     val styles = type
-    return remember(text, link, colors, styles, linkKey, diagrams) {
+    return remember(text, link, colors, styles, linkKey, diagrams, wrapped) {
         MarkdownStyle(
             text = text,
             secondary = colors.secondaryLabel,
@@ -126,6 +133,7 @@ private fun rememberMarkdownStyle(linkKey: Any?, diagrams: Boolean = false): Mar
             type = styles,
             linkKey = linkKey,
             diagrams = diagrams,
+            wrapped = wrapped,
         )
     }
 }
@@ -133,7 +141,7 @@ private fun rememberMarkdownStyle(linkKey: Any?, diagrams: Boolean = false): Mar
 /**
  * [blocks] as lazy items, one per top-level block, so a long body composes only what shows.
  * [linkKey] must change when [linkable] starts answering differently, e.g. once a workspace path is
- * known.
+ * known. [wrapped] joins lines the source only wrapped, as in a file.
  */
 internal fun LazyListScope.markdownDocument(
     blocks: List<MarkdownBlock>,
@@ -143,6 +151,7 @@ internal fun LazyListScope.markdownDocument(
     key: String = "markdown",
     horizontalPadding: Dp = ScreenMargin + 4.dp,
     diagrams: Boolean = false,
+    wrapped: Boolean = false,
 ) {
     itemsIndexed(
         blocks,
@@ -150,7 +159,7 @@ internal fun LazyListScope.markdownDocument(
         contentType = { _, block -> contentType(block) },
     ) { index, block ->
         val links = rememberMarkdownLinks(linkHandler, linkable)
-        val style = rememberMarkdownStyle(linkKey, diagrams)
+        val style = rememberMarkdownStyle(linkKey, diagrams, wrapped)
         Box(
             Modifier.fillMaxWidth()
                 .padding(horizontal = horizontalPadding)
@@ -283,7 +292,7 @@ private fun AnnotatedString.Builder.appendInlines(
             // Never loaded: the alt text (or the address) links to the image.
             is MarkdownInline.Image ->
                 link(inline.url, style, links) { append(inline.alt.ifBlank { inline.url }) }
-            is MarkdownInline.Break -> append('\n')
+            is MarkdownInline.Break -> append(if (inline.hard || !style.wrapped) '\n' else ' ')
         }
     }
 }
@@ -316,15 +325,7 @@ private fun AnnotatedString.Builder.link(
 private fun CodeView(block: MarkdownBlock.Code, style: MarkdownStyle) {
     val highlighted =
         remember(block, style) {
-            val language = Markdown.codeLanguage(block.language)
-            buildAnnotatedString {
-                append(block.text)
-                for (range in syntaxRanges(block.text, language)) {
-                    val end = minOf(range.end, block.text.length)
-                    if (range.start < end)
-                        addStyle(syntaxStyle(range.kind, style.dark), range.start, end)
-                }
-            }
+            highlightedCode(block.text, Markdown.codeLanguage(block.language), style.dark)
         }
     val shape = RoundedCornerShape(12.dp)
     Column(
@@ -348,6 +349,16 @@ private fun CodeView(block: MarkdownBlock.Code, style: MarkdownStyle) {
         )
     }
 }
+
+/** [text] with [language]'s syntax colors. */
+internal fun highlightedCode(text: String, language: CodeLanguage, dark: Boolean): AnnotatedString =
+    buildAnnotatedString {
+        append(text)
+        for (range in syntaxRanges(text, language)) {
+            val end = minOf(range.end, text.length)
+            if (range.start < end) addStyle(syntaxStyle(range.kind, dark), range.start, end)
+        }
+    }
 
 /** Xcode's default themes, so code reads the same in every Dieter client. */
 private fun syntaxStyle(kind: SyntaxKind, dark: Boolean): SpanStyle {

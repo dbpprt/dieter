@@ -63,6 +63,20 @@ internal suspend fun MobileStore.runDebugScript(script: String) {
                 conversation.selectedCard.value
                     .takeIf { it.isNotEmpty() }
                     ?.let { push(MobileRoute.Pane(it, CardPane.valueOf(argument.uppercase()))) }
+            // The open conversation's result whose title starts so; "result Report@2" is a version.
+            "result" -> {
+                val title = argument.substringBefore('@').trim()
+                val view = conversation.slice.first { it.artifacts.isNotEmpty() }
+                view.artifacts
+                    .firstOrNull { it.title.startsWith(title, true) }
+                    ?.let {
+                        openArtifact(
+                            view.card_id,
+                            it.id,
+                            argument.substringAfter('@', "").toIntOrNull() ?: 0,
+                        )
+                    }
+            }
             // Project tools open for the project on the visible stack.
             "tool" ->
                 push(

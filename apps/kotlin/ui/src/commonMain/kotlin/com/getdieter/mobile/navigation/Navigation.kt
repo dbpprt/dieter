@@ -74,6 +74,8 @@ internal fun MobileRoute.emptyDetail(tab: MobileTab): EmptyDetail =
 
 /** Secondary views of an open conversation. */
 enum class CardPane(val title: String, internal val glyph: Glyph) {
+    /** Files and pages the agent presented. */
+    RESULTS("Results", Glyph.RESULTS),
     SUBAGENTS("Subagents", Glyph.SUBAGENTS),
     CHANGES("Changes", Glyph.CHANGES),
     FILES("Files", Glyph.FOLDER),
@@ -160,6 +162,13 @@ sealed class MobileRoute {
 
     data class Pane(val cardId: String, val pane: CardPane) : MobileRoute() {
         override val key = "pane/$cardId/${pane.name.lowercase()}"
+        override val immersive = true
+    }
+
+    /** One result of a conversation; [version] 0 is its latest. */
+    data class Artifact(val cardId: String, val artifactId: String, val version: Int = 0) :
+        MobileRoute() {
+        override val key = "artifact/$cardId/$artifactId"
         override val immersive = true
     }
 
@@ -274,6 +283,7 @@ sealed class MobileRoute {
         get() =
             this is Conversation ||
                 this is Pane ||
+                this is Artifact ||
                 (this is FilePath && cardId.isNotEmpty()) ||
                 (this is TerminalSession && cardId.isNotEmpty())
 
@@ -282,6 +292,7 @@ sealed class MobileRoute {
             when (this) {
                 is Conversation -> cardId
                 is Pane -> cardId
+                is Artifact -> cardId
                 is FilePath -> cardId.ifEmpty { null }
                 is TerminalSession -> cardId.ifEmpty { null }
                 else -> null

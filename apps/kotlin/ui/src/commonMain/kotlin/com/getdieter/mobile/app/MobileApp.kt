@@ -532,6 +532,13 @@ internal fun RouteContent(store: MobileStore, route: MobileRoute, openUrl: (Stri
         is MobileRoute.Channel -> ChannelScreen(store, route.projectId, openUrl)
         is MobileRoute.MailMessage -> MailMessageScreen(store, route, openUrl)
         is MobileRoute.Pane -> CardPaneScreen(store, card(route.cardId), route.pane, openUrl)
+        is MobileRoute.Artifact ->
+            com.getdieter.mobile.artifacts.ArtifactScreen(
+                store,
+                route,
+                card(route.cardId),
+                openUrl,
+            )
         is MobileRoute.Tool -> ToolScreen(store, route, openUrl)
         is MobileRoute.ProviderAccount -> ProviderAccountRoute(store, route, openUrl)
         is MobileRoute.Folder -> com.getdieter.mobile.folders.FolderScreen(store, route.folderId)

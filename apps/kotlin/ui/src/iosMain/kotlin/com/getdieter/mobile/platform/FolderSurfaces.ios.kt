@@ -29,7 +29,7 @@ private fun folderFileUrl(file: FolderFileRef): NSURL? {
     return if (file.path.isEmpty()) base else base.URLByAppendingPathComponent(file.path)
 }
 
-private fun topViewController(): UIViewController? {
+internal fun topViewController(): UIViewController? {
     var top = UIApplication.sharedApplication.keyWindow?.rootViewController
     while (top?.presentedViewController != null) top = top.presentedViewController
     return top

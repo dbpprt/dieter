@@ -70,6 +70,7 @@ class MobileStore(
     val memory: MemoryModel = MemoryModel(context)
     val channels: ChannelsModel = ChannelsModel(context)
     val mail: MailModel = MailModel(context)
+    val artifacts: ArtifactsModel = ArtifactsModel(context)
 
     private var pendingNotification: String? = null
     private var activeTop = ""
@@ -89,6 +90,7 @@ class MobileStore(
         screens.subscribe()
         channels.subscribe()
         mail.subscribe()
+        artifacts.subscribe()
         conversation.loadDrafts()
     }
 
@@ -268,6 +270,35 @@ class MobileStore(
         creation.update(creation.initialIntent())
     }
 
+    /** Opens a result of the conversation [cardId]; [version] 0 is its latest. */
+    fun openArtifact(cardId: String, artifactId: String, version: Int = 0) =
+        push(MobileRoute.Artifact(cardId, artifactId, version))
+
+    /** Returns to the conversation of [cardId] at the message that presented a result. */
+    fun showInConversation(cardId: String, messageId: String, artifactId: String) {
+        val current = routes.value
+        val index =
+            current.stack.indexOfLast {
+                it is MobileRoute.Conversation && it.cardId == cardId
+            }
+        artifacts.reveal.value = ArtifactReveal(cardId, messageId, artifactId)
+        if (index < 0) push(MobileRoute.Conversation(cardId)) else popTo(current.tab, index + 1)
+    }
+
+    /** Opens the workspace's current version of [path] in the conversation's Files. */
+    fun openWorkspaceFile(cardId: String, path: String) = action {
+        val view = conversation.slice.value
+        check(view.card_id == cardId) { "This conversation is no longer available." }
+        val target =
+            FilesTarget(
+                daemon_id = view.daemon_id,
+                project_id = view.card?.project_id.orEmpty(),
+                card_id = cardId,
+            )
+        core.dispatch(Command(files = FilesCommand(scope = FILES_SCOPE, bind = target)))
+        push(MobileRoute.FilePath(path, file = true, cardId = cardId))
+    }
+
     /** Resolve authored links against the owning workspace, then use the existing files surface. */
     fun openContentLink(
         url: String,
@@ -391,6 +422,8 @@ class MobileStore(
             val wanted = pane?.title ?: "Conversation"
             if (conversation.detailTab.value != wanted) selectDetail(wanted)
         }
+        // Covered by a file it linked to, a result stays open for the way back.
+        artifacts.show(stack.lastOrNull { it is MobileRoute.Artifact } as? MobileRoute.Artifact)
         val screen =
             stack.lastOrNull { it is MobileRoute.ScreenSession } as? MobileRoute.ScreenSession
         if (screen == null && screens.selected.value.isNotEmpty()) screens.close()
@@ -496,6 +529,7 @@ class MobileStore(
         const val CHATS_SCOPE = "mobile-chats"
         const val FORM_SCOPE = "mobile-creation"
         const val FILES_SCOPE = "mobile-files"
+        const val ARTIFACT_SCOPE = "mobile-artifact"
         const val SCHEDULES_SCOPE = "mobile-schedules"
         const val REVIEW_SCOPE = "mobile-review"
         const val TERMINAL_SCOPE = "mobile-terminals"
