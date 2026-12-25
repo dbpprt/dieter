@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -313,6 +314,59 @@ func TestStrixTurnsFollowTheirSafetyRules(t *testing.T) {
 		}
 	}
 	waitForQuietStore(t, data.Root)
+}
+
+// An unfinished scan has no report to review: its card stays in Running, failed.
+func TestUnfinishedStrixScanStaysInRunning(t *testing.T) {
+	t.Parallel()
+	data := testkit.Store(t)
+	project, err := data.Kanban.CreateProject(kanban.CreateProjectInput{Name: "Pentest", Path: testkit.GitRepo(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	board, err := data.Kanban.CreateBoard(kanban.CreateBoardInput{Project: project.ID, Name: "Main", Workflow: model.WorkflowReview})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const reason = "The scan is unfinished: Strix ended it without writing its report."
+	client, _ := newConnectTestClient(t, data, &testkit.FakeRunner{Err: errors.New(reason)}, testkit.MockCatalog())
+	ctx := t.Context()
+	if _, err := client.InitVault(ctx, &dieterv1.InitVaultRequest{Name: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.CreateVaultItem(ctx, &dieterv1.CreateVaultItemRequest{
+		Name: "strix", Password: "sk-strix-test-key-123", Notes: "STRIX_LLM=openai/glm-5.3-flash",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	scan, err := client.CreateCard(ctx, &dieterv1.CreateConversationRequest{
+		ProjectId: project.ID, BoardId: board.ID, Title: "Scan", Prompt: "Scan", Lane: model.LaneTodo,
+		Provider: "strix", WorkspaceMode: model.WorkspaceModeWorktree,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.SendMessage(ctx, &dieterv1.SendMessageRequest{CardId: scan.GetId(), Parts: []*dieterv1.MessagePart{{Type: "text", Text: "Scan"}}}); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(testkit.Budget(30 * time.Second))
+	for {
+		card, err := data.Kanban.ResolveCard(scan.GetId())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if card.Runtime == "failed" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("scan runtime = %q, want failed", card.Runtime)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	waitForQuietStore(t, data.Root)
+	if card, err := data.Kanban.ResolveCard(scan.GetId()); err != nil || card.Lane != model.LaneRunning {
+		t.Fatalf("unfinished scan lane = %q, %v, want running", card.Lane, err)
+	}
 }
 
 // waitForQuietStore waits until turn bookkeeping that finishes after a turn

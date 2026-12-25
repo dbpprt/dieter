@@ -346,6 +346,14 @@ the turn interrupts Strix, which removes its sandbox; the next message resumes
 the run. Retrying a scan that failed before it started (Docker, credentials)
 starts it over. A budget stop is not a failure: send a message to continue past it.
 
+**Unfinished scans.** A scan is finished once Strix has written its report. Some
+models, mostly smaller self-hosted ones, end a scan early by writing a tool call
+as text. Dieter then continues the same run by itself, up to twice per turn and
+within the same budget. If there is still no report, or the model provider's
+rate limit or a refusal stopped the scan, the turn fails with **The scan is
+unfinished** and the reason. The card stays in Running instead of moving to
+Review, and the next message continues the scan.
+
 **Automation.** Coding agents can create a running Strix card or chat, start a
 draft, move it to Running, and send follow-ups through the same CLI operations.
 A direct `dieter channel post --to CARD --wake "Review the changes"` may start
