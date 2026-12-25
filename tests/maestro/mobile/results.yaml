@@ -80,3 +80,7 @@ tags: [full]
     visible: ".*2,000 requests per second.*"
     timeout: 60000
 - takeScreenshot: results-older-version
+# Put the card back: at the top of Running it would push the cards other flows
+# open under the navigation of a small screen.
+- runFlow: common/back.yaml
+- runFlow: common/move-to-review.yaml

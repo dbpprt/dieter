@@ -1,0 +1,33 @@
+# Moves the open conversation's card to Review.
+#
+# Review becomes available once the turn has settled, which trails its reply.
+# On iOS it is the last chip of a horizontally scrolling row and can sit past
+# the right edge (for example once the context chip appears), so scroll the
+# row until it shows. Android's floating composer shows the row only while it
+# has a command, above the card; the swipes then wait for it to appear.
+appId: ${APP_ID}
+---
+- repeat:
+    while:
+      notVisible:
+        id: move-review
+    times: 15
+    commands:
+      - runFlow:
+          when:
+            visible:
+              id: composer-chips
+          commands:
+            - swipe:
+                from:
+                  id: composer-chips
+                direction: LEFT
+      - waitForAnimationToEnd:
+          timeout: 2000
+- extendedWaitUntil:
+    visible:
+      id: move-review
+    timeout: 60000
+- tapOn:
+    id: move-review
+    waitToSettleTimeoutMs: 500
