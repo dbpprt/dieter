@@ -256,14 +256,16 @@ internal actual fun PdfPages(
     onFailed: (String) -> Unit,
 ) {
     val link by rememberUpdatedState(onLink)
-    val pdf = remember(document) { PDFDocument(document.toByteArray().data()) }
-    val problem =
-        when {
-            pdf.pageCount == 0uL -> "Dieter cannot read this PDF."
-            pdf.isLocked() -> "This PDF needs a password, which the preview cannot take."
-            else -> null
+    val pdf =
+        remember(document) {
+            // PDFKit answers nil for data it cannot read, which throws here.
+            runCatching { PDFDocument(document.toByteArray().data()) }.getOrNull()
         }
-    if (problem != null) {
+    if (pdf == null || pdf.pageCount == 0uL || pdf.isLocked()) {
+        val problem =
+            if (pdf != null && pdf.isLocked())
+                "This PDF needs a password, which the preview cannot take."
+            else "Dieter cannot read this PDF."
         LaunchedEffect(document) { onFailed(problem) }
         return
     }

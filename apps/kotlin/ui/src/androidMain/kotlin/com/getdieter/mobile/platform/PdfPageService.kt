@@ -13,14 +13,16 @@ import android.os.Build
 import android.os.IBinder
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
+import android.os.RemoteException
 import java.io.File
 import kotlin.math.sqrt
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString
 
 private const val OPEN = IBinder.FIRST_CALL_TRANSACTION
@@ -30,6 +32,8 @@ private const val LOCKED = 1
 private const val UNREADABLE = 2
 private const val MAX_PAGES = 1_000
 private const val MAX_PIXELS = 12_000_000.0
+private const val STOPPED = "Dieter could not start the PDF viewer."
+private const val UNREADABLE_PDF = "Dieter cannot read this PDF."
 
 /**
  * Draws the pages of an untrusted PDF. Android runs it as an isolated process: no network, no files
@@ -65,6 +69,7 @@ private class PdfPages : Binder() {
         val file = checkNotNull(ParcelFileDescriptor.CREATOR.createFromParcel(data))
         val pdf = PdfRenderer(file).also { renderer = it }
         val pages = minOf(pdf.pageCount, MAX_PAGES)
+        check(pages > 0)
         val sizes = IntArray(pages * 2)
         for (index in 0 until pages) pdf.openPage(index).use {
             sizes[index * 2] = it.width
@@ -78,9 +83,9 @@ private class PdfPages : Binder() {
         val index = data.readInt()
         val wanted = data.readInt()
         checkNotNull(renderer).openPage(index).use { page ->
-            val ratio = page.height.toDouble() / page.width
+            val ratio = page.height.coerceAtLeast(1).toDouble() / page.width.coerceAtLeast(1)
             val width = minOf(wanted.toDouble(), sqrt(MAX_PIXELS / ratio)).toInt().coerceAtLeast(1)
-            val height = (width * ratio).toInt().coerceAtLeast(1)
+            val height = (width * ratio).coerceIn(1.0, MAX_PIXELS / width).toInt()
             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             bitmap.eraseColor(Color.WHITE)
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -113,20 +118,27 @@ internal class PdfPageSize(val width: Int, val height: Int)
 internal class PdfPage(val bitmap: Bitmap, val text: String)
 
 /** One PDF open in [PdfPageService]. */
-internal class PdfDocument(private val context: Context) {
-    private val service = CompletableDeferred<IBinder>()
+internal class PdfDocument(private val context: Context, private val bytes: ByteString) {
+    /** Null until the process runs, and while Android starts it again. */
+    private val service = MutableStateFlow<IBinder?>(null)
     private val turn = Mutex()
     private var bound = false
+
+    /** The process that has the document open, and the sizes it read. */
+    private var holder: IBinder? = null
+    private var sizes = emptyList<PdfPageSize>()
     private val connection =
         object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-                service.complete(binder)
+                service.value = binder
             }
 
-            override fun onServiceDisconnected(name: ComponentName) = Unit
+            override fun onServiceDisconnected(name: ComponentName) {
+                service.value = null
+            }
         }
 
-    suspend fun open(bytes: ByteString): List<PdfPageSize> {
+    suspend fun open(): List<PdfPageSize> {
         bound =
             context.bindService(
                 // Only intents of different types get binders of their own.
@@ -135,28 +147,12 @@ internal class PdfDocument(private val context: Context) {
                 connection,
                 Context.BIND_AUTO_CREATE,
             )
-        check(bound) { "Dieter could not start the PDF viewer." }
-        val file =
-            withContext(Dispatchers.IO) {
-                val copy = File.createTempFile("result", ".pdf", context.cacheDir)
-                try {
-                    copy.outputStream().use { bytes.write(it) }
-                    ParcelFileDescriptor.open(copy, ParcelFileDescriptor.MODE_READ_ONLY)
-                } finally {
-                    // The descriptor keeps the content; nothing stays on disk.
-                    copy.delete()
-                }
-            }
-        return file.use {
-            call(OPEN, { data -> it.writeToParcel(data, 0) }) { reply ->
-                val sizes = reply.createIntArray() ?: IntArray(0)
-                List(sizes.size / 2) { PdfPageSize(sizes[it * 2], sizes[it * 2 + 1]) }
-            }
-        }
+        check(bound) { STOPPED }
+        return request { sizes }
     }
 
-    suspend fun page(index: Int, width: Int): PdfPage =
-        call(
+    suspend fun page(index: Int, width: Int): PdfPage = request { binder ->
+        binder.call(
             RENDER,
             {
                 it.writeInt(index)
@@ -166,27 +162,81 @@ internal class PdfDocument(private val context: Context) {
             val text = reply.readString().orEmpty()
             PdfPage(Bitmap.CREATOR.createFromParcel(reply), text)
         }
+    }
 
-    private suspend fun <T> call(code: Int, write: (Parcel) -> Unit, read: (Parcel) -> T): T {
-        val binder = withTimeout(10_000) { service.await() }
+    /**
+     * Runs [block] on a process that has the document open. Android may take the process away while
+     * Dieter is in the background, so a lost one is replaced; only once, because a PDF may also
+     * break it every time.
+     */
+    private suspend fun <T> request(block: (IBinder) -> T): T =
         // Pages scrolled past while waiting are cancelled before they are drawn.
-        return turn.withLock {
+        turn.withLock {
             withContext(Dispatchers.IO) {
-                val data = Parcel.obtain()
-                val reply = Parcel.obtain()
                 try {
-                    write(data)
-                    binder.transact(code, data, reply, 0)
-                    when (reply.readInt()) {
-                        DONE -> read(reply)
-                        LOCKED -> error("This PDF needs a password, which the preview cannot take.")
-                        else -> error("Dieter cannot read this PDF.")
+                    block(ready())
+                } catch (_: RemoteException) {
+                    try {
+                        block(ready())
+                    } catch (_: RemoteException) {
+                        error(UNREADABLE_PDF)
                     }
-                } finally {
-                    data.recycle()
-                    reply.recycle()
                 }
             }
+        }
+
+    private suspend fun ready(): IBinder {
+        holder?.let {
+            if (it.isBinderAlive) return it
+            // Dieter may notice before it is told.
+            service.compareAndSet(it, null)
+            holder = null
+        }
+        val binder =
+            withTimeoutOrNull(10_000) { service.first { it?.isBinderAlive == true } }
+                ?: error(STOPPED)
+        sizes =
+            descriptor().use { file ->
+                binder.call(OPEN, { file.writeToParcel(it, 0) }) { reply ->
+                    val read = reply.createIntArray() ?: IntArray(0)
+                    // The process may answer anything: a page has at least one point each way.
+                    List(read.size / 2) {
+                        PdfPageSize(
+                            read[it * 2].coerceAtLeast(1),
+                            read[it * 2 + 1].coerceAtLeast(1),
+                        )
+                    }
+                }
+            }
+        holder = binder
+        return binder
+    }
+
+    private fun descriptor(): ParcelFileDescriptor {
+        val copy = File.createTempFile("result", ".pdf", context.cacheDir)
+        try {
+            copy.outputStream().use { bytes.write(it) }
+            return ParcelFileDescriptor.open(copy, ParcelFileDescriptor.MODE_READ_ONLY)
+        } finally {
+            // The descriptor keeps the content; nothing stays on disk.
+            copy.delete()
+        }
+    }
+
+    private fun <T> IBinder.call(code: Int, write: (Parcel) -> Unit, read: (Parcel) -> T): T {
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            write(data)
+            transact(code, data, reply, 0)
+            return when (reply.readInt()) {
+                DONE -> read(reply)
+                LOCKED -> error("This PDF needs a password, which the preview cannot take.")
+                else -> error(UNREADABLE_PDF)
+            }
+        } finally {
+            data.recycle()
+            reply.recycle()
         }
     }
 

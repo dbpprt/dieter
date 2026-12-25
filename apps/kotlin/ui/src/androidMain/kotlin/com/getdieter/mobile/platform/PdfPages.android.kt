@@ -33,6 +33,9 @@ import okio.ByteString
 /** Beyond this a page is enlarged, not redrawn: it is sharp enough, and memory stays bounded. */
 private const val MAX_PAGE_WIDTH = 2_400
 
+/** Compose cannot lay out anything much taller, which a zoomed strip of a page could be. */
+private const val MAX_PAGE_HEIGHT = 60_000
+
 @Composable
 internal actual fun PdfPages(
     document: ByteString,
@@ -44,12 +47,12 @@ internal actual fun PdfPages(
 ) {
     val context = LocalContext.current.applicationContext
     val failed by rememberUpdatedState(onFailed)
-    val pdf = remember(document) { PdfDocument(context) }
+    val pdf = remember(document) { PdfDocument(context, document) }
     var sizes by remember(document) { mutableStateOf<List<PdfPageSize>?>(null) }
     DisposableEffect(pdf) { onDispose { pdf.close() } }
     LaunchedEffect(pdf) {
         try {
-            sizes = pdf.open(document)
+            sizes = pdf.open()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -95,6 +98,7 @@ internal actual fun PdfPages(
             }
     ) {
         val width = (maxWidth - 24.dp) * zoom
+        val tallest = with(LocalDensity.current) { MAX_PAGE_HEIGHT.toDp() }
         val pixels = with(LocalDensity.current) { width.roundToPx() }.coerceIn(1, MAX_PAGE_WIDTH)
         LazyColumn(
             Modifier.fillMaxHeight().horizontalScroll(rememberScrollState()),
@@ -120,8 +124,7 @@ internal actual fun PdfPages(
                     }
                 }
                 Box(
-                    Modifier.width(width)
-                        .aspectRatio(size.width.toFloat() / size.height)
+                    Modifier.size(width, minOf(tallest, width * size.height / size.width))
                         // Paper, in light and dark alike.
                         .background(Color.White)
                         .semantics {
@@ -140,7 +143,7 @@ internal actual fun PdfPages(
                             remember(it) { it.bitmap.asImageBitmap() },
                             null,
                             Modifier.fillMaxSize(),
-                            contentScale = ContentScale.FillBounds,
+                            contentScale = ContentScale.Fit,
                         )
                     }
                 }
