@@ -632,12 +632,15 @@ type Conversation struct {
 	Subagents        []Subagent           `json:"subagents,omitempty"`
 	TaskPlans        []TaskPlan           `json:"taskPlans,omitempty"`
 	PresentedContent *ContentPresentation `json:"presentedContent,omitempty"`
-	ProviderStatus   *ProviderStatus      `json:"providerStatus,omitempty"`
-	Queue            []QueuedMessage      `json:"queue,omitempty"`
-	Session          json.RawMessage      `json:"session,omitempty"`
-	ActiveTurn       *ConversationTurn    `json:"activeTurn,omitempty"`
-	LastSeq          int64                `json:"lastSeq"`
-	UpdatedAt        string               `json:"updatedAt"`
+	// Presentations are the presentation requests so far, oldest first and
+	// bounded; the last one is PresentedContent.
+	Presentations  []ContentPresentation `json:"presentations,omitempty"`
+	ProviderStatus *ProviderStatus       `json:"providerStatus,omitempty"`
+	Queue          []QueuedMessage       `json:"queue,omitempty"`
+	Session        json.RawMessage       `json:"session,omitempty"`
+	ActiveTurn     *ConversationTurn     `json:"activeTurn,omitempty"`
+	LastSeq        int64                 `json:"lastSeq"`
+	UpdatedAt      string                `json:"updatedAt"`
 }
 
 // ContentPresentation is an explicit request to display content in a native
@@ -648,6 +651,14 @@ type ContentPresentation struct {
 	URL   string `json:"url,omitempty"`
 	Line  int    `json:"line,omitempty"`
 	Title string `json:"title,omitempty"`
+	// MessageID is the message the content belongs to; the reducer anchors a
+	// presentation outside a turn to the last message.
+	MessageID string `json:"messageId,omitempty"`
+	CreatedAt string `json:"createdAt,omitempty"`
+	// Revision, Size and MimeType describe a file as it was presented.
+	Revision string `json:"revision,omitempty"`
+	Size     int64  `json:"size,omitempty"`
+	MimeType string `json:"mimeType,omitempty"`
 }
 
 // ProviderStatus is the latest transient provider connectivity report for the

@@ -20,7 +20,7 @@ import (
 	"github.com/dbpprt/dieter/internal/store/kanban"
 )
 
-const ProjectionVersion = 6
+const ProjectionVersion = 7
 
 const maxConversationEventBytes = 16 << 20
 
@@ -633,12 +633,6 @@ func (s *Store) AppendCapability(cardRef, turnID string, capability json.RawMess
 	return s.Append(cardRef, "capability", turnID, "", capability)
 }
 
-func (s *Store) PresentContent(cardRef, turnID string, presentation model.ContentPresentation) (model.ContentPresentation, error) {
-	presentation.ID = home.NewID("presentation_")
-	_, _, err := s.Append(cardRef, "present-content", turnID, "", presentation)
-	return presentation, err
-}
-
 // Interrupt durably closes a turn whose worker is no longer
 // owned by this process. It is deliberately idempotent so cancellation and
 // startup recovery can race safely.
@@ -681,7 +675,8 @@ func reduceConversation(conversation *model.Conversation, event model.Conversati
 	case "present-content":
 		var presentation model.ContentPresentation
 		if json.Unmarshal(event.Data, &presentation) == nil && presentation.ID != "" {
-			conversation.PresentedContent = &presentation
+			presentation.MessageID, presentation.CreatedAt = event.MessageID, event.CreatedAt
+			reducePresentation(conversation, presentation)
 		}
 	case "draft-attachments":
 		var parts []model.UIMessagePart

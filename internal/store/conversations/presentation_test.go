@@ -3,10 +3,15 @@ package conversations_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/dbpprt/dieter/internal/model"
+	"github.com/dbpprt/dieter/internal/platform/fault"
+	"github.com/dbpprt/dieter/internal/platform/fsx"
 	"github.com/dbpprt/dieter/internal/store"
+	"github.com/dbpprt/dieter/internal/store/conversations"
 	"github.com/dbpprt/dieter/internal/store/kanban"
 	"github.com/dbpprt/dieter/internal/testkit"
 )
@@ -18,11 +23,11 @@ func TestPresentationReplaysLatestWithStableID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := data.Conversations.PresentContent(card.ID, "turn-1", model.ContentPresentation{Path: "first.md"})
+	first, err := data.Conversations.PresentContent(card.ID, "turn-1", model.ContentPresentation{Path: "first.md"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	latest, err := data.Conversations.PresentContent(card.ID, "turn-2", model.ContentPresentation{URL: "https://example.test", Title: "Result"})
+	latest, err := data.Conversations.PresentContent(card.ID, "turn-2", model.ContentPresentation{URL: "https://example.test", Title: "Result"}, nil)
 	if err != nil || first.ID == latest.ID {
 		t.Fatalf("IDs first=%q latest=%q err=%v", first.ID, latest.ID, err)
 	}
@@ -32,5 +37,82 @@ func TestPresentationReplaysLatestWithStableID(t *testing.T) {
 	conversation, err := store.New(data.Root).Conversations.Get(card.ID)
 	if err != nil || conversation.PresentedContent == nil || *conversation.PresentedContent != latest || conversation.LastSeq != 2 || len(conversation.Messages) != 0 || conversation.Status != "idle" {
 		t.Fatalf("replay=%#v err=%v", conversation, err)
+	}
+	if !slices.Equal(conversation.Presentations, []model.ContentPresentation{first, latest}) {
+		t.Fatalf("history=%#v", conversation.Presentations)
+	}
+}
+
+func TestPresentedVersionsStayReadable(t *testing.T) {
+	t.Parallel()
+	data, project, board := testkit.BoardStore(t, model.WorkflowReview)
+	card, err := data.Kanban.CreateCard(kanban.CreateCardInput{Project: project.ID, Board: board.ID, Title: "Present"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	present := func(messageID, content string) model.ContentPresentation {
+		t.Helper()
+		value, err := data.Conversations.PresentContent(card.ID, "", model.ContentPresentation{
+			Path: "report.md", MessageID: messageID, Revision: fsx.Revision([]byte(content)), Size: int64(len(content)), MimeType: "text/markdown",
+		}, []byte(content))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	first := present("", "# One\n")
+	if _, _, err := data.Conversations.Append(card.ID, "user-message", "", "message-1", model.UIMessage{ID: "message-1", Role: "user", Parts: []model.UIMessagePart{{Type: "text", Text: "Again"}}}); err != nil {
+		t.Fatal(err)
+	}
+	second, reply := present("", "# Two\n"), present("reply-1", "# Three\n")
+	if first.MessageID != "" || second.MessageID != "message-1" || reply.MessageID != "reply-1" || first.CreatedAt == "" {
+		t.Fatalf("anchors first=%#v second=%#v reply=%#v", first, second, reply)
+	}
+	for value, want := range map[model.ContentPresentation]string{first: "# One\n", second: "# Two\n", reply: "# Three\n"} {
+		found, content, err := data.Conversations.PresentedFile(card.ID, value.ID)
+		if err != nil || found != value || string(content) != want {
+			t.Fatalf("version=%#v content=%q err=%v", found, content, err)
+		}
+	}
+	other, err := data.Kanban.CreateCard(kanban.CreateCardInput{Project: project.ID, Board: board.ID, Title: "Other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := data.Conversations.PresentedFile(other.ID, first.ID); !notFound(err) {
+		t.Fatalf("another conversation read the version: %v", err)
+	}
+	directory := filepath.Join(data.Conversations.Path(card.ID), "presented")
+	if err := os.Remove(filepath.Join(directory, first.Revision)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := data.Conversations.PresentedFile(card.ID, first.ID); !notFound(err) {
+		t.Fatalf("removed version: %v", err)
+	}
+	// Sizes in the history bound the copies: the oldest go first.
+	const huge = 40 << 20
+	for _, name := range []string{"a", "b"} {
+		if _, err := data.Conversations.PresentContent(card.ID, "", model.ContentPresentation{Path: name, Revision: fsx.Revision([]byte(name)), Size: huge}, []byte(name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := os.ReadDir(directory)
+	if err != nil || len(entries) != 1 || entries[0].Name() != fsx.Revision([]byte("b")) {
+		t.Fatalf("kept=%v err=%v", entries, err)
+	}
+}
+
+func notFound(err error) bool {
+	kind, ok := fault.KindOf(err)
+	return ok && kind == fault.NotFound
+}
+
+func TestPresentationHistoryIsBounded(t *testing.T) {
+	t.Parallel()
+	conversation := model.Conversation{}
+	for index := range 130 {
+		conversations.ReducePresentation(&conversation, model.ContentPresentation{ID: strconv.Itoa(index)})
+	}
+	if len(conversation.Presentations) != 100 || conversation.Presentations[0].ID != "30" || conversation.PresentedContent.ID != "129" {
+		t.Fatalf("history=%d first=%#v", len(conversation.Presentations), conversation.Presentations[0])
 	}
 }

@@ -74,6 +74,9 @@ func (api *filesAPI) ListFiles(ctx context.Context, request *dieterv1.ListFilesR
 }
 
 func (api *filesAPI) ReadFile(ctx context.Context, request *dieterv1.ReadFileRequest) (*dieterv1.FileDocument, error) {
+	if request.GetPresentationId() != "" {
+		return api.readPresentedFile(request)
+	}
 	ctx = kanban.WithCheckout(ctx, request.GetCheckoutId())
 	api.server.filesMu.RLock()
 	defer api.server.filesMu.RUnlock()
@@ -100,18 +103,45 @@ func (api *filesAPI) ReadFile(ctx context.Context, request *dieterv1.ReadFileReq
 	if err != nil {
 		return nil, err
 	}
-	binary := !utf8.Valid(content) || containsNUL(content)
-	result := &dieterv1.FileDocument{
-		Path: relative, Name: path.Base(relative), Binary: binary, Size: info.Size(),
-		ModifiedAt: info.ModTime().UTC().Format(projectTimeFormat),
-		Revision:   projectFileRevision(content), MimeType: mime.TypeByExtension(strings.ToLower(filepath.Ext(target))),
+	return fileDocument(relative, info.ModTime().UTC().Format(projectTimeFormat), mime.TypeByExtension(strings.ToLower(filepath.Ext(target))), content), nil
+}
+
+// readPresentedFile reads the copy kept of a file this conversation presented.
+// The card is checked as for every file read; its workspace may be gone.
+func (api *filesAPI) readPresentedFile(request *dieterv1.ReadFileRequest) (*dieterv1.FileDocument, error) {
+	if request.GetCardId() == "" || request.GetProjectId() != "" || request.GetCheckoutId() != "" || request.GetFolderId() != "" {
+		return nil, fault.Invalidf("a presented version is read by its conversation alone")
 	}
-	if binary {
+	card, err := api.server.store.Kanban.ResolveCard(request.GetCardId())
+	if err != nil {
+		return nil, err
+	}
+	if err := api.server.store.Kanban.RequireLocalCard(card); err != nil {
+		return nil, err
+	}
+	presentation, content, err := api.server.store.Conversations.PresentedFile(card.ID, request.GetPresentationId())
+	if err != nil {
+		return nil, err
+	}
+	if relative, err := cleanProjectPath(request.GetPath(), false); err != nil {
+		return nil, err
+	} else if relative != presentation.Path {
+		return nil, fault.Invalidf("%q is not the presented file", relative)
+	}
+	return fileDocument(presentation.Path, presentation.CreatedAt, presentation.MimeType, content), nil
+}
+
+func fileDocument(relative, modifiedAt, mimeType string, content []byte) *dieterv1.FileDocument {
+	result := &dieterv1.FileDocument{
+		Path: relative, Name: path.Base(relative), Binary: !utf8.Valid(content) || containsNUL(content), Size: int64(len(content)),
+		ModifiedAt: modifiedAt, Revision: projectFileRevision(content), MimeType: mimeType,
+	}
+	if result.Binary {
 		result.Data = content
 	} else {
 		result.Content = string(content)
 	}
-	return result, nil
+	return result
 }
 
 func (api *filesAPI) SaveFile(ctx context.Context, request *dieterv1.SaveFileRequest) (*dieterv1.FileDocument, error) {

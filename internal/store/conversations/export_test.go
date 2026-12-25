@@ -31,3 +31,6 @@ func (s *Store) LoadConversation(cardID string) (model.Conversation, error) {
 func (s *Store) AppendConversationEvents(card model.Card, conversation model.Conversation, events []model.ConversationEvent) ([]model.ConversationEvent, model.Conversation, error) {
 	return s.appendConversationEvents(card, conversation, events)
 }
+
+// ReducePresentation applies one presentation to a conversation.
+var ReducePresentation = reducePresentation

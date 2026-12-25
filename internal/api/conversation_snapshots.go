@@ -81,6 +81,7 @@ func conversationDelta(previous, current *dieterv1.ConversationSnapshot) *dieter
 		TaskPlans:        current.GetConversation().GetTaskPlans(),
 		DraftAttachments: current.GetConversation().GetDraftAttachments(),
 		PresentedContent: current.GetConversation().GetPresentedContent(),
+		Presentations:    current.GetConversation().GetPresentations(),
 		ProviderStatus:   current.GetConversation().GetProviderStatus(),
 	}
 	before := make(map[string]*dieterv1.UiMessage, len(previous.GetConversation().GetMessages()))
@@ -134,6 +135,9 @@ func compactConversationDelta(previous, current *dieterv1.ConversationSnapshot) 
 	}
 	if proto.Equal(before.GetPresentedContent(), after.GetPresentedContent()) {
 		update.PresentedContent, kept.PresentedContent = nil, true
+	}
+	if equalMessages(before.GetPresentations(), after.GetPresentations()) {
+		update.Presentations, kept.Presentations = nil, true
 	}
 	update.Kept = kept
 	old := make(map[string]*dieterv1.UiMessage, len(before.GetMessages()))

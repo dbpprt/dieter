@@ -2,8 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"io"
 	"io/fs"
@@ -239,10 +237,7 @@ func containsNUL(content []byte) bool {
 	return false
 }
 
-func projectFileRevision(content []byte) string {
-	sum := sha256.Sum256(content)
-	return hex.EncodeToString(sum[:])
-}
+func projectFileRevision(content []byte) string { return fsx.Revision(content) }
 
 // atomicWriteProjectFile replaces an existing project file, preserving its
 // permissions.

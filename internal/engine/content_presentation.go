@@ -3,6 +3,8 @@ package engine
 import (
 	"context"
 	"fmt"
+	"io"
+	"mime"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/dbpprt/dieter/internal/model"
 	"github.com/dbpprt/dieter/internal/platform/fault"
+	"github.com/dbpprt/dieter/internal/platform/fsx"
 )
 
 var ErrInvalidContentPresentation = fault.New(fault.Invalid, "invalid content presentation")
@@ -45,6 +48,9 @@ func (s *Service) PresentConversationContent(ctx context.Context, cardID, turnID
 	if err := ctx.Err(); err != nil {
 		return model.ContentPresentation{}, err
 	}
+	// Only the target comes from the caller; what describes it is observed here.
+	content = model.ContentPresentation{Path: content.Path, URL: content.URL, Line: content.Line, Title: content.Title, MessageID: content.MessageID}
+	var kept []byte
 	if content.URL != "" {
 		parsed, err := url.Parse(content.URL)
 		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" || parsed.User != nil || parsed.Opaque != "" {
@@ -103,10 +109,37 @@ func (s *Service) PresentConversationContent(ctx context.Context, cardID, turnID
 		if info.Size() > maxPresentationFileBytes {
 			return invalid("file exceeds the 5 MiB viewer limit")
 		}
+		if kept, err = readPresentedFile(resolved); err != nil {
+			return model.ContentPresentation{}, err
+		}
 		content.Path = filepath.ToSlash(relative)
+		content.Revision, content.Size = fsx.Revision(kept), int64(len(kept))
+		content.MimeType = mime.TypeByExtension(strings.ToLower(filepath.Ext(resolved)))
 	}
 	content.Title = strings.TrimSpace(content.Title)
-	return s.Store.Conversations.PresentContent(card.ID, turnID, content)
+	// A version with a vault value the turn revealed is shown from its file only,
+	// as the transcript would not store that value either.
+	if s.holdsVaultSecret(card.ID, kept) {
+		kept = nil
+	}
+	return s.Store.Conversations.PresentContent(card.ID, turnID, content, kept)
+}
+
+// readPresentedFile reads a file within the viewer limit even while it grows.
+func readPresentedFile(path string) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	content, err := io.ReadAll(io.LimitReader(file, maxPresentationFileBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(content) > maxPresentationFileBytes {
+		return nil, fmt.Errorf("%w: file exceeds the 5 MiB viewer limit", ErrInvalidContentPresentation)
+	}
+	return content, nil
 }
 
 func presentationPathContained(relative string) bool {

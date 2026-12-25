@@ -99,6 +99,7 @@ message ConversationUpdate {
   // its parts from UiMessage.parts_offset on, and the fields marked here are
   // left out because they equal the stream's previous frame.
   ConversationKept kept = 16;
+  repeated ContentPresentation presentations = 17;
 }
 
 // The fields a compact delta left out; the client keeps what it holds. They,
@@ -114,6 +115,7 @@ message ConversationKept {
   bool presented_content = 6;
   int64 base_seq = 7;
   string base_updated_at = 8;
+  bool presentations = 9;
 }
 
 message GetToolOutputRequest {

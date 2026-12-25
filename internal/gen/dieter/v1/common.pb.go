@@ -1874,8 +1874,11 @@ type Conversation struct {
 	DraftAttachments  []*MessagePart         `protobuf:"bytes,11,rep,name=draft_attachments,json=draftAttachments,proto3" json:"draft_attachments,omitempty"`
 	PresentedContent  *ContentPresentation   `protobuf:"bytes,12,opt,name=presented_content,json=presentedContent,proto3" json:"presented_content,omitempty"`
 	ProviderStatus    *ProviderStatus        `protobuf:"bytes,13,opt,name=provider_status,json=providerStatus,proto3" json:"provider_status,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Everything the agent presented here, oldest first; the last entry is
+	// presented_content. Bounded: the daemon drops the oldest.
+	Presentations []*ContentPresentation `protobuf:"bytes,14,rep,name=presentations,proto3" json:"presentations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Conversation) Reset() {
@@ -1999,6 +2002,13 @@ func (x *Conversation) GetProviderStatus() *ProviderStatus {
 	return nil
 }
 
+func (x *Conversation) GetPresentations() []*ContentPresentation {
+	if x != nil {
+		return x.Presentations
+	}
+	return nil
+}
+
 // Transient provider connectivity for the active turn. A harness reports it
 // while its provider stream retries; the daemon clears it when the stream
 // recovers or the turn ends. It is never part of the transcript.
@@ -2097,15 +2107,26 @@ func (x *ProviderStatus) GetUpdatedAt() string {
 	return ""
 }
 
-// Latest explicit presentation request, separate from transcript text. Paths
-// are relative to the conversation's owning workspace; URLs are HTTP(S).
+// An explicit presentation request, separate from transcript text. Paths are
+// relative to the conversation's owning workspace; URLs are HTTP(S). The
+// daemon sets everything but path, url, line and title.
 type ContentPresentation struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	Url           string                 `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
-	Line          int32                  `protobuf:"varint,4,opt,name=line,proto3" json:"line,omitempty"`
-	Title         string                 `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Path  string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Url   string                 `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
+	Line  int32                  `protobuf:"varint,4,opt,name=line,proto3" json:"line,omitempty"`
+	Title string                 `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
+	// The message the content belongs to: the reply of the turn that presented
+	// it, else the last message at that time. Empty in an empty conversation.
+	MessageId string `protobuf:"bytes,6,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	CreatedAt string `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// The file as it was presented: FileDocument.revision, its size and media
+	// type. Two presentations of one path with equal revisions show the same
+	// version. ReadFileRequest.presentation_id reads it after the file changed.
+	Revision      string `protobuf:"bytes,8,opt,name=revision,proto3" json:"revision,omitempty"`
+	Size          int64  `protobuf:"varint,9,opt,name=size,proto3" json:"size,omitempty"`
+	MimeType      string `protobuf:"bytes,10,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2171,6 +2192,41 @@ func (x *ContentPresentation) GetLine() int32 {
 func (x *ContentPresentation) GetTitle() string {
 	if x != nil {
 		return x.Title
+	}
+	return ""
+}
+
+func (x *ContentPresentation) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *ContentPresentation) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *ContentPresentation) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *ContentPresentation) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *ContentPresentation) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
 	}
 	return ""
 }
@@ -5347,7 +5403,7 @@ const file_dieter_v1_common_proto_rawDesc = "" +
 	"project_id\x18\x03 \x01(\tR\tprojectId\x12\x17\n" +
 	"\acard_id\x18\x04 \x01(\tR\x06cardId\x12\x1a\n" +
 	"\bprovider\x18\x05 \x01(\tR\bprovider\x12\x14\n" +
-	"\x05model\x18\x06 \x01(\tR\x05model\"\x84\x05\n" +
+	"\x05model\x18\x06 \x01(\tR\x05model\"\xca\x05\n" +
 	"\fConversation\x12-\n" +
 	"\x12projection_version\x18\x01 \x01(\x05R\x11projectionVersion\x12\x17\n" +
 	"\acard_id\x18\x02 \x01(\tR\x06cardId\x12\x16\n" +
@@ -5364,7 +5420,8 @@ const file_dieter_v1_common_proto_rawDesc = "" +
 	" \x03(\v2\x13.dieter.v1.TaskPlanR\ttaskPlans\x12C\n" +
 	"\x11draft_attachments\x18\v \x03(\v2\x16.dieter.v1.MessagePartR\x10draftAttachments\x12K\n" +
 	"\x11presented_content\x18\f \x01(\v2\x1e.dieter.v1.ContentPresentationR\x10presentedContent\x12B\n" +
-	"\x0fprovider_status\x18\r \x01(\v2\x19.dieter.v1.ProviderStatusR\x0eproviderStatus\"\xd7\x01\n" +
+	"\x0fprovider_status\x18\r \x01(\v2\x19.dieter.v1.ProviderStatusR\x0eproviderStatus\x12D\n" +
+	"\rpresentations\x18\x0e \x03(\v2\x1e.dieter.v1.ContentPresentationR\rpresentations\"\xd7\x01\n" +
 	"\x0eProviderStatus\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12\x18\n" +
 	"\aattempt\x18\x02 \x01(\x05R\aattempt\x12!\n" +
@@ -5374,13 +5431,21 @@ const file_dieter_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"message_id\x18\x06 \x01(\tR\tmessageId\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\tR\tupdatedAt\"u\n" +
+	"updated_at\x18\a \x01(\tR\tupdatedAt\"\x80\x02\n" +
 	"\x13ContentPresentation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x10\n" +
 	"\x03url\x18\x03 \x01(\tR\x03url\x12\x12\n" +
 	"\x04line\x18\x04 \x01(\x05R\x04line\x12\x14\n" +
-	"\x05title\x18\x05 \x01(\tR\x05title\"\x98\a\n" +
+	"\x05title\x18\x05 \x01(\tR\x05title\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x06 \x01(\tR\tmessageId\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\a \x01(\tR\tcreatedAt\x12\x1a\n" +
+	"\brevision\x18\b \x01(\tR\brevision\x12\x12\n" +
+	"\x04size\x18\t \x01(\x03R\x04size\x12\x1b\n" +
+	"\tmime_type\x18\n" +
+	" \x01(\tR\bmimeType\"\x98\a\n" +
 	"\bSubagent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x1d\n" +
@@ -5813,32 +5878,33 @@ var file_dieter_v1_common_proto_depIdxs = []int32{
 	25, // 31: dieter.v1.Conversation.draft_attachments:type_name -> dieter.v1.MessagePart
 	19, // 32: dieter.v1.Conversation.presented_content:type_name -> dieter.v1.ContentPresentation
 	18, // 33: dieter.v1.Conversation.provider_status:type_name -> dieter.v1.ProviderStatus
-	22, // 34: dieter.v1.TaskPlan.phases:type_name -> dieter.v1.TaskPlanPhase
-	23, // 35: dieter.v1.TaskPlanPhase.tasks:type_name -> dieter.v1.TaskPlanItem
-	25, // 36: dieter.v1.UiMessage.parts:type_name -> dieter.v1.MessagePart
-	25, // 37: dieter.v1.QueuedMessage.parts:type_name -> dieter.v1.MessagePart
-	28, // 38: dieter.v1.QueuedMessage.selection:type_name -> dieter.v1.HarnessSelection
-	52, // 39: dieter.v1.HarnessSelection.provider_options:type_name -> dieter.v1.HarnessSelection.ProviderOptionsEntry
-	53, // 40: dieter.v1.ValidationCommand.environment:type_name -> dieter.v1.ValidationCommand.EnvironmentEntry
-	1,  // 41: dieter.v1.RemoteDesktopPointerButton.button:type_name -> dieter.v1.RemoteDesktopPointerButton.Button
-	34, // 42: dieter.v1.RemoteDesktopInput.pointer_move:type_name -> dieter.v1.RemoteDesktopPointerMove
-	35, // 43: dieter.v1.RemoteDesktopInput.pointer_button:type_name -> dieter.v1.RemoteDesktopPointerButton
-	36, // 44: dieter.v1.RemoteDesktopInput.scroll:type_name -> dieter.v1.RemoteDesktopScroll
-	37, // 45: dieter.v1.RemoteDesktopInput.key:type_name -> dieter.v1.RemoteDesktopKey
-	39, // 46: dieter.v1.RemoteDesktopInput.release_all:type_name -> dieter.v1.RemoteDesktopReleaseAll
-	38, // 47: dieter.v1.RemoteDesktopInput.text:type_name -> dieter.v1.RemoteDesktopText
-	43, // 48: dieter.v1.RemoteDesktopReceiverFeedback.decoded_references:type_name -> dieter.v1.RemoteDesktopReference
-	55, // 49: dieter.v1.RemoteDesktopReceiverFeedback.render_measurement:type_name -> dieter.v1.RemoteDesktopRenderMeasurement
-	42, // 50: dieter.v1.RemoteDesktopHostEvent.cursor:type_name -> dieter.v1.RemoteDesktopCursor
-	56, // 51: dieter.v1.RemoteDesktopHostEvent.state:type_name -> dieter.v1.RemoteDesktopSessionState
-	43, // 52: dieter.v1.RemoteDesktopHostEvent.reference:type_name -> dieter.v1.RemoteDesktopReference
-	54, // 53: dieter.v1.PeerVersion.clock:type_name -> dieter.v1.PeerVersion.ClockEntry
-	46, // 54: dieter.v1.PeerRecord.versions:type_name -> dieter.v1.PeerVersion
-	55, // [55:55] is the sub-list for method output_type
-	55, // [55:55] is the sub-list for method input_type
-	55, // [55:55] is the sub-list for extension type_name
-	55, // [55:55] is the sub-list for extension extendee
-	0,  // [0:55] is the sub-list for field type_name
+	19, // 34: dieter.v1.Conversation.presentations:type_name -> dieter.v1.ContentPresentation
+	22, // 35: dieter.v1.TaskPlan.phases:type_name -> dieter.v1.TaskPlanPhase
+	23, // 36: dieter.v1.TaskPlanPhase.tasks:type_name -> dieter.v1.TaskPlanItem
+	25, // 37: dieter.v1.UiMessage.parts:type_name -> dieter.v1.MessagePart
+	25, // 38: dieter.v1.QueuedMessage.parts:type_name -> dieter.v1.MessagePart
+	28, // 39: dieter.v1.QueuedMessage.selection:type_name -> dieter.v1.HarnessSelection
+	52, // 40: dieter.v1.HarnessSelection.provider_options:type_name -> dieter.v1.HarnessSelection.ProviderOptionsEntry
+	53, // 41: dieter.v1.ValidationCommand.environment:type_name -> dieter.v1.ValidationCommand.EnvironmentEntry
+	1,  // 42: dieter.v1.RemoteDesktopPointerButton.button:type_name -> dieter.v1.RemoteDesktopPointerButton.Button
+	34, // 43: dieter.v1.RemoteDesktopInput.pointer_move:type_name -> dieter.v1.RemoteDesktopPointerMove
+	35, // 44: dieter.v1.RemoteDesktopInput.pointer_button:type_name -> dieter.v1.RemoteDesktopPointerButton
+	36, // 45: dieter.v1.RemoteDesktopInput.scroll:type_name -> dieter.v1.RemoteDesktopScroll
+	37, // 46: dieter.v1.RemoteDesktopInput.key:type_name -> dieter.v1.RemoteDesktopKey
+	39, // 47: dieter.v1.RemoteDesktopInput.release_all:type_name -> dieter.v1.RemoteDesktopReleaseAll
+	38, // 48: dieter.v1.RemoteDesktopInput.text:type_name -> dieter.v1.RemoteDesktopText
+	43, // 49: dieter.v1.RemoteDesktopReceiverFeedback.decoded_references:type_name -> dieter.v1.RemoteDesktopReference
+	55, // 50: dieter.v1.RemoteDesktopReceiverFeedback.render_measurement:type_name -> dieter.v1.RemoteDesktopRenderMeasurement
+	42, // 51: dieter.v1.RemoteDesktopHostEvent.cursor:type_name -> dieter.v1.RemoteDesktopCursor
+	56, // 52: dieter.v1.RemoteDesktopHostEvent.state:type_name -> dieter.v1.RemoteDesktopSessionState
+	43, // 53: dieter.v1.RemoteDesktopHostEvent.reference:type_name -> dieter.v1.RemoteDesktopReference
+	54, // 54: dieter.v1.PeerVersion.clock:type_name -> dieter.v1.PeerVersion.ClockEntry
+	46, // 55: dieter.v1.PeerRecord.versions:type_name -> dieter.v1.PeerVersion
+	56, // [56:56] is the sub-list for method output_type
+	56, // [56:56] is the sub-list for method input_type
+	56, // [56:56] is the sub-list for extension type_name
+	56, // [56:56] is the sub-list for extension extendee
+	0,  // [0:56] is the sub-list for field type_name
 }
 
 func init() { file_dieter_v1_common_proto_init() }

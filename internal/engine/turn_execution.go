@@ -235,6 +235,8 @@ func (s *Service) runTurn(ctx context.Context, detail model.CardDetail, turnID s
 			if err := json.Unmarshal(output.Presentation, &presentation); err != nil {
 				return err
 			}
+			// The result belongs to this turn's reply, whatever the worker sent.
+			presentation.MessageID = request.ResponseMessageID
 			_, err := s.PresentConversationContent(ctx, detail.Card.ID, turnID, presentation)
 			return err
 		case "error":

@@ -1888,7 +1888,7 @@ Usage: dieter file list (--project PROJECT|--card CARD|--folder FOLDER) [--check
 ### dieter file read
 
 ```text
-Usage: dieter file read (--project PROJECT|--card CARD|--folder FOLDER) [--checkout ID] [--output FILE|-] [--format content|json] PATH
+Usage: dieter file read (--project PROJECT|--card CARD|--folder FOLDER) [--checkout ID] [--presentation ID] [--output FILE|-] [--format content|json] PATH
 ```
 
 ### dieter file save

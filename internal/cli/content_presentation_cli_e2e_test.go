@@ -9,6 +9,7 @@ import (
 
 	dieterv1 "github.com/dbpprt/dieter/internal/gen/dieter/v1"
 	"github.com/dbpprt/dieter/internal/model"
+	"github.com/dbpprt/dieter/internal/platform/fsx"
 	"github.com/dbpprt/dieter/internal/store"
 	"github.com/dbpprt/dieter/internal/store/kanban"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -57,6 +58,10 @@ func assertContentPresentationCLI(t *testing.T, client *CLI, output *bytes.Buffe
 		conversation, err := data.Conversations.Get(card.ID)
 		if err != nil || conversation.PresentedContent == nil || conversation.PresentedContent.ID != file.Id || len(conversation.Messages) != 0 || conversation.Status != "idle" {
 			t.Fatalf("presentation changed conversation: %#v %v", conversation, err)
+		}
+		shown := runDaemonCLI(t, client, output, "file", "read", "--card", card.ID, "--presentation", file.GetId(), "README.md")
+		if fsx.Revision([]byte(shown)) != file.GetRevision() {
+			t.Fatalf("presented version: %q", shown)
 		}
 		raw = runDaemonCLI(t, client, output, scope, "present", "--url", "https://example.test/results", card.ID)
 		var browser dieterv1.ContentPresentation
