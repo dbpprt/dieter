@@ -50,11 +50,9 @@ func daemonCLIWithRunner(t *testing.T, runner harness.Runner) (*CLI, *bytes.Buff
 	application := api.NewWithOptions(data, slog.New(slog.NewTextHandler(io.Discard, nil)), api.Options{Runner: runner, Catalog: testkit.MockCatalog(), PrivacyDriver: &cliPrivacyFixture{}, PrivacyBootID: func(context.Context) (string, error) { return "cli-boot", nil }})
 	host := testkit.HTTPServer(application.Handler())
 	t.Cleanup(host.Close)
-	if _, err := link.NewStatusWriter(root, link.RuntimeStatus{
+	keepRuntimeStatus(t, root, link.RuntimeStatus{
 		PID: os.Getpid(), Version: "test", State: "running", ListenAddress: strings.TrimPrefix(host.URL, "http://"), GatewayState: link.GatewayNotEnrolled,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
 	output := &bytes.Buffer{}
 	client := New(data.Root)
 
@@ -62,6 +60,32 @@ func daemonCLIWithRunner(t *testing.T, runner harness.Runner) (*CLI, *bytes.Buff
 	client.Out, client.Err = output, output
 	t.Cleanup(client.Close)
 	return client, output, data
+}
+
+// keepRuntimeStatus reports a running daemon in root until the test ends. The
+// CLI takes a report older than 20 seconds for a daemon that died, so a slow
+// host needs the heartbeat that dieter serve has too.
+func keepRuntimeStatus(t *testing.T, root string, status link.RuntimeStatus) {
+	t.Helper()
+	writer, err := link.NewStatusWriter(root, status)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		ticker := time.NewTicker(3 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ticker.C:
+				_ = writer.Touch()
+			}
+		}
+	}()
+	t.Cleanup(func() { close(stop); <-stopped })
 }
 
 func runDaemonCLI(t *testing.T, client *CLI, output *bytes.Buffer, args ...string) string {

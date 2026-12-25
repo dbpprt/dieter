@@ -93,6 +93,23 @@ so far. Commands that need an interactive terminal, such as `terminal attach`,
 are not useful here; use `terminal create`, `terminal write` and a bounded
 `terminal watch` instead.
 
+## Ask what needs you
+
+Ask the app "what needs me?" or "what is running?". It can answer with two
+commands, whatever the number of projects and machines:
+
+- `["inbox"]` lists unread replies, failed turns and running agents, like the
+  Inbox in the Dieter apps.
+- `["inbox", "show", "CARD_ID"]` reads the last reply of one of them from the
+  machine that owns it.
+
+Both only read. A reply that the app summarized for you stays unread in your
+own Inbox until you open it there. The app may still ask you to confirm each
+call, because its one tool can also run commands that change things.
+
+Machines on a release without `dieter inbox` answer `unknown command "inbox"`.
+Update the machines that serve your connector first.
+
 ## See and revoke connected apps
 
 ```sh

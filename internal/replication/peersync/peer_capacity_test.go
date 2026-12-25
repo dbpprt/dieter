@@ -109,6 +109,36 @@ func TestPeerCatchUpRoundsAreBoundedAndResume(t *testing.T) {
 		t.Fatalf("missing completed exchange: %+v %v", diagnostics, err)
 	}
 }
+
+// A peer can refuse our records in the round that did not finish reading its
+// own. Only a "push" failure says that nothing of the peer is missing here.
+func TestPeerPushFailureTellsWhetherThePullFinished(t *testing.T) {
+	t.Parallel()
+	s := testkit.Store(t)
+	defer s.Close()
+	binding, err := s.Replica.BindPeerAccount("account", "github:1", "local", "https://gateway.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	remote := &retainedPeerClient{epoch: "epoch_1", received: map[string]crdt.Record{}, failPush: true}
+	for i := range peerExchangePages + 1 {
+		r, err := crdt.Put(crdt.Record{}, "kv.retained", fmt.Sprintf("id_%03d", i), "remote_actor", "", []byte(`true`), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		remote.records = append(remote.records, r)
+	}
+	for _, want := range []string{"catchup", "push"} {
+		if err := (&PeerSync{Store: s}).Exchange(t.Context(), binding, remote); err == nil {
+			t.Fatal("the push did not fail")
+		}
+		diagnostics, err := s.Replica.PeerSyncDiagnostics(binding.Account)
+		if err != nil || len(diagnostics) != 1 || diagnostics[0].Direction != want || diagnostics[0].FailureCode == "" || diagnostics[0].LastSuccessAt != "" {
+			t.Fatalf("want %s: %+v %v", want, diagnostics, err)
+		}
+	}
+}
+
 func TestPeerReplacedReplicaReceivesRetainedDeletesAndLostReplyReplay(t *testing.T) {
 	t.Parallel()
 	s := testkit.Store(t)

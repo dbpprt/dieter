@@ -47,6 +47,12 @@ func commandTable() []command {
 			run:     (*CLI).daemonBackedStatus,
 		},
 		{
+			name:        "inbox",
+			summary:     "What needs you and which agents run now, across every machine and project",
+			run:         (*CLI).rpcInbox,
+			subcommands: []string{"show"},
+		},
+		{
 			name:        "harness",
 			aliases:     []string{"harnesses"},
 			summary:     "List target daemon harnesses, models (per signed-in account), and options",

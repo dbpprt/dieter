@@ -264,7 +264,7 @@ func (c *CLI) dialDieter(ctx context.Context) (*dieterTransport, error) {
 		return nil, fmt.Errorf("Dieter daemon update required: installed %q, minimum %s", machine.GetReleaseVersion(), machine.GetMinimumReleaseVersion())
 	}
 	if !machine.GetOnline() {
-		return nil, fmt.Errorf("Dieter machine %s (%s) is offline", machine.GetName(), machine.GetId())
+		return nil, fmt.Errorf("Dieter machine %s (%s) is offline", displayName(machine.GetName()), machine.GetId())
 	}
 	peer, err := c.trustedPeer(machine)
 	if err != nil {
@@ -272,7 +272,7 @@ func (c *CLI) dialDieter(ctx context.Context) (*dieterTransport, error) {
 	}
 	route, err := gateway.client.ResolveDaemonRoute(ctx, &gatewayv1.DaemonRef{DaemonId: machine.GetId()})
 	if err != nil {
-		return nil, fmt.Errorf("resolve route to %s: %w", machine.GetName(), err)
+		return nil, fmt.Errorf("resolve route to %s: %w", displayName(machine.GetName()), err)
 	}
 	credential := &directCredential{timeout: c.connectionTimeout(), exchange: func(ctx context.Context) (*gatewayv1.DaemonAccessToken, error) {
 		return gateway.client.ExchangeDaemonToken(ctx, &gatewayv1.ExchangeDaemonTokenRequest{DaemonId: machine.GetId(), ClientKeyThumbprint: peer.deviceID})
@@ -297,7 +297,7 @@ func (c *CLI) dialDieter(ctx context.Context) (*dieterTransport, error) {
 		cancel()
 	}
 	if !route.GetRelayAvailable() {
-		return nil, fmt.Errorf("Dieter machine %s has no reachable direct route and its relay is unavailable", machine.GetName())
+		return nil, fmt.Errorf("Dieter machine %s has no reachable direct route and its relay is unavailable", displayName(machine.GetName()))
 	}
 	// The relay carries an opaque tunnel to the daemon's own TLS endpoint;
 	// every reconnect opens a fresh tunnel on the command lane.
@@ -359,7 +359,7 @@ func (c *CLI) trustedPeer(machine *gatewayv1.Daemon) (*trustedDaemon, error) {
 	}
 	daemon := pinned.Daemon(machine.GetId())
 	if daemon == nil {
-		return nil, fmt.Errorf("Dieter machine %s (%s) is not a trusted device of this account; approve its code with `dieter device approve CODE`", machine.GetName(), machine.GetId())
+		return nil, fmt.Errorf("Dieter machine %s (%s) is not a trusted device of this account; approve its code with `dieter device approve CODE`", displayName(machine.GetName()), machine.GetId())
 	}
 	certificate, err := identity.DeviceCertificate()
 	if err != nil {

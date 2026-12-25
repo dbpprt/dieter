@@ -10,6 +10,20 @@ copy the **Unreleased** notes into a section named after that exact version
 
 No unreleased changes.
 
+## 0.7.480
+
+### Added
+
+- `dieter inbox` shows what needs you and which agents run now, for every
+  project and machine of the account: the same rows, order, pins and rules as
+  the Inbox in the apps. It filters by status, project, machine and text, prints
+  a table, JSON or IDs, and says when a machine is offline or behind.
+- `dieter inbox show ID` reads the last reply of one conversation on the machine
+  that owns it, without tool output, with the reason of a failed turn, the
+  changed files and the pull request. Both commands leave replies unread.
+- Claude and ChatGPT connectors can answer "what needs me?" with these two
+  commands instead of listing every board.
+
 ## 0.7.479
 
 ### Fixed

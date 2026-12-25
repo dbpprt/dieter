@@ -99,6 +99,28 @@ the roster on the account's first machine and prints a recovery key once;
 only on the machine itself, and agent turns cannot change device trust. See
 [trusted devices](/docs/machines/#trusted-devices).
 
+### See what needs you
+
+```sh
+dieter inbox                          # unread replies, failed turns, running agents
+dieter inbox --status all --limit 20  # the whole Inbox, 20 rows at a time
+dieter inbox --project web --status review
+dieter inbox show CARD_ID             # read one last reply, wherever it runs
+```
+
+`dieter inbox` prints the rows of the apps' Inbox in the same order, with the
+same pins and rules, for every project and machine of your account. Any one
+machine can answer. A row from a machine that is offline or behind says so, and
+**may be incomplete** in the first line means that newer conversations can be
+missing; a warning names the machine. Add `--format json` for scripts.
+
+`dieter inbox show` prints the final text of the last reply, the reason if the
+last turn failed, the changed files and the pull request. It finds the machine
+that owns the conversation by itself, and that machine must be online.
+
+Neither command changes anything. A reply you read here stays unread until you
+open it in an app or run `dieter card read`.
+
 ### Create and follow a task
 
 ```sh
