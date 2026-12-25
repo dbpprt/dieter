@@ -859,6 +859,9 @@ func (runner *isolatedRunner) run(ctx context.Context, request harness.Request, 
 	if request.Prompt == performanceStreamPrompt {
 		return runPerformanceStream(ctx, request, emit)
 	}
+	if isResultsUpdate(request) {
+		return runResultsUpdate(ctx, request, emit)
+	}
 	if runner.showcase {
 		if script := showcaseScript(request); script != nil {
 			return runShowcaseTurn(ctx, request, emit, script)

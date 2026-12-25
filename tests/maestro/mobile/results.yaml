@@ -1,0 +1,82 @@
+# What an agent presents: cards in the transcript → the results list → a page
+# with scripts and network off → a report the agent presents again, whose first
+# version stays readable.
+appId: ${APP_ID}
+name: Results
+tags: [full]
+---
+- runFlow: common/launch.yaml
+- tapOn:
+    text: "Projects"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Main"
+    timeout: 40000
+- tapOn:
+    text: "Main"
+    waitToSettleTimeoutMs: 500
+# Phones show one lane at a time.
+- runFlow:
+    when:
+      visible:
+        id: lane-2
+    commands:
+      - tapOn:
+          id: lane-2
+          waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Load test the rate limiter"
+    timeout: 30000
+- tapOn:
+    text: "Load test the rate limiter"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: ".*Grafana board.*"
+    timeout: 60000
+- takeScreenshot: results-transcript
+- tapOn:
+    id: chrome-pane-results
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: "Limiter dashboard.*"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Requests by plan"
+    timeout: 60000
+- assertVisible: "Scripts and network are off.*"
+# The page's script would write this.
+- assertNotVisible: "Live: refreshing.*"
+- takeScreenshot: results-page
+- runFlow: common/back.yaml
+- runFlow: common/back.yaml
+- tapOn:
+    id: message-input
+    waitToSettleTimeoutMs: 500
+- inputText: "Repeat the load test with twice the traffic."
+- tapOn:
+    id: send-message
+    waitToSettleTimeoutMs: 500
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- extendedWaitUntil:
+    visible: ".*Load test report.*Version 2.*"
+    timeout: 90000
+- tapOn:
+    text: ".*Load test report.*Version 2.*"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Version 2 of 2.*"
+    timeout: 60000
+- tapOn:
+    id: artifact-previous
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Version 1 of 2.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: ".*2,000 requests per second.*"
+    timeout: 60000
+- takeScreenshot: results-older-version
