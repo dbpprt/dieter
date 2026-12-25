@@ -12,14 +12,11 @@ import android.net.Uri
 import android.os.Build
 import android.view.ContextThemeWrapper
 import android.view.View
-import android.view.ViewGroup
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -172,21 +169,19 @@ internal actual fun SandboxedPage(
                 val theme =
                     if (dark) android.R.style.Theme_DeviceDefault
                     else android.R.style.Theme_DeviceDefault_Light
-                WebView(ContextThemeWrapper(context, theme)).apply {
-                    // Wrapping its content, a web view gives pages a height of zero.
-                    layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
-                    lock(settings)
-                    setBackgroundColor(Color.WHITE)
-                    // An empty web view is white, which flashes in the dark.
-                    visibility = View.INVISIBLE
-                    webViewClient = SandboxClient(html, { link(it) }, { failed(it) })
-                    loadUrl(ArtifactPages.ORIGIN)
-                }
+                val page = WebView(ContextThemeWrapper(context, theme))
+                lock(page.settings)
+                page.setBackgroundColor(Color.WHITE)
+                // An empty web view is white, which flashes in the dark.
+                page.visibility = View.INVISIBLE
+                page.webViewClient = SandboxClient(html, { link(it) }, { failed(it) })
+                page.loadUrl(ArtifactPages.ORIGIN)
+                ClippedView(page)
             },
-            modifier = modifier.clipToBounds(),
+            modifier = modifier,
             onRelease = {
-                it.stopLoading()
-                it.destroy()
+                it.content.stopLoading()
+                it.content.destroy()
             },
         )
     }
