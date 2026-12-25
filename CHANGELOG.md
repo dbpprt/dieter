@@ -8,6 +8,10 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
+No unreleased changes.
+
+## 0.7.479
+
 ### Fixed
 
 - A Strix scan that the model ends without a report no longer looks finished.
