@@ -659,6 +659,9 @@ type ContentPresentation struct {
 	Revision string `json:"revision,omitempty"`
 	Size     int64  `json:"size,omitempty"`
 	MimeType string `json:"mimeType,omitempty"`
+	// Version counts the different contents presented at the same path or URL,
+	// from 1; the reducer sets it, so it stays when the history is cut.
+	Version int `json:"version,omitempty"`
 }
 
 // ProviderStatus is the latest transient provider connectivity report for the
