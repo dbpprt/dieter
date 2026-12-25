@@ -1018,6 +1018,10 @@ public nonisolated struct Dieter_V1_ContentPresentation: Sendable {
 
   public var mimeType: String = String()
 
+  /// The version of its path this shows, from 1: consecutive presentations of
+  /// equal content share it. It stays when older presentations leave the list.
+  public var version: Int32 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -3787,7 +3791,7 @@ nonisolated extension Dieter_V1_ProviderStatus: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension Dieter_V1_ContentPresentation: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ContentPresentation"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}path\0\u{1}url\0\u{1}line\0\u{1}title\0\u{3}message_id\0\u{3}created_at\0\u{1}revision\0\u{1}size\0\u{3}mime_type\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}path\0\u{1}url\0\u{1}line\0\u{1}title\0\u{3}message_id\0\u{3}created_at\0\u{1}revision\0\u{1}size\0\u{3}mime_type\0\u{1}version\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3805,6 +3809,7 @@ nonisolated extension Dieter_V1_ContentPresentation: SwiftProtobuf.Message, Swif
       case 8: try { try decoder.decodeSingularStringField(value: &self.revision) }()
       case 9: try { try decoder.decodeSingularInt64Field(value: &self.size) }()
       case 10: try { try decoder.decodeSingularStringField(value: &self.mimeType) }()
+      case 11: try { try decoder.decodeSingularInt32Field(value: &self.version) }()
       default: break
       }
     }
@@ -3841,6 +3846,9 @@ nonisolated extension Dieter_V1_ContentPresentation: SwiftProtobuf.Message, Swif
     if !self.mimeType.isEmpty {
       try visitor.visitSingularStringField(value: self.mimeType, fieldNumber: 10)
     }
+    if self.version != 0 {
+      try visitor.visitSingularInt32Field(value: self.version, fieldNumber: 11)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3855,6 +3863,7 @@ nonisolated extension Dieter_V1_ContentPresentation: SwiftProtobuf.Message, Swif
     if lhs.revision != rhs.revision {return false}
     if lhs.size != rhs.size {return false}
     if lhs.mimeType != rhs.mimeType {return false}
+    if lhs.version != rhs.version {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

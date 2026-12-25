@@ -323,6 +323,7 @@ func protoContentPresentation(value *model.ContentPresentation) *dieterv1.Conten
 		Id: value.ID, Path: value.Path, Url: value.URL, Line: int32(value.Line), Title: value.Title,
 		MessageId: value.MessageID, CreatedAt: value.CreatedAt,
 		Revision: value.Revision, Size: value.Size, MimeType: value.MimeType,
+		Version: int32(value.Version),
 	}
 }
 

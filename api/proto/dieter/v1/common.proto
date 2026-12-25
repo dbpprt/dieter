@@ -293,6 +293,9 @@ message ContentPresentation {
   string revision = 8;
   int64 size = 9;
   string mime_type = 10;
+  // The version of its path this shows, from 1: consecutive presentations of
+  // equal content share it. It stays when older presentations leave the list.
+  int32 version = 11;
 }
 
 message Subagent {

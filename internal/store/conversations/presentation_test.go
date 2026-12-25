@@ -110,9 +110,35 @@ func TestPresentationHistoryIsBounded(t *testing.T) {
 	t.Parallel()
 	conversation := model.Conversation{}
 	for index := range 130 {
-		conversations.ReducePresentation(&conversation, model.ContentPresentation{ID: strconv.Itoa(index)})
+		conversations.ReducePresentation(&conversation, model.ContentPresentation{ID: strconv.Itoa(index), Path: "report.md", Revision: strconv.Itoa(index)})
 	}
-	if len(conversation.Presentations) != 100 || conversation.Presentations[0].ID != "30" || conversation.PresentedContent.ID != "129" {
-		t.Fatalf("history=%d first=%#v", len(conversation.Presentations), conversation.Presentations[0])
+	first := conversation.Presentations[0]
+	if len(conversation.Presentations) != 100 || first.ID != "30" || conversation.PresentedContent.ID != "129" {
+		t.Fatalf("history=%d first=%#v", len(conversation.Presentations), first)
+	}
+	// What a reader calls version 31 keeps that name when older ones are dropped.
+	if first.Version != 31 || conversation.PresentedContent.Version != 130 {
+		t.Fatalf("versions first=%d latest=%d", first.Version, conversation.PresentedContent.Version)
+	}
+}
+
+func TestPresentationVersionsCountContentPerPath(t *testing.T) {
+	t.Parallel()
+	conversation := model.Conversation{}
+	versions := []int{}
+	for _, value := range []model.ContentPresentation{
+		{Path: "a.md", Revision: "1"},
+		{Path: "b.md", Revision: "1"},
+		{Path: "a.md", Revision: "1"},
+		{Path: "a.md", Revision: "2"},
+		{URL: "https://example.test"},
+		{URL: "https://example.test"},
+		{Path: "a.md", Revision: "1", Version: 40},
+	} {
+		conversations.ReducePresentation(&conversation, value)
+		versions = append(versions, conversation.PresentedContent.Version)
+	}
+	if want := []int{1, 1, 1, 2, 1, 1, 3}; !slices.Equal(versions, want) {
+		t.Fatalf("versions=%v want %v", versions, want)
 	}
 }

@@ -2124,9 +2124,12 @@ type ContentPresentation struct {
 	// The file as it was presented: FileDocument.revision, its size and media
 	// type. Two presentations of one path with equal revisions show the same
 	// version. ReadFileRequest.presentation_id reads it after the file changed.
-	Revision      string `protobuf:"bytes,8,opt,name=revision,proto3" json:"revision,omitempty"`
-	Size          int64  `protobuf:"varint,9,opt,name=size,proto3" json:"size,omitempty"`
-	MimeType      string `protobuf:"bytes,10,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	Revision string `protobuf:"bytes,8,opt,name=revision,proto3" json:"revision,omitempty"`
+	Size     int64  `protobuf:"varint,9,opt,name=size,proto3" json:"size,omitempty"`
+	MimeType string `protobuf:"bytes,10,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	// The version of its path this shows, from 1: consecutive presentations of
+	// equal content share it. It stays when older presentations leave the list.
+	Version       int32 `protobuf:"varint,11,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2229,6 +2232,13 @@ func (x *ContentPresentation) GetMimeType() string {
 		return x.MimeType
 	}
 	return ""
+}
+
+func (x *ContentPresentation) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
 }
 
 type Subagent struct {
@@ -5431,7 +5441,7 @@ const file_dieter_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"message_id\x18\x06 \x01(\tR\tmessageId\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\tR\tupdatedAt\"\x80\x02\n" +
+	"updated_at\x18\a \x01(\tR\tupdatedAt\"\x9a\x02\n" +
 	"\x13ContentPresentation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x10\n" +
@@ -5445,7 +5455,8 @@ const file_dieter_v1_common_proto_rawDesc = "" +
 	"\brevision\x18\b \x01(\tR\brevision\x12\x12\n" +
 	"\x04size\x18\t \x01(\x03R\x04size\x12\x1b\n" +
 	"\tmime_type\x18\n" +
-	" \x01(\tR\bmimeType\"\x98\a\n" +
+	" \x01(\tR\bmimeType\x12\x18\n" +
+	"\aversion\x18\v \x01(\x05R\aversion\"\x98\a\n" +
 	"\bSubagent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x1d\n" +

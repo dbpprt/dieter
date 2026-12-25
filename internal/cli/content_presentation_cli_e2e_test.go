@@ -52,7 +52,7 @@ func assertContentPresentationCLI(t *testing.T, client *CLI, output *bytes.Buffe
 		if err := protojson.Unmarshal([]byte(raw), &file); err != nil {
 			t.Fatal(err)
 		}
-		if file.GetId() == "" || file.GetPath() != "README.md" || file.GetLine() != 2 || file.GetTitle() != "Deliverable" {
+		if file.GetId() == "" || file.GetPath() != "README.md" || file.GetLine() != 2 || file.GetTitle() != "Deliverable" || file.GetVersion() != 1 {
 			t.Fatalf("presentation: %s", raw)
 		}
 		conversation, err := data.Conversations.Get(card.ID)

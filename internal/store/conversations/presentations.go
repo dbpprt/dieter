@@ -127,6 +127,18 @@ func reducePresentation(conversation *model.Conversation, presentation model.Con
 	if presentation.MessageID == "" && len(conversation.Messages) > 0 {
 		presentation.MessageID = conversation.Messages[len(conversation.Messages)-1].ID
 	}
+	presentation.Version = 1
+	for index := len(conversation.Presentations) - 1; index >= 0; index-- {
+		earlier := conversation.Presentations[index]
+		if earlier.Path != presentation.Path || earlier.URL != presentation.URL {
+			continue
+		}
+		presentation.Version = earlier.Version
+		if earlier.Revision != presentation.Revision {
+			presentation.Version++
+		}
+		break
+	}
 	conversation.PresentedContent = &presentation
 	history := append(conversation.Presentations, presentation)
 	if len(history) > maxPresentations {
