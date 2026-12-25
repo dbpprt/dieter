@@ -47,8 +47,14 @@ tags: [full]
 # The page's script would write this.
 - assertNotVisible: "Live: refreshing.*"
 - takeScreenshot: results-page
-- runFlow: common/back.yaml
-- runFlow: common/back.yaml
+# Back to its card. On an iPad the board beside the page has a back button too,
+# with the same id.
+- tapOn:
+    id: chrome-artifact-menu
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: "Show in conversation"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: message-input
     waitToSettleTimeoutMs: 500
@@ -80,7 +86,12 @@ tags: [full]
     visible: ".*2,000 requests per second.*"
     timeout: 60000
 - takeScreenshot: results-older-version
+- tapOn:
+    id: chrome-artifact-menu
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: "Show in conversation"
+    waitToSettleTimeoutMs: 500
 # Put the card back: at the top of Running it would push the cards other flows
 # open under the navigation of a small screen.
-- runFlow: common/back.yaml
 - runFlow: common/move-to-review.yaml
