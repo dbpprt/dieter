@@ -37,8 +37,9 @@ class ArtifactPagesTest {
     @Test
     fun anSvgIsShownAsAnImage() {
         val svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"
-        val page = ArtifactPages.imagePage(svg.encodeUtf8())
+        val page = ArtifactPages.imagePage(svg.encodeUtf8(), "A \"quoted\" <chart>")
         assertFalse("<script" in page || "<svg" in page)
+        assertTrue("alt=\"A &quot;quoted&quot; &lt;chart>\"" in page)
         assertTrue("src=\"data:image/svg+xml;base64,${svg.encodeUtf8().base64()}\"" in page)
     }
 

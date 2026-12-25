@@ -2,6 +2,8 @@ package com.getdieter.core.artifacts
 
 import com.getdieter.api.v1.ContentPresentation
 import com.getdieter.api.v1.Conversation
+import com.getdieter.api.v1.FileDocument
+import com.getdieter.core.composition.Attachments
 import com.getdieter.core.files.CodeLanguage
 import com.getdieter.core.files.FilePaths
 import com.getdieter.core.files.codeLanguageForPath
@@ -135,6 +137,14 @@ object Artifacts {
         }
         return ArtifactPlacements(placed, leading)
     }
+
+    /**
+     * The type [document] leaves Dieter with: other apps are offered by it, so it is never empty.
+     */
+    fun mimeType(document: FileDocument): String =
+        Attachments.mediaType(document.mime_type, document.name).let {
+            if (it == Attachments.OCTET_STREAM && !document.binary) "text/plain" else it
+        }
 
     private fun id(presentation: ContentPresentation): String? =
         when {

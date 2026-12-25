@@ -5,6 +5,7 @@ import com.getdieter.api.v1.CardDetail
 import com.getdieter.api.v1.ContentPresentation
 import com.getdieter.api.v1.Conversation
 import com.getdieter.api.v1.ConversationSnapshot
+import com.getdieter.api.v1.FileDocument
 import com.getdieter.api.v1.MessagePart
 import com.getdieter.api.v1.UiMessage
 import com.getdieter.client.v1.ArtifactKind as ClientArtifactKind
@@ -186,5 +187,15 @@ class ArtifactsTest {
             listOf(latest),
             Artifacts.presentations(Conversation(presented_content = latest)),
         )
+    }
+
+    @Test
+    fun aFileLeavesWithATypeOtherAppsUnderstand() {
+        fun type(name: String, mime: String = "", binary: Boolean = false) =
+            Artifacts.mimeType(FileDocument(name = name, mime_type = mime, binary = binary))
+        assertEquals("text/html", type("page.html"))
+        assertEquals("text/html", type("page", "text/html; charset=utf-8"))
+        assertEquals("text/plain", type("limiter.go"))
+        assertEquals("application/octet-stream", type("core.bin", binary = true))
     }
 }

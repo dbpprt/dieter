@@ -51,16 +51,20 @@ object ArtifactPages {
 
     /**
      * A page showing [svg] as an image, where it cannot run scripts or load anything. Its plate
-     * stays light: SVGs without a background are drawn for paper.
+     * stays light: SVGs without a background are drawn for paper. Screen readers announce [title].
      */
-    fun imagePage(svg: ByteString): String =
+    fun imagePage(svg: ByteString, title: String): String =
         "<!doctype html><meta charset=\"utf-8\">" +
             "<meta http-equiv=\"Content-Security-Policy\" content=\"$POLICY\">" +
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
             "<style>html,body{margin:0;height:100%;background:#fff}" +
-            "body{display:flex;align-items:center;justify-content:center;padding:16px;" +
-            "box-sizing:border-box}img{max-width:100%;max-height:100%}</style>" +
-            "<img alt=\"\" src=\"data:image/svg+xml;base64,${svg.base64()}\">"
+            // Fills the page even for an SVG that states no size.
+            "body{padding:16px;box-sizing:border-box}" +
+            "img{width:100%;height:100%;object-fit:contain}</style>" +
+            "<img alt=\"${attribute(title)}\" src=\"data:image/svg+xml;base64,${svg.base64()}\">"
+
+    private fun attribute(text: String) =
+        text.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;")
 
     private val script = Regex("<script[\\s>/]|\\son[a-z]+\\s*=", RegexOption.IGNORE_CASE)
     private val remote =
