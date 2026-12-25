@@ -29,6 +29,7 @@ class ArtifactViewerTest {
             message_id = "m$number",
             revision = "r$number",
             size = 10,
+            version = number,
         )
 
     private inner class Fixture(scope: TestScope) {
@@ -193,6 +194,49 @@ class ArtifactViewerTest {
         runCurrent()
         assertEquals(ArtifactViewer.MISSING, fixture.view.error)
         assertFalse(fixture.view.loading)
+    }
+
+    @Test
+    fun aTranscriptThatCannotBeReadYetIsWaitedFor() = runTest {
+        val fixture = Fixture(this)
+        fixture.conversation.value =
+            ConversationArtifacts("d", emptyList(), loaded = false, waiting = true)
+        fixture.viewer.open("c", "file:report.md")
+        runCurrent()
+        assertTrue(fixture.view.waiting)
+        assertFalse(fixture.view.loading)
+        assertEquals(
+            "Studio is not reachable right now. The result opens when it is back.",
+            fixture.view.error,
+        )
+        fixture.conversation.value = fixture.artifacts(version(1))
+        runCurrent()
+        assertEquals("content of p1", fixture.view.document?.content)
+        assertFalse(fixture.view.waiting)
+        assertNull(fixture.view.error)
+    }
+
+    @Test
+    fun theOpenVersionStaysItselfWhenOlderOnesAreDropped() = runTest {
+        val fixture = Fixture(this)
+        fixture.conversation.value = fixture.artifacts(version(1), version(2), version(3))
+        fixture.viewer.open("c", "file:report.md", version = 2)
+        runCurrent()
+        fixture.conversation.value = fixture.artifacts(version(2), version(3))
+        runCurrent()
+        assertEquals("p2", fixture.view.artifact?.version(fixture.view.version)?.latest?.id)
+        // Dropped itself, it stays readable, and the newer one is still offered.
+        fixture.conversation.value = fixture.artifacts(version(3))
+        runCurrent()
+        assertEquals("content of p2", fixture.view.document?.content)
+        assertEquals(ArtifactKind.MARKDOWN, fixture.view.kind)
+        assertEquals(3, fixture.view.newerVersion)
+        // The transcript leaving memory does not close it either.
+        fixture.conversation.value = ConversationArtifacts("", emptyList(), loaded = false)
+        runCurrent()
+        assertEquals("content of p2", fixture.view.document?.content)
+        assertEquals("d", fixture.view.daemonId)
+        assertEquals(1, fixture.requests.size)
     }
 
     @Test

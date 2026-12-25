@@ -135,7 +135,7 @@ internal fun ArtifactCard(
  */
 @Composable
 internal fun NewResultPill(artifact: Artifact, modifier: Modifier = Modifier, onOpen: () -> Unit) {
-    val label = if (artifact.versions.size > 1) "Updated result" else "New result"
+    val label = if (artifact.versions.last().number > 1) "Updated result" else "New result"
     Row(
         modifier
             .shadow(6.dp, CircleShape)

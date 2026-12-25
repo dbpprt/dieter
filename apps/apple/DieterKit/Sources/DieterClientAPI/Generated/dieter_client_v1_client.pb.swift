@@ -5247,7 +5247,8 @@ public nonisolated struct ClientArtifactVersion: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// From 1.
+  /// From 1. It never changes, so the first one listed is higher once the
+  /// conversation dropped older ones.
   public var number: Int32 = 0
 
   public var presentationID: String = String()

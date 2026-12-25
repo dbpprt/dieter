@@ -305,22 +305,20 @@ private fun Transcript(
     fun openArtifact(id: String, version: Int) = store.openArtifact(selected, id, version)
     // "Show in conversation" leads to the card, loading earlier messages until it is there.
     val reveal by store.artifacts.reveal.collectAsState()
-    var revealed by remember(selected) { mutableStateOf<ArtifactReveal?>(null) }
-    val revealRow =
-        reveal
-            ?.takeIf { it.cardId == selected }
-            ?.let { target ->
-                view.timeline.indexOfFirst { target.messageId in it.message_ids }
-            }
+    // The marked result and the row its card is on; no row for the cards above the first one.
+    var revealed by remember(selected) { mutableStateOf<Pair<ArtifactReveal, String?>?>(null) }
+    val target = reveal?.takeIf { it.cardId == selected }
+    val revealRow = target?.row(view.timeline, view.unattached_artifacts)
     val earliest = view.timeline.firstOrNull()?.id
     var searchedFrom by remember(reveal) { mutableStateOf<String?>(null) }
     LaunchedEffect(reveal, revealRow, view.loading_earlier, earliest) {
-        val row = revealRow ?: return@LaunchedEffect
+        if (target == null) return@LaunchedEffect
         when {
-            row >= 0 -> {
+            revealRow != null -> {
                 following = false
                 // Lets the transcript stop following its end first.
                 withFrameNanos {}
+                // The cards above the first row are the last item before it.
                 val above =
                     listOf(
                             view.error.isNotBlank(),
@@ -329,8 +327,8 @@ private fun Transcript(
                             view.unattached_artifacts.isNotEmpty(),
                         )
                         .count { it }
-                list.scrollToItem(above + row)
-                revealed = reveal
+                list.scrollToItem(above + revealRow)
+                revealed = target to view.timeline.getOrNull(revealRow)?.id
                 store.artifacts.reveal.value = null
             }
             view.loading_earlier -> Unit
@@ -538,7 +536,15 @@ private fun Transcript(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             view.unattached_artifacts.forEach {
-                                ArtifactCard(it) { openArtifact(it.artifact_id, it.version) }
+                                ArtifactCard(
+                                    it,
+                                    revealed =
+                                        revealed?.let { (result, row) ->
+                                            row == null && result.artifactId == it.artifact_id
+                                        } ?: false,
+                                ) {
+                                    openArtifact(it.artifact_id, it.version)
+                                }
                             }
                         }
                     }
@@ -552,7 +558,7 @@ private fun Transcript(
                         onCopy = {
                             clipboard.setText(AnnotatedString(rowText(row, view)))
                         },
-                        revealed = revealed?.takeIf { it.messageId in row.message_ids }?.artifactId,
+                        revealed = revealed?.takeIf { it.second == row.id }?.first?.artifactId,
                         onArtifact = { openArtifact(it.artifact_id, it.version) },
                     )
                 }

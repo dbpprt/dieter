@@ -27,7 +27,7 @@ enum class ArtifactKind {
     FILE,
 }
 
-/** One version of a result: consecutive presentations of the same content. */
+/** One version of a result: consecutive presentations of the same content, numbered from 1. */
 data class ArtifactVersion(val number: Int, val presentations: List<ContentPresentation>) {
     /** The presentation that describes the version; a repeated one may add a title or a line. */
     val latest: ContentPresentation
@@ -153,17 +153,14 @@ object Artifacts {
             else -> null
         }
 
-    private fun versions(presentations: List<ContentPresentation>): List<ArtifactVersion> {
-        val versions = mutableListOf<ArtifactVersion>()
-        for (presentation in presentations) {
-            val last = versions.lastOrNull()
-            if (last != null && last.latest.revision == presentation.revision)
-                versions[versions.lastIndex] =
-                    last.copy(presentations = last.presentations + presentation)
-            else versions += ArtifactVersion(versions.size + 1, listOf(presentation))
-        }
-        return versions
-    }
+    /**
+     * By the daemon's numbers, which stay when it drops old presentations, so the first one listed
+     * may not be 1. A daemon without the history numbers nothing.
+     */
+    private fun versions(presentations: List<ContentPresentation>): List<ArtifactVersion> =
+        presentations
+            .groupBy { maxOf(1, it.version) }
+            .map { (number, held) -> ArtifactVersion(number, held) }
 
     fun kind(presentation: ContentPresentation): ArtifactKind =
         if (presentation.url.isNotEmpty()) ArtifactKind.LINK
@@ -248,7 +245,7 @@ object Artifacts {
 
     /** "Version 2"; empty while there is only one. */
     fun versionLabel(ref: ArtifactRef): String =
-        if (ref.artifact.versions.size > 1) "Version ${ref.version.number}" else ""
+        if (ref.artifact.latest.number > 1) "Version ${ref.version.number}" else ""
 
     fun accessibilityLabel(ref: ArtifactRef): String =
         listOf(

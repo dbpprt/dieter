@@ -923,7 +923,9 @@ class CoreRuntime(val platform: Platform, val config: RuntimeConfig) {
                     ConversationArtifacts(
                         view.daemonId.orEmpty(),
                         Artifacts.of(Artifacts.presentations(view.conversation)),
-                        loaded = !view.loading,
+                        loaded = view.conversation != null,
+                        // Loading also ends with an error, for example while offline.
+                        waiting = !view.loading,
                     )
                 }
             },

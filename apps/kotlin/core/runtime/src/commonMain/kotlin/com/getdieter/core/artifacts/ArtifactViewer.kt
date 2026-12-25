@@ -26,6 +26,8 @@ data class ConversationArtifacts(
     val artifacts: List<Artifact>,
     /** False until its transcript arrived: a missing result may still come. */
     val loaded: Boolean = true,
+    /** The transcript could not be read; it arrives once its machine answers. */
+    val waiting: Boolean = false,
 )
 
 data class ArtifactView(
@@ -45,9 +47,10 @@ data class ArtifactView(
     /** What the content turned out to be; from the name and media type until it was read. */
     val kind: ArtifactKind?
         get() {
-            val shown = artifact?.version(version)?.latest ?: return artifact?.kind
-            val read = document ?: return Artifacts.kind(shown)
-            return Artifacts.kind(read.path, read.mime_type, read.binary)
+            document?.let {
+                return Artifacts.kind(it.path, it.mime_type, it.binary)
+            }
+            return artifact?.version(version)?.latest?.let(Artifacts::kind) ?: artifact?.kind
         }
 
     /** A version newer than the one shown, or null. */
@@ -130,20 +133,29 @@ class ArtifactViewer(
     }
 
     private fun follow(source: ConversationArtifacts, asked: Int) {
-        val artifact = source.artifacts.firstOrNull { it.id == view.value.artifactId }
-        val moved = source.daemonId != view.value.daemonId
-        mutableView.update {
-            it.copy(
-                daemonId = source.daemonId,
-                artifact = artifact ?: it.artifact,
-                loading = it.loading && (artifact != null || !source.loaded),
-                error =
-                    if (artifact == null && it.artifact == null && source.loaded) MISSING
-                    else it.error.takeIf { _ -> it.artifact != null },
-            )
+        val before = view.value
+        val artifact = source.artifacts.firstOrNull { it.id == before.artifactId }
+        val daemonId = source.daemonId.ifEmpty { before.daemonId }
+        if (artifact == null) {
+            // One that is already open stays, whatever happens to the list.
+            if (before.artifact == null)
+                mutableView.value =
+                    before.copy(
+                        daemonId = daemonId,
+                        loading = !source.loaded && !source.waiting,
+                        waiting = !source.loaded && source.waiting,
+                        error =
+                            when {
+                                source.loaded -> MISSING
+                                source.waiting -> away(daemonId)
+                                else -> null
+                            },
+                    )
+            return
         }
-        if (artifact == null) return
-        val current = view.value
+        val moved = daemonId != before.daemonId
+        val current = before.copy(daemonId = daemonId, artifact = artifact)
+        mutableView.value = current
         when {
             current.version == 0 -> display((artifact.version(asked) ?: artifact.latest).number)
             // The conversation reached its machine under another ID: read it there.

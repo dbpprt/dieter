@@ -29,6 +29,7 @@ class ArtifactsTest {
         title: String = "",
         mime: String = "",
         size: Long = 4300,
+        version: Int = 1,
     ) =
         ContentPresentation(
             id = "presentation_${++sequence}",
@@ -39,6 +40,7 @@ class ArtifactsTest {
             revision = revision,
             size = size,
             mime_type = mime,
+            version = version,
         )
 
     private fun tool(name: String) =
@@ -68,7 +70,7 @@ class ArtifactsTest {
                     file("report.md", "r1"),
                     file("chart.png", "c1"),
                     file("report.md", "r1", title = "Report"),
-                    file("report.md", "r2"),
+                    file("report.md", "r2", version = 2),
                 )
             )
         assertEquals(listOf("file:report.md", "file:chart.png"), artifacts.map { it.id })
@@ -76,6 +78,23 @@ class ArtifactsTest {
         assertEquals(listOf("r1", "r2"), report.versions.map { it.latest.revision })
         assertEquals("Report", report.version(1)?.latest?.title)
         assertEquals(2, report.latest.number)
+    }
+
+    @Test
+    fun versionsKeepTheirNumbersWhenOlderOnesAreDropped() {
+        val report =
+            Artifacts.of(
+                    listOf(
+                        file("report.md", "r3", version = 3),
+                        file("report.md", "r4", version = 4),
+                    )
+                )
+                .single()
+        assertEquals(listOf(3, 4), report.versions.map { it.number })
+        assertEquals("r3", report.version(3)?.latest?.revision)
+        // The last one left still says which it is.
+        val last = Artifacts.of(listOf(file("report.md", "r4", version = 4))).single()
+        assertEquals("Version 4", Artifacts.versionLabel(ArtifactRef(last, last.latest)))
     }
 
     @Test
@@ -141,10 +160,10 @@ class ArtifactsTest {
             listOf(
                 file("early.md", "x", message = ""),
                 file("report.md", "r1", message = "a"),
-                file("report.md", "r2", message = "a"),
+                file("report.md", "r2", message = "a", version = 2),
                 file("old.md", "o", message = "not-loaded"),
                 file("chart.png", "c", message = "e"),
-                file("report.md", "r3", message = "f", title = "Final report"),
+                file("report.md", "r3", message = "f", title = "Final report", version = 3),
             )
         val before = slice(messages, emptyList())
         val after = slice(messages, presentations)

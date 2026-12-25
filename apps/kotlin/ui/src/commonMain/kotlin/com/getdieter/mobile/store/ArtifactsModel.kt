@@ -5,7 +5,27 @@ import com.getdieter.mobile.navigation.MobileRoute
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** A result to bring into view in its conversation, at the message that presented it. */
-data class ArtifactReveal(val cardId: String, val messageId: String, val artifactId: String)
+data class ArtifactReveal(
+    val cardId: String,
+    val messageId: String,
+    val artifactId: String,
+    val version: Int,
+) {
+    /**
+     * The row of [timeline] with the result's card, -1 for the cards above the first row, or null
+     * while neither is loaded. A message without a row of its own has its card on an earlier one,
+     * and a row that presented several versions has one card, for the last of them.
+     */
+    fun row(timeline: List<TimelineItem>, unattached: List<TimelineArtifact>): Int? {
+        fun TimelineArtifact.matches() =
+            artifact_id == artifactId && version == this@ArtifactReveal.version
+        return timeline
+            .indexOfFirst { row -> row.artifacts.any { it.matches() } }
+            .takeIf { it >= 0 }
+            ?: (-1).takeIf { unattached.any { it.matches() } }
+            ?: timeline.indexOfFirst { messageId in it.message_ids }.takeIf { it >= 0 }
+    }
+}
 
 /** The result being viewed, as the core reads it, and where "Show in conversation" leads. */
 class ArtifactsModel internal constructor(private val context: StoreContext) {

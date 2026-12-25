@@ -275,13 +275,13 @@ class MobileStore(
         push(MobileRoute.Artifact(cardId, artifactId, version))
 
     /** Returns to the conversation of [cardId] at the message that presented a result. */
-    fun showInConversation(cardId: String, messageId: String, artifactId: String) {
+    fun showInConversation(cardId: String, messageId: String, artifactId: String, version: Int) {
         val current = routes.value
         val index =
             current.stack.indexOfLast {
                 it is MobileRoute.Conversation && it.cardId == cardId
             }
-        artifacts.reveal.value = ArtifactReveal(cardId, messageId, artifactId)
+        artifacts.reveal.value = ArtifactReveal(cardId, messageId, artifactId, version)
         if (index < 0) push(MobileRoute.Conversation(cardId)) else popTo(current.tab, index + 1)
     }
 

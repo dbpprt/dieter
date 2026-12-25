@@ -71,6 +71,11 @@ internal fun ArtifactScreen(
         val type = Artifacts.mimeType(it)
         ArtifactFile(Attachments.filename(it.name, type), type, FilePaths.bytes(it))
     }
+    /** Offers a link the result contains, with its address: its text may claim another. */
+    fun offer(url: String) {
+        link = ArtifactPages.webLink(url)
+        if (link == null) store.error.value = "This link leads to nothing Dieter opens."
+    }
     /** Pages can act once they are outside; say so first. */
     fun leave(action: () -> Unit) {
         if (kind.active) leaving = action else action()
@@ -133,6 +138,7 @@ internal fun ArtifactScreen(
                                                                 cardId,
                                                                 message,
                                                                 artifact.id,
+                                                                version.number,
                                                             )
                                                         }
                                                     },
@@ -192,14 +198,9 @@ internal fun ArtifactScreen(
                                 file,
                                 handoff,
                                 openLink = {
-                                    store.openContentLink(it, openUrl, cardId, artifact.path)
+                                    store.openContentLink(it, ::offer, cardId, artifact.path)
                                 },
-                                offerLink = {
-                                    link = ArtifactPages.webLink(it)
-                                    if (link == null)
-                                        store.error.value =
-                                            "This link leads to nothing Dieter opens."
-                                },
+                                offerLink = ::offer,
                             )
                         }
                 }
@@ -364,11 +365,15 @@ private fun SandboxNote(incomplete: Boolean) {
 /** Steps through the versions; offers a newer one instead of replacing what is being read. */
 @Composable
 private fun VersionBar(store: MobileStore, artifact: Artifact, view: ArtifactSlice) {
-    val count = artifact.versions.size
+    val versions = artifact.versions
+    val latest = versions.lastOrNull()?.number ?: return
     val shown = view.version
     // Only a version that arrived while reading interrupts; opening an older one was a choice.
-    var known by remember(artifact.id) { mutableIntStateOf(count) }
-    if (count < 2 || shown < 1) return
+    var known by remember(artifact.id) { mutableIntStateOf(latest) }
+    if (latest < 2 || shown < 1) return
+    // Numbers have gaps at the front once old versions were dropped.
+    val previous = versions.lastOrNull { it.number < shown }
+    val next = versions.firstOrNull { it.number > shown }
     val now = rememberNow()
     val menu = rememberMenuState()
     fun step(to: Int) = store.artifacts.showVersion(to)
@@ -381,12 +386,12 @@ private fun VersionBar(store: MobileStore, artifact: Artifact, view: ArtifactSli
         CircleButton(
             Glyph.CHEVRON_LEFT,
             "Previous version",
-            { step(shown - 1) },
+            { previous?.let { step(it.number) } },
             Modifier.testTag("artifact-previous"),
-            enabled = shown > 1,
+            enabled = previous != null,
         )
         MenuAnchor(menu, Modifier.weight(1f)) {
-            val version = artifact.versions.firstOrNull { it.number == shown }
+            val version = versions.firstOrNull { it.number == shown }
             Column(
                 Modifier.fillMaxWidth()
                     .pressable(
@@ -394,7 +399,7 @@ private fun VersionBar(store: MobileStore, artifact: Artifact, view: ArtifactSli
                             menu.show(
                                 listOf(
                                     MenuSection(
-                                        artifact.versions.reversed().map {
+                                        versions.reversed().map {
                                             ChromeAction(
                                                 "artifact-version-${it.number}",
                                                 "Version ${it.number}",
@@ -419,13 +424,13 @@ private fun VersionBar(store: MobileStore, artifact: Artifact, view: ArtifactSli
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    "Version $shown of $count",
+                    "Version $shown of $latest",
                     style = type.subheadline.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.label,
                 )
                 Text(
                     listOf(
-                            if (shown == count) "Latest" else "Older version",
+                            if (shown == latest) "Latest" else "Older version",
                             version?.let { presentedAgo(it, now) }.orEmpty(),
                         )
                         .filter { it.isNotEmpty() }
@@ -439,9 +444,9 @@ private fun VersionBar(store: MobileStore, artifact: Artifact, view: ArtifactSli
         CircleButton(
             Glyph.CHEVRON_RIGHT,
             "Next version",
-            { step(shown + 1) },
+            { next?.let { step(it.number) } },
             Modifier.testTag("artifact-next"),
-            enabled = shown < count,
+            enabled = next != null,
         )
     }
     if (view.newer_version > known)

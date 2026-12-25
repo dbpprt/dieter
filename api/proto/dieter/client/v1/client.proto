@@ -1069,7 +1069,8 @@ message Artifact {
 }
 
 message ArtifactVersion {
-  // From 1.
+  // From 1. It never changes, so the first one listed is higher once the
+  // conversation dropped older ones.
   int32 number = 1;
   string presentation_id = 2;
   string title = 3;

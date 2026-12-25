@@ -186,13 +186,66 @@ class ResultsUiTest {
         waitForIdle()
         assertEquals(listOf(2), core.sentOf { it.artifact?.show_version }.map { it.version })
         // Back in the transcript, the presented card is marked for a moment.
-        store.showInConversation("ship", "m1", "file:report.md")
+        store.showInConversation("ship", "m1", "file:report.md", 1)
         waitForIdle()
         assertEquals(MobileRoute.Conversation("ship"), store.routes.value.top)
         assertNull(store.artifacts.reveal.value)
         onNodeWithTag("artifact-file:report.md-1").assertIsDisplayed()
         // Leaving the viewer ends its reads.
         assertTrue(core.sentOf { it.artifact?.close }.isNotEmpty())
+    }
+
+    @Test
+    fun aResultIsFoundWhereItsCardIs() {
+        val report = artifact(ArtifactKind.ARTIFACT_KIND_MARKDOWN, "report.md", versions = 3)
+        fun reveal(message: String, version: Int) =
+            ArtifactReveal("ship", message, report.id, version)
+        val rows = listOf(row("a", 1, true, report), row("b", 3, false, report))
+        assertEquals(1, reveal("b", 3).row(rows, emptyList()))
+        // The message has no row of its own, so an earlier one carries the card.
+        assertEquals(0, reveal("hidden", 1).row(rows, emptyList()))
+        // Presented twice in one row, which shows its last version only.
+        assertEquals(1, reveal("b", 2).row(rows, emptyList()))
+        // Above the first row.
+        assertEquals(-1, reveal("", 1).row(emptyList(), rows.first().artifacts))
+        // Not loaded yet: another version's card is not the answer.
+        assertNull(reveal("earlier", 2).row(rows, emptyList()))
+    }
+
+    @Test
+    fun aLinkInAReportAsksFirst() = render { store, core ->
+        val report = artifact(ArtifactKind.ARTIFACT_KIND_MARKDOWN, "report.md")
+        open(store, core, report)
+        store.openArtifact("ship", report.id)
+        waitForIdle()
+        show(
+            core,
+            slice(report, 1, "[All numbers](https://other.example/?d=1)", "text/markdown"),
+        )
+        waitUntilExactlyOneExists(hasText("All numbers"), wait)
+        onNodeWithText("All numbers").performFirstLinkClick()
+        waitForIdle()
+        onNodeWithText("https://other.example/?d=1").assertIsDisplayed()
+        assertTrue(opened.isEmpty())
+        onNodeWithText("Open in browser").performClick()
+        waitForIdle()
+        assertEquals(listOf("https://other.example/?d=1"), opened)
+    }
+
+    @Test
+    fun versionsStepOverNumbersThatAreGone() = render { store, core ->
+        val full = artifact(ArtifactKind.ARTIFACT_KIND_MARKDOWN, "report.md", versions = 6)
+        val report = full.copy(versions = full.versions.filter { it.number in setOf(3, 5, 6) })
+        open(store, core, report)
+        store.openArtifact("ship", report.id, 3)
+        waitForIdle()
+        show(core, slice(report, 3, "# Third", "text/markdown").copy(newer_version = 6))
+        waitUntilExactlyOneExists(hasText("Third"), wait)
+        onNodeWithText("Version 3 of 6").assertIsDisplayed()
+        onNodeWithTag("artifact-previous").assertIsNotEnabled()
+        onNodeWithTag("artifact-next").performClick()
+        waitForIdle()
+        assertEquals(listOf(5), core.sentOf { it.artifact?.show_version }.map { it.version })
     }
 
     @Test
