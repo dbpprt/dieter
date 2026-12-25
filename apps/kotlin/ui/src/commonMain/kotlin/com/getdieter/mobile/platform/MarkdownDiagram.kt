@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.getdieter.mobile.design.*
@@ -65,6 +66,8 @@ internal fun MarkdownDiagram(
                 Box(
                     Modifier.fillMaxWidth()
                         .height(height)
+                        // Android's web view would paint its background over the blocks above.
+                        .clipToBounds()
                         .testTag(
                             if (ready) "mail-diagram-${fenceLanguage.lowercase()}-rendered"
                             else "mail-diagram-loading"
