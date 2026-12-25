@@ -3,6 +3,7 @@ package com.getdieter.core.client
 import com.getdieter.client.v1.Failure
 import com.getdieter.core.CoreRuntime
 import com.getdieter.core.admin.MachineTelemetry
+import com.getdieter.core.artifacts.ArtifactViewer
 import com.getdieter.core.board.BoardViewSurface
 import com.getdieter.core.channels.Channels
 import com.getdieter.core.executions.Processes
@@ -69,6 +70,7 @@ internal class Surfaces<T>(
 internal class ViewSurfaces(runtime: CoreRuntime, screenHost: ScreenHost?) {
     val files = Surfaces { runtime.files() }
     val fileTrees = Surfaces { runtime.fileTree() }
+    val artifacts = Surfaces(ArtifactViewer::close) { runtime.artifactViewer() }
     val terminals = Surfaces(Terminals::stop) { runtime.terminals() }
     val overviews = Surfaces(TerminalOverview::stop) { runtime.terminalOverview() }
     val screens =
@@ -145,6 +147,7 @@ internal class ViewSurfaces(runtime: CoreRuntime, screenHost: ScreenHost?) {
     /** The account changed: what surfaces showed of the previous one goes. */
     fun resetAccount() {
         processes.all.forEach(Processes::stop)
+        artifacts.all.forEach(ArtifactViewer::close)
         projectWorkspaces.all.forEach(ProjectWorkspaces::reset)
         schedules.all.forEach(Schedules::stop)
         telemetry.all.forEach(MachineTelemetry::reset)

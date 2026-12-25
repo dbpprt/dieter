@@ -63,6 +63,9 @@ internal object Deltas {
                 if (timeline.orderChanged) next.timeline.map(TimelineItem::id) else emptyList(),
             timeline_order_changed = timeline.orderChanged,
             unattached_plan_ids = next.unattached_plan_ids,
+            artifacts = if (previous.artifacts == next.artifacts) emptyList() else next.artifacts,
+            artifacts_unchanged = previous.artifacts == next.artifacts,
+            unattached_artifacts = next.unattached_artifacts,
         )
     }
 }

@@ -24,6 +24,7 @@ import com.getdieter.client.v1.Slice
 import com.getdieter.client.v1.Update
 import com.getdieter.client.v1.WorkspaceSlice
 import com.getdieter.core.CoreRuntime
+import com.getdieter.core.artifacts.ArtifactView
 import com.getdieter.core.board.BoardOperations
 import com.getdieter.core.board.DropAnchors
 import com.getdieter.core.channels.ChannelsView
@@ -444,6 +445,10 @@ class ClientApi(private val runtime: CoreRuntime, private val screenHost: Screen
                 it
             )
         }
+        command.artifact?.let {
+            return (surfaces.artifacts[it.scope] ?: invalid("Open the results viewer first."))
+                .execute(it)
+        }
         command.terminals?.let {
             val overview = surfaces.overviews[it.scope]
             val terminals =
@@ -688,6 +693,17 @@ class ClientApi(private val runtime: CoreRuntime, private val screenHost: Screen
                 Slice.SLICE_FILE_TREE ->
                     observeSurface(surfaces.fileTrees, scope, ::emit) { tree ->
                         tree.view.map { Update(file_tree = fileTreeSlice(it)) }
+                    }
+                Slice.SLICE_ARTIFACT ->
+                    observeSurface(surfaces.artifacts, scope, ::emit) { viewer ->
+                        var previous: ArtifactView? = null
+                        viewer.view.map { next ->
+                            // An update that keeps the shown content leaves it out.
+                            val last = previous
+                            val unchanged = last != null && last.document == next.document
+                            previous = next
+                            Update(artifact = artifactSlice(next, unchanged))
+                        }
                     }
                 Slice.SLICE_REVIEW ->
                     observeSurface(surfaces.reviews, scope, ::emit) { review ->

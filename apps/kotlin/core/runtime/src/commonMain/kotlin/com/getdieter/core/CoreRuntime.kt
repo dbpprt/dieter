@@ -15,6 +15,10 @@ import com.getdieter.core.admin.BackgroundPolicy
 import com.getdieter.core.admin.MachineAdmin
 import com.getdieter.core.admin.MachineTelemetry
 import com.getdieter.core.api.DaemonApi
+import com.getdieter.core.artifacts.ArtifactCache
+import com.getdieter.core.artifacts.ArtifactViewer
+import com.getdieter.core.artifacts.Artifacts
+import com.getdieter.core.artifacts.ConversationArtifacts
 import com.getdieter.core.board.BoardOperations
 import com.getdieter.core.composition.ConversationDrafts
 import com.getdieter.core.composition.Creation
@@ -234,6 +238,7 @@ class CoreRuntime(val platform: Platform, val config: RuntimeConfig) {
                 captures.bind(prepared.scope("captures"))
                 metadata.forget()
                 conversations.reset()
+                artifactCache.clear()
                 board.reset()
                 schedules.stop()
                 telemetry.reset()
@@ -292,6 +297,7 @@ class CoreRuntime(val platform: Platform, val config: RuntimeConfig) {
     private var gatewayStorage: CoreStorage? = null
     val terminalPumps = TerminalInputPumps(sessions, scope)
     val terminalSelections = TerminalSelections { gatewayStorage }
+    private val artifactCache = ArtifactCache()
     val conversations: Conversations =
         Conversations(
             sessions,
@@ -908,6 +914,27 @@ class CoreRuntime(val platform: Platform, val config: RuntimeConfig) {
 
     /** A files surface (checkout or conversation workspace); each view owns one. */
     fun files(): Files = Files(sessions)
+
+    /** A viewer of the results agents present; each view owns one. */
+    fun artifactViewer(): ArtifactViewer =
+        ArtifactViewer(
+            conversation = { cardId ->
+                conversations.open(cardId).view.map { view ->
+                    ConversationArtifacts(
+                        view.daemonId.orEmpty(),
+                        Artifacts.of(Artifacts.presentations(view.conversation)),
+                        loaded = !view.loading,
+                    )
+                }
+            },
+            read = { daemonId, request ->
+                sessions.call(daemonId, Deadlines.READ) { it.ReadFile().execute(request) }
+            },
+            reachable = reachableMachines(),
+            machineName = { id -> connection.machines.value.machine(id)?.name.orEmpty() },
+            cache = artifactCache,
+            scope = scope,
+        )
 
     /** A conversation's lazily expanded file tree. */
     fun fileTree(): FileTree = FileTree(sessions)
