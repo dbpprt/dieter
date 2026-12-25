@@ -166,4 +166,39 @@ func TestPresentedVaultValueIsNotKept(t *testing.T) {
 			t.Errorf("%s kept=%t: %v", name, err == nil, err)
 		}
 	}
+	// The turn that knows the value presents it to another conversation.
+	other, err := service.Store.Kanban.CreateCard(kanban.CreateCardInput{Project: project.ID, Board: board.ID, Title: "Other", WorkspaceMode: model.WorkspaceModeProject})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown, err := service.PresentConversationContent(context.Background(), other.ID, "", model.ContentPresentation{Path: "env.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := service.Store.Conversations.PresentedFile(other.ID, shown.ID); err == nil {
+		t.Error("the value was kept with another conversation")
+	}
+}
+
+func TestUnreadableFileIsPresentedWithoutACopy(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every file")
+	}
+	service, _, project, board := appSetup(t)
+	card, err := service.Store.Kanban.CreateCard(kanban.CreateCardInput{Project: project.ID, Board: board.ID, Title: "Private", WorkspaceMode: model.WorkspaceModeProject})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project.Path, "private.md"), []byte("# Private\n"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	// The worker already told its agent that this worked, so the turn goes on.
+	shown, err := service.PresentConversationContent(context.Background(), card.ID, "", model.ContentPresentation{Path: "private.md"})
+	if err != nil || shown.Path != "private.md" || shown.Revision != "" {
+		t.Fatalf("presentation=%#v err=%v", shown, err)
+	}
+	if _, _, err := service.Store.Conversations.PresentedFile(card.ID, shown.ID); err == nil {
+		t.Error("an unreadable file has a copy")
+	}
 }

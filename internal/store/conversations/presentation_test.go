@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"sync"
 	"testing"
 
 	"github.com/dbpprt/dieter/internal/model"
@@ -98,6 +99,41 @@ func TestPresentedVersionsStayReadable(t *testing.T) {
 	entries, err := os.ReadDir(directory)
 	if err != nil || len(entries) != 1 || entries[0].Name() != fsx.Revision([]byte("b")) {
 		t.Fatalf("kept=%v err=%v", entries, err)
+	}
+}
+
+func TestOverlappingPresentationsKeepEveryCopy(t *testing.T) {
+	t.Parallel()
+	data, project, board := testkit.BoardStore(t, model.WorkflowReview)
+	card, err := data.Kanban.CreateCard(kanban.CreateCardInput{Project: project.ID, Board: board.ID, Title: "Present"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wait sync.WaitGroup
+	for index := range 24 {
+		wait.Go(func() {
+			content := []byte("content " + strconv.Itoa(index))
+			shown, err := data.Conversations.PresentContent(card.ID, "", model.ContentPresentation{
+				Path: strconv.Itoa(index) + ".md", Revision: fsx.Revision(content), Size: int64(len(content)),
+			}, content)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if _, _, err := data.Conversations.PresentedFile(card.ID, shown.ID); err != nil {
+				t.Errorf("%s: %v", shown.Path, err)
+			}
+		})
+	}
+	wait.Wait()
+	conversation, err := data.Conversations.Get(card.ID)
+	if err != nil || len(conversation.Presentations) != 24 {
+		t.Fatalf("history=%d err=%v", len(conversation.Presentations), err)
+	}
+	for _, shown := range conversation.Presentations {
+		if _, _, err := data.Conversations.PresentedFile(card.ID, shown.ID); err != nil {
+			t.Errorf("%s was pruned: %v", shown.Path, err)
+		}
 	}
 }
 

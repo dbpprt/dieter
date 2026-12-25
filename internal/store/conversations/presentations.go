@@ -45,16 +45,32 @@ func (s *Store) PresentContent(cardRef, turnID string, presentation model.Conten
 	presentation.ID = home.NewID("presentation_")
 	messageID := presentation.MessageID
 	presentation.MessageID, presentation.CreatedAt = "", ""
-	_, conversation, err := s.Append(card.ID, "present-content", turnID, messageID, presentation)
+
+	// One lock for the copy, the event and the pruning: whoever learns of the
+	// presentation finds its copy, and nobody prunes by an older history.
+	release, err := s.home.BeginWriteFor("turn.present", home.ConversationChange)
+	if err != nil {
+		return model.ContentPresentation{}, err
+	}
+	defer release()
+	// Removed meanwhile, it must not come back.
+	if card, err = s.kanban.ResolveCard(card.ID); err != nil {
+		return model.ContentPresentation{}, err
+	}
+	conversation, err := s.loadConversation(card.ID)
 	if err != nil {
 		return model.ContentPresentation{}, err
 	}
 	if staged != nil {
-		// The event comes first: pruning keeps only what the history names, so a
-		// concurrent presentation cannot remove this copy.
-		if err := s.keepPresented(directory, staged, conversation.Presentations); err != nil {
+		if err := staged.Publish(); err != nil {
 			return model.ContentPresentation{}, err
 		}
+	}
+	if _, conversation, err = s.appendConversationEvent(card, conversation, "present-content", turnID, messageID, presentation); err != nil {
+		return model.ContentPresentation{}, err
+	}
+	if staged != nil {
+		prunePresented(directory, conversation.Presentations)
 	}
 	return *conversation.PresentedContent, nil
 }
@@ -85,17 +101,9 @@ func (s *Store) PresentedFile(cardRef, presentationID string) (model.ContentPres
 	return model.ContentPresentation{}, nil, fault.New(fault.NotFound, "this version is no longer kept")
 }
 
-// keepPresented publishes a copy and removes those no presentation needs, and
-// the oldest ones beyond maxPresentedBytes.
-func (s *Store) keepPresented(directory string, staged *fsx.Staged, presentations []model.ContentPresentation) error {
-	release, err := s.home.BeginWriteFor("turn.present", home.ConversationChange)
-	if err != nil {
-		return err
-	}
-	defer release()
-	if err := staged.Publish(); err != nil {
-		return err
-	}
+// prunePresented removes the copies no presentation needs, and the oldest ones
+// beyond maxPresentedBytes. What it cannot remove now, the next one does.
+func prunePresented(directory string, presentations []model.ContentPresentation) {
 	keep, total := map[string]bool{}, int64(0)
 	for index := len(presentations) - 1; index >= 0; index-- {
 		presentation := presentations[index]
@@ -107,20 +115,13 @@ func (s *Store) keepPresented(directory string, staged *fsx.Staged, presentation
 		}
 		keep[presentation.Revision] = true
 	}
-	entries, err := os.ReadDir(directory)
-	if err != nil {
-		return err
-	}
+	entries, _ := os.ReadDir(directory)
 	for _, entry := range entries {
 		// Copies being staged by another process carry a temporary name.
-		if len(entry.Name()) != len(fsx.Revision(nil)) || keep[entry.Name()] {
-			continue
-		}
-		if err := os.Remove(filepath.Join(directory, entry.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
+		if len(entry.Name()) == len(fsx.Revision(nil)) && !keep[entry.Name()] {
+			_ = os.Remove(filepath.Join(directory, entry.Name()))
 		}
 	}
-	return nil
 }
 
 func reducePresentation(conversation *model.Conversation, presentation model.ContentPresentation) {
