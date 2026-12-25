@@ -59,6 +59,7 @@ internal constructor(
         // Choices made against the previous destination's menu no longer apply. A new
         // provider also supersedes queued model, effort and option choices for the old one.
         if (destinationChanged || choice?.provider != null) pendingAgentChoices.clear()
+        if (destinationChanged) preview.value = CreationPreview()
         choice?.let { pendingAgentChoices += it }
         if (choice != null) context.error.value = ""
         this.intent.value = intent
@@ -97,7 +98,12 @@ internal constructor(
                         if (choices.isNotEmpty()) agentSelection = null
                         // Previews leave attachments out; the form keeps its own.
                         this@CreationModel.intent.value =
-                            (response.intent ?: intent).copy(attachments = intent.attachments)
+                            (response.intent ?: intent).copy(
+                                selection =
+                                    if (choices.isEmpty()) intent.selection
+                                    else response.intent?.selection,
+                                attachments = intent.attachments,
+                            )
                         repeat(choices.size) {
                             if (pendingAgentChoices.isNotEmpty()) pendingAgentChoices.removeAt(0)
                         }

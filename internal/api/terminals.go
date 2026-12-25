@@ -61,7 +61,7 @@ func (api *terminalsAPI) CreateTerminal(ctx context.Context, request *dieterv1.C
 		}
 	}
 	value, err := api.server.terminals.Create(terminal.CreateInput{
-		ProjectID: projectID, CardID: cardID, Name: request.GetName(), Shell: request.GetShell(),
+		ProjectID: projectID, CardID: cardID, Name: request.GetName(), Shell: request.GetShell(), Script: request.GetScript(),
 		WorkingDirectory: workingDirectory, Columns: int(request.GetColumns()), Rows: int(request.GetRows()),
 	})
 	if err != nil {

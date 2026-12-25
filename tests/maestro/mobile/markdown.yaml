@@ -20,7 +20,18 @@ tags: [smoke]
 - extendedWaitUntil:
     visible: "Fence complete\\."
     timeout: 30000
-- assertVisible: "fenced line one\nfenced line two"
+- assertVisible: "(?s).*fenced line one\nfenced line two.*"
+- assertVisible:
+    id: code-copy
 - assertVisible:
     id: message-input
 - takeScreenshot: markdown-fences
+- tapOn:
+    id: code-run-in-terminal
+- tapOn:
+    text: "^Run$"
+- extendedWaitUntil:
+    visible: "Exited 0"
+    timeout: 30000
+- assertVisible: "Shell script"
+- takeScreenshot: markdown-terminal

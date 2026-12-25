@@ -118,4 +118,24 @@ class AgentSettingsUiTest {
         assertEquals("Oh My Pi · Opus 5.5 · High", agentChipLabel(single))
         assertEquals("Opus 5.5", modelTitle(single))
     }
+
+    @Test
+    fun newTaskPicksAccountsAndModelsIndependently() = runDesktopComposeUiTest {
+        val choices = mutableListOf<AgentChoice>()
+        val ready = agent.copy(model_groups = listOf(work, home.copy(ready = true)))
+        setContent { Column { AgentSettings(ready, separateAccount = true) { choices += it } } }
+        onNodeWithText("Opus 5.5").assertIsDisplayed()
+        onNodeWithTag("picker-account").performClick()
+        onNodeWithTag("picker-account-pa_home").performClick()
+        onNodeWithTag("picker-model").performClick()
+        assertEquals(0, onAllNodesWithTag("picker-model-pa_home-opus").fetchSemanticsNodes().size)
+        onNodeWithTag("picker-model-pa_work-haiku").performClick()
+        assertEquals(
+            listOf(
+                AgentChoice(account = "pa_home"),
+                AgentChoice(model_account = AgentModelChoice("haiku", "pa_work")),
+            ),
+            choices,
+        )
+    }
 }

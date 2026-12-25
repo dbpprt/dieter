@@ -29,6 +29,7 @@ Actions:
 
 Create scope is exactly one of --project PROJECT, --card CARD, or --home.
 --home starts in the target daemon user's home and works without a project.
+Use create --script-file FILE to run a script in the new PTY.
 `
 
 func (c *CLI) rpcTerminal(args []string) error {
@@ -139,12 +140,13 @@ func (c *CLI) rpcTerminalList(args []string) error {
 }
 
 func (c *CLI) rpcTerminalCreate(args []string) error {
-	const usage = "Usage: dieter terminal create (--project PROJECT|--card CARD|--home) [--name NAME] [--shell PATH] [--directory PATH] [--columns N] [--rows N] [--format json|id]\n"
+	const usage = "Usage: dieter terminal create (--project PROJECT|--card CARD|--home) [--name NAME] [--shell PATH] [--script-file FILE] [--directory PATH] [--columns N] [--rows N] [--format json|id]\n\n--script-file runs a script in a new PTY (up to 64 KiB, use - for stdin). The\ninterpreter defaults to sh. Watch or attach to the returned terminal ID.\n"
 	set := flags("terminal create")
 	project, card, checkout := addFileScopeFlags(set)
 	home := set.Bool("home", false, "start a machine-scoped shell in the target daemon user's home")
 	name := set.String("name", "", "terminal display name")
 	shell := set.String("shell", "", "shell executable; daemon default when empty")
+	scriptFile := set.String("script-file", "", "script to run in the PTY, or - for stdin")
 	directory := set.String("directory", "", "working directory within the selected project, workspace, or machine home")
 	columns := set.Int("columns", 120, "terminal columns")
 	rows := set.Int("rows", 36, "terminal rows")
@@ -165,6 +167,25 @@ func (c *CLI) rpcTerminalCreate(args []string) error {
 	if scopes != 1 {
 		return errors.New("exactly one of --project, --card, or --home is required")
 	}
+	var script []byte
+	if *scriptFile != "" {
+		reader := c.In
+		if *scriptFile != "-" {
+			file, openErr := os.Open(*scriptFile)
+			if openErr != nil {
+				return openErr
+			}
+			defer file.Close()
+			reader = file
+		}
+		script, err = io.ReadAll(io.LimitReader(reader, (64<<10)+1))
+		if err != nil {
+			return err
+		}
+		if len(script) == 0 || len(script) > 64<<10 {
+			return errors.New("terminal script must be between 1 byte and 64 KiB")
+		}
+	}
 	ctx, cancel := c.commandContext()
 	defer cancel()
 	client, rpcCtx, err := c.rpc(ctx)
@@ -178,7 +199,10 @@ func (c *CLI) rpcTerminalCreate(args []string) error {
 			return err
 		}
 	}
-	value, err := client.CreateTerminal(rpcCtx, &dieterv1.CreateTerminalRequest{CheckoutId: *checkout, ProjectId: projectID, CardId: cardID, MachineHome: *home, Name: *name, Shell: *shell, WorkingDirectory: *directory, Columns: int32(*columns), Rows: int32(*rows)})
+	value, err := client.CreateTerminal(rpcCtx, &dieterv1.CreateTerminalRequest{
+		CheckoutId: *checkout, ProjectId: projectID, CardId: cardID, MachineHome: *home, Name: *name,
+		Shell: *shell, Script: string(script), WorkingDirectory: *directory, Columns: int32(*columns), Rows: int32(*rows),
+	})
 	if err != nil {
 		return err
 	}
