@@ -559,6 +559,37 @@ conversations of a project did and lets later agent turns read it.
 - **At rest.** The index is a 0600 SQLite file in `DIETER_HOME`, readable by
   the daemon user like the transcripts it is derived from.
 
+### Presented results
+
+An agent can present a file or URL of its conversation (`present_content`,
+`internal/engine/content_presentation.go`). The apps show it, so an agent, or
+whatever injected it, chooses what a person's device renders.
+
+- **Nothing opens by itself on a phone.** A presentation adds a card. Pages,
+  images and PDFs load only after a tap.
+- **Pages run without scripts and network.** Android uses a `WebView` with
+  JavaScript, storage and file access off that answers every request itself;
+  iOS a `WKWebView` with content JavaScript off, a non-persistent store and a
+  rule list that blocks every load. If the rule list cannot be installed, the
+  page is not shown. Both load it from a synthetic origin under
+  `sandbox` and `default-src 'none'` (`ArtifactPages` in the Kotlin core). SVGs
+  are shown as images inside such a page.
+- **PDFs.** Android draws them in an isolated process without permissions
+  (`PdfPageService`); iOS uses PDFKit in the app.
+- **Leaving is a person's choice.** Only `http` and `https` links open, after a
+  dialog that shows the address. A file leaves only through the system's share,
+  save or open dialogs; Android's **Open with** warns first that another app can
+  run a page's scripts. iOS offers other apps in its share sheet, without that
+  warning. A URL that names the machine itself is never opened on the phone.
+- **Scope.** Reads go through `ReadFile` with the conversation's card and only
+  on its owner machine; a presentation ID finds nothing in another conversation.
+  Presenting keeps the existing path, symlink, `.git` and 5 MiB checks.
+- **Kept copies.** The daemon keeps the newest 64 MiB of presented versions per
+  conversation (0600, in the conversation's directory in `DIETER_HOME`), also
+  after the file changed or its workspace was removed. A file containing a vault
+  value the turn revealed is not copied; other secrets in a presented file are
+  kept with it, as in the transcript.
+
 ### MCP connectors (AI apps)
 
 When a gateway runs with `DIETER_MCP_ENABLED=1`, AI apps such as Claude and
