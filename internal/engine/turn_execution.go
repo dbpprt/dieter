@@ -237,8 +237,10 @@ func (s *Service) runTurn(ctx context.Context, detail model.CardDetail, turnID s
 			}
 			// The result belongs to this turn's reply, whatever the worker sent.
 			presentation.MessageID = request.ResponseMessageID
-			_, err := s.PresentConversationContent(ctx, detail.Card.ID, turnID, presentation)
-			return err
+			return retryWhileStoreBusy(ctx, func() error {
+				_, err := s.PresentConversationContent(ctx, detail.Card.ID, turnID, presentation)
+				return err
+			})
 		case "error":
 			// Keep consuming the worker protocol after its structured error frame.
 			// SubprocessRunner appends stderr and non-protocol stdout diagnostics
