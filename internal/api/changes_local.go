@@ -412,6 +412,7 @@ func protoActivity(conversation model.Conversation, previews *payloadPreviewCach
 	value := protoConversation(conversation, previews)
 	value.DraftAttachments = nil
 	value.PresentedContent = nil
+	value.Presentations = nil
 	finished := map[string]bool{}
 	for _, message := range value.Messages {
 		for _, part := range message.Parts {

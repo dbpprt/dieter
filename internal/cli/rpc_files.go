@@ -170,10 +170,11 @@ func (c *CLI) rpcFileList(args []string) error {
 }
 
 func (c *CLI) rpcFileRead(args []string) error {
-	const usage = "Usage: dieter file read (--project PROJECT|--card CARD|--folder FOLDER) [--checkout ID] [--output FILE|-] [--format content|json] PATH\n"
+	const usage = "Usage: dieter file read (--project PROJECT|--card CARD|--folder FOLDER) [--checkout ID] [--presentation ID] [--output FILE|-] [--format content|json] PATH\n"
 	set := flags("file read")
 	project, card, checkout := addFileScopeFlags(set)
 	folder := set.String("folder", "", "synced folder ID or name: the selected machine's copy")
+	presentation := set.String("presentation", "", "with --card: read PATH as this presentation showed it, not as it is now")
 	output := set.String("output", "-", "write content to FILE or stdout (-)")
 	format := set.String("format", "content", "content or json")
 	help, err := parse(set, args, usage, c.Out)
@@ -193,7 +194,7 @@ func (c *CLI) rpcFileRead(args []string) error {
 	if err != nil {
 		return err
 	}
-	value, err := client.ReadFile(rpcCtx, &dieterv1.ReadFileRequest{CheckoutId: *checkout, FolderId: *folder, ProjectId: projectID, CardId: cardID, Path: set.Arg(0)})
+	value, err := client.ReadFile(rpcCtx, &dieterv1.ReadFileRequest{CheckoutId: *checkout, FolderId: *folder, ProjectId: projectID, CardId: cardID, Path: set.Arg(0), PresentationId: *presentation})
 	if err != nil {
 		return err
 	}

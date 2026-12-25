@@ -941,6 +941,13 @@ public nonisolated struct Dieter_V1_Conversation: @unchecked Sendable {
   /// Clears the value of `providerStatus`. Subsequent reads from it will return its default value.
   public mutating func clearProviderStatus() {_uniqueStorage()._providerStatus = nil}
 
+  /// Everything the agent presented here, oldest first; the last entry is
+  /// presented_content. Bounded: the daemon drops the oldest.
+  public var presentations: [Dieter_V1_ContentPresentation] {
+    get {_storage._presentations}
+    set {_uniqueStorage()._presentations = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -978,8 +985,9 @@ public nonisolated struct Dieter_V1_ProviderStatus: Sendable {
   public init() {}
 }
 
-/// Latest explicit presentation request, separate from transcript text. Paths
-/// are relative to the conversation's owning workspace; URLs are HTTP(S).
+/// An explicit presentation request, separate from transcript text. Paths are
+/// relative to the conversation's owning workspace; URLs are HTTP(S). The
+/// daemon sets everything but path, url, line and title.
 public nonisolated struct Dieter_V1_ContentPresentation: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -994,6 +1002,25 @@ public nonisolated struct Dieter_V1_ContentPresentation: Sendable {
   public var line: Int32 = 0
 
   public var title: String = String()
+
+  /// The message the content belongs to: the reply of the turn that presented
+  /// it, else the last message at that time. Empty in an empty conversation.
+  public var messageID: String = String()
+
+  public var createdAt: String = String()
+
+  /// The file as it was presented: FileDocument.revision, its size and media
+  /// type. Two presentations of one path with equal revisions show the same
+  /// version. ReadFileRequest.presentation_id reads it after the file changed.
+  public var revision: String = String()
+
+  public var size: Int64 = 0
+
+  public var mimeType: String = String()
+
+  /// The version of its path this shows, from 1: consecutive presentations of
+  /// equal content share it. It stays when older presentations leave the list.
+  public var version: Int32 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -3543,7 +3570,7 @@ nonisolated extension Dieter_V1_Author: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 nonisolated extension Dieter_V1_Conversation: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Conversation"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}projection_version\0\u{3}card_id\0\u{1}status\0\u{1}messages\0\u{3}pending_tools\0\u{1}queue\0\u{3}last_seq\0\u{3}updated_at\0\u{1}subagents\0\u{3}task_plans\0\u{3}draft_attachments\0\u{3}presented_content\0\u{3}provider_status\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}projection_version\0\u{3}card_id\0\u{1}status\0\u{1}messages\0\u{3}pending_tools\0\u{1}queue\0\u{3}last_seq\0\u{3}updated_at\0\u{1}subagents\0\u{3}task_plans\0\u{3}draft_attachments\0\u{3}presented_content\0\u{3}provider_status\0\u{1}presentations\0")
 
   fileprivate class _StorageClass {
     var _projectionVersion: Int32 = 0
@@ -3559,6 +3586,7 @@ nonisolated extension Dieter_V1_Conversation: SwiftProtobuf.Message, SwiftProtob
     var _draftAttachments: [Dieter_V1_MessagePart] = []
     var _presentedContent: Dieter_V1_ContentPresentation? = nil
     var _providerStatus: Dieter_V1_ProviderStatus? = nil
+    var _presentations: [Dieter_V1_ContentPresentation] = []
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -3582,6 +3610,7 @@ nonisolated extension Dieter_V1_Conversation: SwiftProtobuf.Message, SwiftProtob
       _draftAttachments = source._draftAttachments
       _presentedContent = source._presentedContent
       _providerStatus = source._providerStatus
+      _presentations = source._presentations
     }
   }
 
@@ -3613,6 +3642,7 @@ nonisolated extension Dieter_V1_Conversation: SwiftProtobuf.Message, SwiftProtob
         case 11: try { try decoder.decodeRepeatedMessageField(value: &_storage._draftAttachments) }()
         case 12: try { try decoder.decodeSingularMessageField(value: &_storage._presentedContent) }()
         case 13: try { try decoder.decodeSingularMessageField(value: &_storage._providerStatus) }()
+        case 14: try { try decoder.decodeRepeatedMessageField(value: &_storage._presentations) }()
         default: break
         }
       }
@@ -3664,6 +3694,9 @@ nonisolated extension Dieter_V1_Conversation: SwiftProtobuf.Message, SwiftProtob
       try { if let v = _storage._providerStatus {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 13)
       } }()
+      if !_storage._presentations.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._presentations, fieldNumber: 14)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -3686,6 +3719,7 @@ nonisolated extension Dieter_V1_Conversation: SwiftProtobuf.Message, SwiftProtob
         if _storage._draftAttachments != rhs_storage._draftAttachments {return false}
         if _storage._presentedContent != rhs_storage._presentedContent {return false}
         if _storage._providerStatus != rhs_storage._providerStatus {return false}
+        if _storage._presentations != rhs_storage._presentations {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -3757,7 +3791,7 @@ nonisolated extension Dieter_V1_ProviderStatus: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension Dieter_V1_ContentPresentation: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ContentPresentation"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}path\0\u{1}url\0\u{1}line\0\u{1}title\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}path\0\u{1}url\0\u{1}line\0\u{1}title\0\u{3}message_id\0\u{3}created_at\0\u{1}revision\0\u{1}size\0\u{3}mime_type\0\u{1}version\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3770,6 +3804,12 @@ nonisolated extension Dieter_V1_ContentPresentation: SwiftProtobuf.Message, Swif
       case 3: try { try decoder.decodeSingularStringField(value: &self.url) }()
       case 4: try { try decoder.decodeSingularInt32Field(value: &self.line) }()
       case 5: try { try decoder.decodeSingularStringField(value: &self.title) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.messageID) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.createdAt) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.revision) }()
+      case 9: try { try decoder.decodeSingularInt64Field(value: &self.size) }()
+      case 10: try { try decoder.decodeSingularStringField(value: &self.mimeType) }()
+      case 11: try { try decoder.decodeSingularInt32Field(value: &self.version) }()
       default: break
       }
     }
@@ -3791,6 +3831,24 @@ nonisolated extension Dieter_V1_ContentPresentation: SwiftProtobuf.Message, Swif
     if !self.title.isEmpty {
       try visitor.visitSingularStringField(value: self.title, fieldNumber: 5)
     }
+    if !self.messageID.isEmpty {
+      try visitor.visitSingularStringField(value: self.messageID, fieldNumber: 6)
+    }
+    if !self.createdAt.isEmpty {
+      try visitor.visitSingularStringField(value: self.createdAt, fieldNumber: 7)
+    }
+    if !self.revision.isEmpty {
+      try visitor.visitSingularStringField(value: self.revision, fieldNumber: 8)
+    }
+    if self.size != 0 {
+      try visitor.visitSingularInt64Field(value: self.size, fieldNumber: 9)
+    }
+    if !self.mimeType.isEmpty {
+      try visitor.visitSingularStringField(value: self.mimeType, fieldNumber: 10)
+    }
+    if self.version != 0 {
+      try visitor.visitSingularInt32Field(value: self.version, fieldNumber: 11)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3800,6 +3858,12 @@ nonisolated extension Dieter_V1_ContentPresentation: SwiftProtobuf.Message, Swif
     if lhs.url != rhs.url {return false}
     if lhs.line != rhs.line {return false}
     if lhs.title != rhs.title {return false}
+    if lhs.messageID != rhs.messageID {return false}
+    if lhs.createdAt != rhs.createdAt {return false}
+    if lhs.revision != rhs.revision {return false}
+    if lhs.size != rhs.size {return false}
+    if lhs.mimeType != rhs.mimeType {return false}
+    if lhs.version != rhs.version {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

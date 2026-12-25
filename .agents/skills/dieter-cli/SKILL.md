@@ -384,6 +384,17 @@ clients open or focus the appropriate content tab when they consume it. This
 does not send a message, resume an agent, or guarantee the user viewed it.
 Ordinary links in transcript text never trigger presentation automatically.
 
+The conversation keeps its last 100 presentations. Presenting a changed file at
+the same path again gives readers a new version of that result, so keep the path
+stable while you revise a deliverable. The daemon keeps a copy of each presented
+file (the newest 64 MiB per conversation, in its `DIETER_HOME`), except one that
+contains a vault value your turn revealed. Read the file as a presentation showed
+it with the ID that `present` returned:
+
+```sh
+dieter file read --card <card-id> --presentation <presentation-id> docs/plan.md
+```
+
 Standalone chats share conversation, workspace, transcript, attachment, and
 archive operations:
 

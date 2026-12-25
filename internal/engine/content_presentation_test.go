@@ -10,6 +10,7 @@ import (
 
 	"github.com/dbpprt/dieter/internal/harness"
 	"github.com/dbpprt/dieter/internal/model"
+	"github.com/dbpprt/dieter/internal/platform/fsx"
 	"github.com/dbpprt/dieter/internal/store"
 	"github.com/dbpprt/dieter/internal/store/kanban"
 )
@@ -31,7 +32,8 @@ func TestContentPresentationValidationAndPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	first, err := service.PresentConversationContent(ctx, card.ID, "", model.ContentPresentation{ID: "untrusted", Path: filepath.Join(alias, "report.md"), Line: 2, Title: "Report"})
-	if err != nil || first.ID == "" || first.ID == "untrusted" || first.Path != "report.md" {
+	if err != nil || first.ID == "" || first.ID == "untrusted" || first.Path != "report.md" ||
+		first.Revision != fsx.Revision([]byte("# Report\n")) || first.Size != 9 || first.CreatedAt == "" {
 		t.Fatalf("first=%#v err=%v", first, err)
 	}
 	outside := filepath.Join(t.TempDir(), "outside.md")
@@ -97,7 +99,7 @@ func (r presentationRunner) Run(_ context.Context, request harness.Request, emit
 		return context.Canceled
 	}
 	// Deliberately include another ID: the Go host must bind the owning turn.
-	data, _ := json.Marshal(map[string]any{"path": "report.md", "cardId": r.otherCardID})
+	data, _ := json.Marshal(map[string]any{"path": "report.md", "cardId": r.otherCardID, "messageId": "forged", "revision": "../forged", "size": 1})
 	if err := emit(harness.Output{Type: "present-content", Presentation: data}); err != nil {
 		return err
 	}
@@ -132,5 +134,71 @@ func TestHarnessPresentationBindsOwningConversation(t *testing.T) {
 	untouched, _ := service.Store.Conversations.Get(other.ID)
 	if current.PresentedContent == nil || current.PresentedContent.Path != "report.md" || untouched.PresentedContent != nil {
 		t.Fatalf("owner=%#v other=%#v", current, untouched)
+	}
+	reply := current.Messages[len(current.Messages)-1]
+	if reply.Role != "assistant" || current.PresentedContent.MessageID != reply.ID || current.PresentedContent.Revision != fsx.Revision([]byte("# Report")) {
+		t.Fatalf("presentation=%#v reply=%s", current.PresentedContent, reply.ID)
+	}
+}
+
+func TestPresentedVaultValueIsNotKept(t *testing.T) {
+	t.Parallel()
+	service, _, project, board := appSetup(t)
+	card, err := service.Store.Kanban.CreateCard(kanban.CreateCardInput{Project: project.ID, Board: board.ID, Title: "Vault", WorkspaceMode: model.WorkspaceModeProject})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.mu.Lock()
+	service.active[card.ID] = &activeTurn{vaultSecrets: []string{"synthetic-value"}}
+	service.mu.Unlock()
+	for name, test := range map[string]struct {
+		content string
+		kept    bool
+	}{"env.txt": {"TOKEN=synthetic-value\n", false}, "clean.txt": {"TOKEN=<redacted>\n", true}} {
+		if err := os.WriteFile(filepath.Join(project.Path, name), []byte(test.content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		shown, err := service.PresentConversationContent(context.Background(), card.ID, "", model.ContentPresentation{Path: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := service.Store.Conversations.PresentedFile(card.ID, shown.ID); (err == nil) != test.kept {
+			t.Errorf("%s kept=%t: %v", name, err == nil, err)
+		}
+	}
+	// The turn that knows the value presents it to another conversation.
+	other, err := service.Store.Kanban.CreateCard(kanban.CreateCardInput{Project: project.ID, Board: board.ID, Title: "Other", WorkspaceMode: model.WorkspaceModeProject})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown, err := service.PresentConversationContent(context.Background(), other.ID, "", model.ContentPresentation{Path: "env.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := service.Store.Conversations.PresentedFile(other.ID, shown.ID); err == nil {
+		t.Error("the value was kept with another conversation")
+	}
+}
+
+func TestUnreadableFileIsPresentedWithoutACopy(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every file")
+	}
+	service, _, project, board := appSetup(t)
+	card, err := service.Store.Kanban.CreateCard(kanban.CreateCardInput{Project: project.ID, Board: board.ID, Title: "Private", WorkspaceMode: model.WorkspaceModeProject})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project.Path, "private.md"), []byte("# Private\n"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	// The worker already told its agent that this worked, so the turn goes on.
+	shown, err := service.PresentConversationContent(context.Background(), card.ID, "", model.ContentPresentation{Path: "private.md"})
+	if err != nil || shown.Path != "private.md" || shown.Revision != "" {
+		t.Fatalf("presentation=%#v err=%v", shown, err)
+	}
+	if _, _, err := service.Store.Conversations.PresentedFile(card.ID, shown.ID); err == nil {
+		t.Error("an unreadable file has a copy")
 	}
 }

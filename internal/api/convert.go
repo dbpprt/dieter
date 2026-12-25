@@ -272,6 +272,7 @@ func protoConversation(value model.Conversation, previews *payloadPreviewCache) 
 		ProjectionVersion: int32(value.ProjectionVersion), CardId: value.CardID,
 		Status: value.Status, LastSeq: value.LastSeq, UpdatedAt: value.UpdatedAt,
 		PresentedContent: protoContentPresentation(value.PresentedContent),
+		Presentations:    protoPresentations(value.Presentations),
 		ProviderStatus:   protoProviderStatus(value.ProviderStatus),
 	}
 	for _, item := range value.Messages {
@@ -318,7 +319,20 @@ func protoContentPresentation(value *model.ContentPresentation) *dieterv1.Conten
 	if value == nil {
 		return nil
 	}
-	return &dieterv1.ContentPresentation{Id: value.ID, Path: value.Path, Url: value.URL, Line: int32(value.Line), Title: value.Title}
+	return &dieterv1.ContentPresentation{
+		Id: value.ID, Path: value.Path, Url: value.URL, Line: int32(value.Line), Title: value.Title,
+		MessageId: value.MessageID, CreatedAt: value.CreatedAt,
+		Revision: value.Revision, Size: value.Size, MimeType: value.MimeType,
+		Version: int32(value.Version),
+	}
+}
+
+func protoPresentations(values []model.ContentPresentation) []*dieterv1.ContentPresentation {
+	result := make([]*dieterv1.ContentPresentation, 0, len(values))
+	for index := range values {
+		result = append(result, protoContentPresentation(&values[index]))
+	}
+	return result
 }
 
 func protoQueuedMessage(value model.QueuedMessage, previews *payloadPreviewCache) *dieterv1.QueuedMessage {

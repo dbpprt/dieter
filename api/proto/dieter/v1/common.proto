@@ -253,6 +253,9 @@ message Conversation {
   repeated MessagePart draft_attachments = 11;
   ContentPresentation presented_content = 12;
   ProviderStatus provider_status = 13;
+  // Everything the agent presented here, oldest first; the last entry is
+  // presented_content. Bounded: the daemon drops the oldest.
+  repeated ContentPresentation presentations = 14;
 }
 
 // Transient provider connectivity for the active turn. A harness reports it
@@ -271,14 +274,28 @@ message ProviderStatus {
   string updated_at = 7;
 }
 
-// Latest explicit presentation request, separate from transcript text. Paths
-// are relative to the conversation's owning workspace; URLs are HTTP(S).
+// An explicit presentation request, separate from transcript text. Paths are
+// relative to the conversation's owning workspace; URLs are HTTP(S). The
+// daemon sets everything but path, url, line and title.
 message ContentPresentation {
   string id = 1;
   string path = 2;
   string url = 3;
   int32 line = 4;
   string title = 5;
+  // The message the content belongs to: the reply of the turn that presented
+  // it, else the last message at that time. Empty in an empty conversation.
+  string message_id = 6;
+  string created_at = 7;
+  // The file as it was presented: FileDocument.revision, its size and media
+  // type. Two presentations of one path with equal revisions show the same
+  // version. ReadFileRequest.presentation_id reads it after the file changed.
+  string revision = 8;
+  int64 size = 9;
+  string mime_type = 10;
+  // The version of its path this shows, from 1: consecutive presentations of
+  // equal content share it. It stays when older presentations leave the list.
+  int32 version = 11;
 }
 
 message Subagent {
