@@ -257,6 +257,10 @@ internal/
   host/folders/          synced folder engine, started only by dieter serve: watchers,
                          scanner, peer loops and pulls, client registry, folder-member
                          records, trash sweeper, status and change-stream heads
+  inbox/                 the Inbox for `dieter inbox`, pure and without I/O: states,
+                         order, pins, rules, filters and page cursors; the Go counterpart
+                         of the Kotlin core's activity package (shared golden vectors in
+                         tests/fixtures/inbox)
   memory/                agent memory rules without I/O: observations from transcripts,
                          secret scrubbing, query terms, similarity; embed/ (the recall
                          text encoder: all-MiniLM-L6-v2 int8 weights in the binary,

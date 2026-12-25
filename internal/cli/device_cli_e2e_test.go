@@ -21,9 +21,7 @@ import (
 // daemon over the loopback API with the daemon's local token.
 func localDeviceCLI(t *testing.T, daemon *topology.Daemon) (*CLI, *bytes.Buffer) {
 	t.Helper()
-	if _, err := link.NewStatusWriter(daemon.Store.Root, link.RuntimeStatus{PID: os.Getpid(), Version: "test", State: "running", ListenAddress: daemon.Address, GatewayState: link.GatewayConnected}); err != nil {
-		t.Fatal(err)
-	}
+	keepRuntimeStatus(t, daemon.Store.Root, link.RuntimeStatus{PID: os.Getpid(), Version: "test", State: "running", ListenAddress: daemon.Address, GatewayState: link.GatewayConnected})
 	client := New(daemon.Store.Root)
 	output := &bytes.Buffer{}
 	client.Out, client.Err = output, output

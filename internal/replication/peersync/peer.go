@@ -572,6 +572,7 @@ func (p *PeerSync) Exchange(ctx context.Context, binding replica.PeerIdentity, c
 
 func (p *PeerSync) exchange(ctx context.Context, binding replica.PeerIdentity, client dieterclient.Client, target, route string) (resultErr error) {
 	diagnostic := replica.PeerSyncDiagnostic{PeerID: target, LastAttemptAt: time.Now().UTC().Format(time.RFC3339Nano), Direction: "status", Route: route}
+	pullComplete, pushComplete := false, false
 	defer func() {
 		if diagnostic.PeerID == "" {
 			return
@@ -579,6 +580,10 @@ func (p *PeerSync) exchange(ctx context.Context, binding replica.PeerIdentity, c
 		if errors.Is(resultErr, ErrPeerCatchUp) {
 			diagnostic.Direction = "catchup"
 		} else if resultErr != nil {
+			// A failed push means that everything the peer has was read.
+			if diagnostic.Direction == "push" && !pullComplete {
+				diagnostic.Direction = "catchup"
+			}
 			diagnostic.FailureCode = sanitizedRTCReason(resultErr)
 			var record *replica.PeerRecordError
 			if errors.As(resultErr, &record) {
@@ -617,7 +622,6 @@ func (p *PeerSync) exchange(ctx context.Context, binding replica.PeerIdentity, c
 		return err
 	}
 	diagnostic.Pull = pull
-	pullComplete, pushComplete := false, false
 	for page := 0; page < peerExchangePages; page++ {
 		changes, e := client.GetPeerChanges(ctx, &dieterv1.PeerChangesRequest{Account: binding.Account, Epoch: pull.Epoch, AfterSequence: pull.Sequence})
 		if status.Code(e) == codes.Aborted && pull.Epoch != "" {
