@@ -580,17 +580,19 @@ test("console errors lose Strix's panel borders and title", () => {
 // a run directory the way Strix does, driven by the fake-mode file in its
 // working directory (Strix receives only allowlisted variables).
 const fakeStrix = `#!/usr/bin/env node
-const { mkdirSync, writeFileSync, readFileSync, existsSync } = require("node:fs");
+const { appendFileSync, mkdirSync, writeFileSync, readFileSync, existsSync } = require("node:fs");
 const { join } = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 const args = process.argv.slice(2);
 const flag = (name) => { const index = args.indexOf(name); return index < 0 ? undefined : args[index + 1]; };
 const config = flag("--config");
-writeFileSync(join(process.cwd(), "invocation.json"), JSON.stringify({
+const invocation = JSON.stringify({
   args, home: process.env.HOME, configExists: existsSync(config), config: readFileSync(config, "utf8"),
   instruction: flag("--instruction-file") ? readFileSync(flag("--instruction-file"), "utf8") : undefined,
   apiKey: process.env.LLM_API_KEY, token: process.env.DIETER_TURN_TOKEN,
-}));
+});
+writeFileSync(join(process.cwd(), "invocation.json"), invocation);
+appendFileSync(join(process.cwd(), "invocations.jsonl"), invocation + "\\n");
 const mode = readFileSync(join(process.cwd(), "fake-mode"), "utf8").trim();
 if (mode === "no-docker") {
   console.log("╭─ STRIX ─╮\\n│ Cannot connect to Docker │\\n╰─────╯");
@@ -609,9 +611,11 @@ if (mode === "no-snapshot") {
   process.exit(1);
 }
 const record = (status) => writeFileSync(join(runDir, "run.json"), JSON.stringify({
-  run_name: runName, status, llm_usage: { input_tokens: 10, output_tokens: 2, total_tokens: 12, cost: 0.01 },
+  run_name: runName, status, end_time: status === "running" ? null : new Date().toISOString() + process.pid,
+  llm_usage: { input_tokens: 10, output_tokens: 2, total_tokens: 12, cost: mode === "budget" ? 2 : 0.01 },
 }));
-writeFileSync(join(runDir, ".state", "agents.json"), JSON.stringify({ statuses: { r: "running" }, parent_of: { r: null }, names: { r: "Root Agent" } }));
+const root = (status) => writeFileSync(join(runDir, ".state", "agents.json"), JSON.stringify({ statuses: { r: status }, parent_of: { r: null }, names: { r: "Root Agent" } }));
+root("running");
 const db = new DatabaseSync(join(runDir, ".state", "agents.db"));
 db.exec("CREATE TABLE IF NOT EXISTS agent_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, message_data TEXT)");
 db.prepare("INSERT INTO agent_messages (session_id, message_data) VALUES (?, ?)").run("r", JSON.stringify({ type: "message", role: "assistant", content: [{ type: "output_text", text: "Scanning " + runName }] }));
@@ -619,9 +623,18 @@ db.close();
 record("running");
 const finish = (status, code) => { record(status); process.exit(code); };
 process.on("SIGINT", () => finish("interrupted", 1));
-if (mode === "complete") {
+if (mode === "complete" || (mode === "early-once" && flag("--resume"))) {
+  root("completed");
+  writeFileSync(join(runDir, "penetration_test_report.md"), "# Executive Summary\\nOne injection.");
   writeFileSync(join(runDir, "vulnerabilities.json"), JSON.stringify([{ id: "vuln-0001", title: "Injection", severity: "high" }]));
   setTimeout(() => finish("completed", 2), 700);
+} else if (mode.startsWith("early")) {
+  // The model wrote text instead of calling finish_scan: the root agent never settles.
+  root("waiting");
+  setTimeout(() => finish("stopped", 0), 100);
+} else if (mode === "budget" || mode === "rate-limit") {
+  root("stopped");
+  setTimeout(() => finish("stopped", 0), 100);
 } else if (mode === "self-interrupt") {
   setTimeout(() => finish("interrupted", 1), 700);
 } else {
@@ -665,7 +678,13 @@ async function turnFixture(t) {
     });
   };
   const invocation = async () => JSON.parse(await readFile(join(state, "invocation.json"), "utf8"));
-  return { frames, run, state, invocation, home: root };
+  const invocations = async () =>
+    (await readFile(join(state, "invocations.jsonl"), "utf8")).trim().split("\n").map(JSON.parse);
+  const texts = () =>
+    frames
+      .filter((f) => f.type === "chunk" && f.chunk.type === "text-delta")
+      .map((f) => f.chunk.delta);
+  return { frames, run, state, invocation, invocations, texts, home: root };
 }
 
 test("a completed turn ends with the report summary and the run's cursor", async (t) => {
@@ -737,6 +756,70 @@ test("a run that failed before its first agent snapshot starts over on the next 
   assert.ok(seen.args.includes("--target"));
   assert.ok(existsSync(join(state, "strix_runs", "tree_abcd", ".state", "agents.json")));
   assert.ok(!frames.some((f) => f.type === "error"));
+});
+
+test("a scan the model ended without a report continues in the same turn", async (t) => {
+  const { frames, run, invocations, texts } = await turnFixture(t);
+  assert.equal(await run({ prompt: "Scan for injection" }, "early-once"), 0);
+  const seen = await invocations();
+  assert.equal(seen.length, 2);
+  assert.equal(seen[1].args[seen[1].args.indexOf("--resume") + 1], "tree_abcd");
+  assert.ok(!seen[1].args.includes("--target"), "the run keeps its targets");
+  assert.ok(seen[1].args.includes("--max-budget"), "the budget still applies");
+  assert.match(seen[1].instruction, /finish_scan/);
+  assert.ok(texts().some((value) => /Continuing the scan \(1 of 2\)/.test(value)));
+  assert.ok(texts().some((value) => value.startsWith("# Executive Summary")));
+  assert.ok(!frames.some((f) => f.type === "error"));
+  assert.equal(frames.filter((f) => f.type === "session").length, 1);
+  assert.equal(frames.filter((f) => f.type === "chunk").at(-1).chunk.type, "finish");
+});
+
+test("a scan that keeps ending without a report fails as unfinished", async (t) => {
+  const { frames, run, invocations, texts } = await turnFixture(t);
+  assert.equal(await run({ prompt: "Scan" }, "early-always"), 1);
+  assert.equal((await invocations()).length, 3, "the scan and two continuations");
+  const error = frames.find((f) => f.type === "error").error;
+  assert.match(error, /^The scan is unfinished: .*without writing its report.*Send a message/);
+  assert.ok(texts().some((value) => value.startsWith("**Strix scan unfinished**")));
+  assert.ok(!frames.some((f) => f.type === "chunk" && f.chunk.type === "finish"));
+  const session = frames.findLast((f) => f.type === "session").state;
+  assert.equal(session.data.strixRunName, "tree_abcd", "the next message continues the run");
+});
+
+test("a budget stop ends the turn normally and is not continued", async (t) => {
+  const { frames, run, invocations, texts } = await turnFixture(t);
+  assert.equal(await run({ prompt: "Scan" }, "budget"), 0);
+  assert.equal((await invocations()).length, 1);
+  assert.ok(texts().some((value) => /Stopped at the \$2 budget/.test(value)));
+  assert.ok(!frames.some((f) => f.type === "error"));
+});
+
+test("a rate limit leaves the scan unfinished without continuing it", async (t) => {
+  const { frames, run, invocations } = await turnFixture(t);
+  assert.equal(await run({ prompt: "Scan" }, "rate-limit"), 1);
+  assert.equal((await invocations()).length, 1);
+  assert.match(frames.find((f) => f.type === "error").error, /unfinished: .*rate limit/);
+});
+
+test("a follow-up answered in text keeps the earlier report", async (t) => {
+  const { frames, run, invocations, texts } = await turnFixture(t);
+  await run({ prompt: "Scan" }, "complete");
+  const session = frames.find((f) => f.type === "session").state;
+  frames.length = 0;
+  assert.equal(await run({ prompt: "Which finding is worst?", session }, "early-always"), 0);
+  assert.equal((await invocations()).length, 2, "the scan and the follow-up");
+  assert.ok(texts().some((value) => /earlier report is unchanged/.test(value)));
+  assert.ok(!frames.some((f) => f.type === "error"));
+});
+
+test("a follow-up that Strix never ran does not show the last scan's result", async (t) => {
+  const { frames, run, texts } = await turnFixture(t);
+  await run({ prompt: "Scan" }, "complete");
+  const session = frames.find((f) => f.type === "session").state;
+  frames.length = 0;
+  assert.equal(await run({ prompt: "Check /user", session }, "no-docker"), 1);
+  assert.match(frames.find((f) => f.type === "error").error, /Cannot connect to Docker/);
+  assert.ok(!texts().some((value) => value.startsWith("# Executive Summary")));
 });
 
 test("an interrupted turn stays resumable and settles its agents", async (t) => {

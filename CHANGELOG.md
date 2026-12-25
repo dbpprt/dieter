@@ -8,7 +8,15 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
-No unreleased changes.
+### Fixed
+
+- A Strix scan that the model ends without a report no longer looks finished.
+  Dieter now continues it by itself, up to twice and within the same budget. If
+  there is still no report, or a rate limit stopped the scan, the turn fails with
+  **The scan is unfinished** and the card stays in Running instead of moving to
+  Review.
+- A follow-up to a Strix scan no longer shows the previous report as its result
+  when Strix could not start, for example because Docker was not running.
 
 ## 0.7.478
 

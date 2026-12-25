@@ -1,7 +1,8 @@
 // Strix (https://github.com/usestrix/strix) as a Dieter harness.
 //
-// One turn is one headless Strix process. The first turn scans the card's
-// checkout; later turns resume the same Strix run with the new message as its
+// One turn is one headless Strix process, and up to two more when the model
+// ends the scan without its report. The first turn scans the card's checkout;
+// later turns resume the same Strix run with the new message as its
 // instruction. Strix keeps its live state in its run directory, so the
 // transcript is projected from those files rather than from Strix's console
 // output:
@@ -38,6 +39,23 @@ const recentChildLines = 5;
 // The daemon waits four seconds for a suspended worker (harness.go); Strix
 // needs about two to stop its agents and remove its sandbox container.
 const suspendStopMs = 3_000;
+// A model, mostly a smaller self-hosted one, sometimes writes a tool call as
+// text. Strix then ends the scan without a report; a reminder usually gets it.
+const maxContinuations = 2;
+const continueInstruction =
+  "The scan ended early: your last turn was plain text instead of a tool call, and the report is missing. " +
+  "Every turn must be a real tool call; never write one out as text.\n\n" +
+  "Finish the assessment now, under the scope and rules of the original task. " +
+  "Let agents that are still running finish and close the coverage items that are still open. " +
+  "Then call finish_scan with the complete report, and say in it what was not examined.";
+// How a run can end without its report. Only "early" is worth continuing
+// without a person: the others need the provider or the user first.
+const unfinishedReasons = {
+  early: "Strix ended it without writing its report, also after Dieter continued it",
+  "rate-limit": "the model provider's rate limit stopped it",
+  refused: "the model provider refused to continue it",
+  interrupted: "Strix was interrupted",
+};
 
 // Variables Strix may receive from the worker environment. The daemon fills
 // LLM_* and STRIX_LLM from the conversation's vault item; nothing else of the
@@ -456,7 +474,23 @@ export function createStrixProjection({ runsRoot, emit, collector, cursor = {} }
     };
   }
 
-  // Closing text: the report when the scan finished, otherwise why it stopped.
+  // Why a run ended without completing. Strix marks its root agent stopped at
+  // the budget or a persistent rate limit, and failed when the provider
+  // refuses. Otherwise the model ended its turn without calling finish_scan:
+  // an answer once the run has a report, an early end before that.
+  function endReason({ budgetUSD }) {
+    if (record.status === "interrupted") return "interrupted";
+    if (record.status !== "stopped") return undefined;
+    const root = graph()?.statuses?.[rootId];
+    if (root === "stopped") {
+      const spent = usageOf(record).cost;
+      return budgetUSD && spent >= Number(budgetUSD) * 0.9 ? "budget" : "rate-limit";
+    }
+    if (root === "failed") return "refused";
+    return existsSync(join(runDir, "penetration_test_report.md")) ? "answered" : "early";
+  }
+
+  // Closing text: the report when the scan finished, otherwise how it ended.
   function summarize({ budgetUSD }) {
     const status = record.status;
     const findings = findingsOf(runDir);
@@ -483,15 +517,22 @@ export function createStrixProjection({ runsRoot, emit, collector, cursor = {} }
       .sort(([a], [b]) => rank(a) - rank(b))
       .map(([severity, count]) => `${count} ${severity}`)
       .join(", ");
+    const reason = endReason({ budgetUSD });
+    const outcome =
+      reason === "answered"
+        ? "Strix answered"
+        : unfinishedReasons[reason]
+          ? "Strix scan unfinished"
+          : `Strix ${status || "finished"}`;
     const lines = [
-      `**Strix ${status || "finished"}** · ${findings.length} finding${findings.length === 1 ? "" : "s"}${severityText ? ` (${severityText})` : ""}`,
+      `**${outcome}** · ${findings.length} finding${findings.length === 1 ? "" : "s"}${severityText ? ` (${severityText})` : ""}`,
     ];
-    if (status === "stopped" && budgetUSD && usage.runCost >= Number(budgetUSD) * 0.9) {
+    if (reason === "budget") {
       lines.push(
         `Stopped at the $${budgetUSD} budget ($${usage.runCost.toFixed(2)} spent). Send a message to continue the scan.`,
       );
-    } else if (status === "stopped") {
-      lines.push("Strix stopped before finishing. Send a message to continue the scan.");
+    } else if (reason === "answered") {
+      lines.push("The earlier report is unchanged.");
     }
     if (usage.cost > 0) lines.push(`Model cost this turn: $${usage.cost.toFixed(4)}`);
     lines.push(`Results: \`${runDir}\``);
@@ -502,13 +543,18 @@ export function createStrixProjection({ runsRoot, emit, collector, cursor = {} }
   return {
     prime,
     poll,
+    endReason,
     summarize,
     turnUsage,
+    note: text,
     get runDir() {
       return runDir;
     },
     get status() {
       return record.status;
+    },
+    get endTime() {
+      return record.end_time;
     },
     get cursor() {
       return runDir ? { runName: runDir.split("/").pop(), lastRowId } : undefined;
@@ -766,56 +812,59 @@ export async function runStrixTurn({ request, send, collector, executable, env =
   if (runName) projection.prime();
   emit({ type: "start", messageId: request.responseMessageId, messageMetadata: { createdAt } });
 
-  const args = strixArgs({
+  const turnArgs = {
     request,
-    runName,
     configPath,
-    instructionPath: prompt ? instructionPath : undefined,
     options,
-    workspaceFiles,
     mcpConfig: existsSync(operatorMCP) ? operatorMCP : undefined,
+  };
+  let args = strixArgs({
+    ...turnArgs,
+    runName,
+    instructionPath: prompt ? instructionPath : undefined,
+    workspaceFiles,
   });
   // Every turn, resumed ones too, may reach the app's address.
   const forwarding = await forwardLoopbackTargets(
     (options.test || "code") === "code" ? [] : strixTargets(options.targets),
   );
-  // Strix stays in the worker's process group, so the daemon's cancel
-  // (SIGINT to the group) reaches it directly.
-  const child = spawn(executable, args, {
-    cwd: stateDir,
-    env: strixEnvironment({ env, request, stateDir }),
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  let child;
   let output = "";
   let pullNoted = false;
   const capture = (chunk) => {
     output = (output + chunk).slice(-outputTailBytes);
     if (!pullNoted && /Pulling image/.test(chunk)) {
       pullNoted = true;
-      emit({ type: "text-start", id: "strix-pull" });
-      emit({
-        type: "text-delta",
-        id: "strix-pull",
-        delta: "Downloading the Strix sandbox image (first scan on this machine; several GB)…",
-      });
-      emit({ type: "text-end", id: "strix-pull" });
+      projection.note(
+        "Downloading the Strix sandbox image (first scan on this machine; several GB)…",
+      );
     }
   };
-  child.stdout.on("data", (chunk) => capture(String(chunk)));
-  child.stderr.on("data", (chunk) => capture(String(chunk)));
+  // Strix stays in the worker's process group, so the daemon's cancel
+  // (SIGINT to the group) reaches it directly.
+  const runStrix = () => {
+    output = "";
+    child = spawn(executable, args, {
+      cwd: stateDir,
+      env: strixEnvironment({ env, request, stateDir }),
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    child.stdout.on("data", (chunk) => capture(String(chunk)));
+    child.stderr.on("data", (chunk) => capture(String(chunk)));
+    return new Promise((resolve) => {
+      child.on("error", (error) => resolve({ code: 1, error }));
+      child.on("exit", (code, signal) => resolve({ code, signal }));
+    });
+  };
 
   let interruption;
-  const exited = new Promise((resolve) => {
-    child.on("error", (error) => resolve({ code: 1, error }));
-    child.on("exit", (code, signal) => resolve({ code, signal }));
-  });
   const onInterrupt = (signal) => () => {
     interruption ??= signal;
   };
   const onSuspend = () => {
     interruption = "suspend";
-    child.kill("SIGINT");
-    setTimeout(() => child.kill("SIGKILL"), suspendStopMs).unref();
+    child?.kill("SIGINT");
+    setTimeout(() => child?.kill("SIGKILL"), suspendStopMs).unref();
   };
   const listeners = [
     ["SIGINT", onInterrupt("SIGINT")],
@@ -831,9 +880,26 @@ export async function runStrixTurn({ request, send, collector, executable, env =
     }
   }, pollIntervalMs);
 
+  const budget = { budgetUSD: options.max_budget_usd };
   let result;
+  // Strix can fail before it touches a resumed run (Docker is not running);
+  // run.json then still tells how the run ended before.
+  let ran = true;
   try {
-    result = await exited;
+    for (let continuation = 1; ; continuation++) {
+      const endedBefore = projection.endTime;
+      result = await runStrix();
+      projection.poll();
+      ran = !endedBefore || projection.endTime !== endedBefore;
+      if (!ran || interruption || continuation > maxContinuations) break;
+      if (projection.endReason(budget) !== "early") break;
+      projection.note(
+        `Strix ended the scan without its report. Continuing the scan (${continuation} of ${maxContinuations})…`,
+      );
+      await writeFile(instructionPath, `${continueInstruction}\n`, { mode: 0o600 });
+      args = strixArgs({ ...turnArgs, runName: projection.cursor.runName, instructionPath });
+      if (interruption) break;
+    }
   } finally {
     clearInterval(timer);
     for (const [signal, listener] of listeners) process.removeListener(signal, listener);
@@ -841,7 +907,6 @@ export async function runStrixTurn({ request, send, collector, executable, env =
     await rm(configPath, { force: true });
     await rm(instructionPath, { force: true });
   }
-  projection.poll();
   const status = projection.status;
   const nextCursor = projection.cursor;
   const session = (continueFrom) =>
@@ -867,7 +932,7 @@ export async function runStrixTurn({ request, send, collector, executable, env =
     collector.finishTaskPlan("aborted");
     return interruption === "SIGTERM" ? 143 : 130;
   }
-  if (!projection.runDir || !terminalRunStatuses.has(status)) {
+  if (!ran || !projection.runDir || !terminalRunStatuses.has(status)) {
     const reason = result.error?.message || strixConsoleError(output) || `exit ${result.code}`;
     console.error(`strix exited with ${result.code}: ${reason}`);
     if (nextCursor) session(false);
@@ -876,12 +941,15 @@ export async function runStrixTurn({ request, send, collector, executable, env =
     collector.finishTaskPlan("failed");
     return 1;
   }
-  const usage = projection.summarize({ budgetUSD: options.max_budget_usd });
+  const usage = projection.summarize(budget);
   session(false);
-  if (status === "failed") {
+  const unfinished = unfinishedReasons[projection.endReason(budget)];
+  if (status === "failed" || unfinished) {
     send({
       type: "error",
-      error: `Strix failed: ${strixConsoleError(output) || "see the run log"}`,
+      error: unfinished
+        ? `The scan is unfinished: ${unfinished}. Send a message to continue it.`
+        : `Strix failed: ${strixConsoleError(output) || "see the run log"}`,
     });
     collector.finalize("failed");
     collector.finishTaskPlan("failed");
