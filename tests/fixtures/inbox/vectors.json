@@ -1,0 +1,402 @@
+{
+  "comment": "What the Inbox shows, in order. Checked by the Kotlin core (InboxVectorsTest) and by internal/inbox. Timestamps are minutes after 2026-12-25T09:00:00Z; settings are entries of the navigation KV namespace.",
+  "cases": [
+    {
+      "name": "sections, kinds and order",
+      "cards": [
+        {
+          "id": "c_recent_new",
+          "lane": "todo",
+          "runtime": "idle",
+          "activity": 50,
+          "updated": 50,
+          "sent": 1
+        },
+        {
+          "id": "c_done_failed",
+          "lane": "done",
+          "runtime": "failed",
+          "activity": 49,
+          "updated": 49,
+          "sent": 1
+        },
+        {
+          "id": "c_review",
+          "lane": "review",
+          "runtime": "idle",
+          "activity": 48,
+          "updated": 48,
+          "sent": 1,
+          "response": 4,
+          "seen": 4
+        },
+        {
+          "id": "c_review_unread",
+          "lane": "review",
+          "runtime": "idle",
+          "activity": 20,
+          "updated": 20,
+          "sent": 1,
+          "response": 5,
+          "seen": 4
+        },
+        {
+          "id": "c_review_failed",
+          "lane": "In review",
+          "runtime": "failed",
+          "activity": 47,
+          "updated": 47,
+          "sent": 1
+        },
+        {
+          "id": "c_failed",
+          "lane": "running",
+          "runtime": "failed",
+          "activity": 30,
+          "updated": 30,
+          "sent": 1
+        },
+        {
+          "id": "c_answer",
+          "lane": "running",
+          "runtime": "waiting_for_user",
+          "activity": 10,
+          "updated": 10,
+          "sent": 1
+        },
+        {
+          "id": "c_running_old",
+          "lane": "todo",
+          "runtime": "running",
+          "activity": 59,
+          "updated": 5,
+          "sent": 1,
+          "response": 9,
+          "seen": 2
+        },
+        {
+          "id": "c_running_new",
+          "lane": "review",
+          "runtime": "running",
+          "activity": 41,
+          "updated": 40,
+          "sent": 1
+        },
+        {
+          "id": "c_stopping",
+          "lane": "running",
+          "runtime": "cancelling",
+          "activity": 45,
+          "updated": 39,
+          "sent": 1
+        },
+        {
+          "id": "c_lane_running_but_idle",
+          "lane": "running",
+          "runtime": "idle",
+          "activity": 2,
+          "updated": 2,
+          "sent": 1
+        },
+        {
+          "id": "c_finishing",
+          "lane": "running",
+          "runtime": "finishing",
+          "activity": 12,
+          "updated": 12,
+          "sent": 1,
+          "response": 7,
+          "seen": 6
+        },
+        {
+          "id": "h_chat_unread",
+          "scope": "chat",
+          "runtime": "idle",
+          "activity": 15,
+          "updated": 15,
+          "sent": 1,
+          "response": 1,
+          "seen": 0
+        },
+        {
+          "id": "h_chat_failed",
+          "scope": "chat",
+          "runtime": "error",
+          "activity": 16,
+          "updated": 16,
+          "sent": 1
+        },
+        {
+          "id": "c_never_started",
+          "lane": "todo",
+          "runtime": "idle",
+          "activity": 55,
+          "updated": 55
+        },
+        {
+          "id": "c_pending",
+          "lane": "todo",
+          "runtime": "pending",
+          "activity": 55,
+          "updated": 55,
+          "sent": 55
+        },
+        {
+          "id": "c_archived",
+          "lane": "review",
+          "runtime": "idle",
+          "activity": 55,
+          "updated": 55,
+          "sent": 1,
+          "response": 5,
+          "seen": 1,
+          "archived": true
+        }
+      ],
+      "settings": {},
+      "rows": [
+        ["c_failed", "failed", "needs-you"],
+        ["c_review_unread", "unread", "needs-you"],
+        ["h_chat_failed", "failed", "needs-you"],
+        ["h_chat_unread", "unread", "needs-you"],
+        ["c_finishing", "unread", "needs-you"],
+        ["c_answer", "answer", "needs-you"],
+        ["c_running_new", "running", "running"],
+        ["c_stopping", "running", "running"],
+        ["c_running_old", "running", "running"],
+        ["c_recent_new", "recent", "recent"],
+        ["c_done_failed", "recent", "recent"],
+        ["c_review", "review", "recent"],
+        ["c_review_failed", "review", "recent"],
+        ["c_lane_running_but_idle", "recent", "recent"]
+      ],
+      "hidden": 0,
+      "counts": { "needsYou": 6, "running": 3, "pinned": 0, "review": 2, "total": 14 },
+      "headline": "6 need you · 3 running"
+    },
+    {
+      "name": "pins keep active rows in place and collect idle ones",
+      "cards": [
+        {
+          "id": "c_a",
+          "lane": "todo",
+          "runtime": "idle",
+          "activity": 10,
+          "updated": 10,
+          "sent": 1
+        },
+        {
+          "id": "c_b",
+          "lane": "todo",
+          "runtime": "idle",
+          "activity": 20,
+          "updated": 20,
+          "sent": 1
+        },
+        {
+          "id": "c_c",
+          "lane": "todo",
+          "runtime": "running",
+          "activity": 5,
+          "updated": 5,
+          "sent": 1
+        },
+        {
+          "id": "c_d",
+          "lane": "todo",
+          "runtime": "running",
+          "activity": 6,
+          "updated": 6,
+          "sent": 1
+        },
+        {
+          "id": "c_e",
+          "lane": "todo",
+          "runtime": "idle",
+          "activity": 3,
+          "updated": 3,
+          "sent": 1,
+          "response": 2,
+          "seen": 1
+        }
+      ],
+      "settings": {
+        "inbox-pin.c_a.pinned": true,
+        "inbox-pin.c_b.pinned": false,
+        "inbox-pin.c_c.pinned": true,
+        "inbox-pin.c_e.pinned": true,
+        "inbox-pin.c_gone.pinned": true
+      },
+      "rows": [
+        ["c_e", "unread", "needs-you", true],
+        ["c_d", "running", "running"],
+        ["c_c", "running", "running", true],
+        ["c_a", "recent", "pinned", true],
+        ["c_b", "recent", "recent"]
+      ],
+      "hidden": 0,
+      "counts": { "needsYou": 1, "running": 2, "pinned": 3, "review": 0, "total": 5 },
+      "headline": "1 needs you · 2 running"
+    },
+    {
+      "name": "rules hide needs-you rows too; a disabled or empty rule does nothing",
+      "cards": [
+        {
+          "id": "c_kept",
+          "project": "p_a",
+          "lane": "todo",
+          "runtime": "idle",
+          "activity": 1,
+          "updated": 1,
+          "sent": 1
+        },
+        {
+          "id": "c_hidden_project",
+          "project": "p_b",
+          "lane": "todo",
+          "runtime": "idle",
+          "activity": 2,
+          "updated": 2,
+          "sent": 1,
+          "response": 2,
+          "seen": 1
+        },
+        {
+          "id": "c_hidden_both",
+          "project": "p_a",
+          "labels": ["l_x"],
+          "lane": "todo",
+          "runtime": "running",
+          "activity": 3,
+          "updated": 3,
+          "sent": 1
+        },
+        {
+          "id": "c_label_only",
+          "project": "p_c",
+          "labels": ["l_x"],
+          "lane": "todo",
+          "runtime": "idle",
+          "activity": 4,
+          "updated": 4,
+          "sent": 1
+        }
+      ],
+      "settings": {
+        "inbox-rule.r1.rule": {
+          "name": "",
+          "effect": "hide",
+          "match": "any",
+          "projects": ["p_b"],
+          "labels": [],
+          "enabled": true,
+          "created": 1
+        },
+        "inbox-rule.r2.rule": {
+          "name": "",
+          "effect": "hide",
+          "match": "all",
+          "projects": ["p_a"],
+          "labels": ["l_x"],
+          "enabled": true,
+          "created": 2
+        },
+        "inbox-rule.r3.rule": {
+          "name": "",
+          "effect": "hide",
+          "match": "any",
+          "projects": ["p_a", "p_c"],
+          "labels": [],
+          "enabled": false,
+          "created": 3
+        },
+        "inbox-rule.r4.rule": {
+          "name": "",
+          "effect": "show",
+          "match": "any",
+          "projects": [],
+          "labels": [],
+          "enabled": true,
+          "created": 4
+        }
+      },
+      "rows": [
+        ["c_label_only", "recent", "recent"],
+        ["c_kept", "recent", "recent"]
+      ],
+      "hidden": 2,
+      "counts": { "needsYou": 0, "running": 0, "pinned": 0, "review": 0, "total": 2 },
+      "headline": "All caught up"
+    },
+    {
+      "name": "a showing rule keeps only its matches; hiding wins",
+      "cards": [
+        {
+          "id": "c_match",
+          "project": "p_a",
+          "lane": "todo",
+          "runtime": "idle",
+          "activity": 1,
+          "updated": 1,
+          "sent": 1
+        },
+        {
+          "id": "c_label",
+          "project": "p_b",
+          "labels": ["l_x"],
+          "lane": "todo",
+          "runtime": "idle",
+          "activity": 2,
+          "updated": 2,
+          "sent": 1
+        },
+        {
+          "id": "c_other",
+          "project": "p_b",
+          "lane": "todo",
+          "runtime": "idle",
+          "activity": 3,
+          "updated": 3,
+          "sent": 1
+        },
+        {
+          "id": "c_both",
+          "project": "p_a",
+          "labels": ["l_y"],
+          "lane": "todo",
+          "runtime": "idle",
+          "activity": 4,
+          "updated": 4,
+          "sent": 1
+        }
+      ],
+      "settings": {
+        "inbox-rule.r1.rule": {
+          "name": "",
+          "effect": "show",
+          "match": "any",
+          "projects": ["p_a"],
+          "labels": ["l_x"],
+          "enabled": true,
+          "created": 1
+        },
+        "inbox-rule.r2.rule": {
+          "name": "",
+          "effect": "hide",
+          "match": "any",
+          "projects": [],
+          "labels": ["l_y"],
+          "enabled": true,
+          "created": 2
+        }
+      },
+      "rows": [
+        ["c_label", "recent", "recent"],
+        ["c_match", "recent", "recent"]
+      ],
+      "hidden": 2,
+      "counts": { "needsYou": 0, "running": 0, "pinned": 0, "review": 0, "total": 2 },
+      "headline": "All caught up"
+    }
+  ]
+}

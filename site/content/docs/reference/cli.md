@@ -37,6 +37,7 @@ Global options:
 Commands:
   machine      List, route, rename, revoke, inspect, control, or privately lock machines
   status       Show target daemon health, runtime, route, and state counts
+  inbox        What needs you and which agents run now, across every machine and project
   harness      List target daemon harnesses, models (per signed-in account), and options
   provider     Add Claude and ChatGPT accounts, sign in on machines, read plan usage and models
   reviewer     Show or change the account's code reviewer: harness, model, depth, limits
@@ -278,6 +279,60 @@ Restore local displays and physical input.
 
 ```text
 Usage: dieter status [--format table|json]
+```
+
+## dieter inbox
+
+```text
+Usage: dieter inbox [options]
+       dieter inbox show ID
+
+What needs you and which agents run now, across every project and machine of
+the account: the same rows, order, pins and rules as the apps' Inbox. Reading it
+changes nothing: replies stay unread and no agent is contacted.
+
+By default it lists Needs you (unread replies and failed turns), then Running
+(agents with a turn in progress, whatever lane their card is in).
+
+  show ID              Read one conversation's last reply, wherever it runs
+
+Options:
+  --status LIST        Comma-separated: needs-you, running, pinned, review, all
+                       (default needs-you,running)
+  --project ID|NAME    Only one project
+  --runs-on ID|NAME    Only conversations that run on one machine
+  --query TEXT         Match title, project or board, ignoring case
+  --include-hidden     Also list what the account's Inbox rules hide
+  --limit N            Rows per page, 1 to 100 (default 50)
+  --cursor CURSOR      Continue after a previous page's next cursor
+  --format FORMAT      table, json or ids (default table)
+
+STATE is unread, failed, running, review, recent or answer; * marks a pin. AGE
+counts from the last agent activity, or from the turn's start while running.
+
+One daemon answers from its replica of the account; other machines' changes
+usually arrive within seconds. A machine marked (offline), (not responding),
+(needs update), (catching up), (not synced), (sync blocked) or (removed) shows
+what it last reported. "May be incomplete" means newer conversations can be missing,
+and a warning says which machine they would come from.
+```
+
+### dieter inbox show
+
+```text
+Usage: dieter inbox show [--full] [--format text|json] ID
+
+Read the last reply of one conversation: its final text without the tool calls
+before it, why the last turn failed, the changed files and the pull request.
+The conversation is read on the machine that owns it, so no --machine is needed;
+that machine must be online.
+
+Reading changes nothing. The reply stays unread for you and every app until you
+open it there or run the "card read" command shown below the text.
+
+Options:
+  --full           The whole final text (default: the first 8,000 bytes)
+  --format FORMAT  text or json (default text)
 ```
 
 ## dieter harness (alias: harnesses)
