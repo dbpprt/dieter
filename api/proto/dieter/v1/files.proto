@@ -60,6 +60,10 @@ message ReadFileRequest {
   string card_id = 3;
   // A synced folder member on this machine instead of a project or card.
   string folder_id = 51;
+  // Reads the copy the daemon kept when this conversation presented the file
+  // (ContentPresentation.id), not the file on disk. Needs card_id and the
+  // presented path. NOT_FOUND once the copy is no longer kept.
+  string presentation_id = 52;
 }
 
 message FileDocument {

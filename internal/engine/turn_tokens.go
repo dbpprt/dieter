@@ -170,3 +170,16 @@ func (s *Service) RedactVaultText(cardID, turnID string, values ...*string) {
 		*value = string(redactForms([]byte(*value), forms))
 	}
 }
+
+// holdsVaultSecret reports whether content contains a vault value revealed to
+// the card's active turn.
+func (s *Service) holdsVaultSecret(cardID string, content []byte) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	active := s.active[cardID]
+	if active == nil {
+		return false
+	}
+	return slices.ContainsFunc(active.vaultSecrets, func(secret string) bool { return bytes.Contains(content, []byte(secret)) }) ||
+		slices.ContainsFunc(jsonForms(active.vaultSecrets), func(form []byte) bool { return bytes.Contains(content, form) })
+}

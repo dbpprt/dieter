@@ -258,9 +258,13 @@ type ReadFileRequest struct {
 	Path       string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	CardId     string                 `protobuf:"bytes,3,opt,name=card_id,json=cardId,proto3" json:"card_id,omitempty"`
 	// A synced folder member on this machine instead of a project or card.
-	FolderId      string `protobuf:"bytes,51,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	FolderId string `protobuf:"bytes,51,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	// Reads the copy the daemon kept when this conversation presented the file
+	// (ContentPresentation.id), not the file on disk. Needs card_id and the
+	// presented path. NOT_FOUND once the copy is no longer kept.
+	PresentationId string `protobuf:"bytes,52,opt,name=presentation_id,json=presentationId,proto3" json:"presentation_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ReadFileRequest) Reset() {
@@ -324,6 +328,13 @@ func (x *ReadFileRequest) GetCardId() string {
 func (x *ReadFileRequest) GetFolderId() string {
 	if x != nil {
 		return x.FolderId
+	}
+	return ""
+}
+
+func (x *ReadFileRequest) GetPresentationId() string {
+	if x != nil {
+		return x.PresentationId
 	}
 	return ""
 }
@@ -1650,7 +1661,7 @@ const file_dieter_v1_files_proto_rawDesc = "" +
 	"\asymlink\x18\a \x01(\bR\asymlink\"N\n" +
 	"\bFileList\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12.\n" +
-	"\aentries\x18\x02 \x03(\v2\x14.dieter.v1.FileEntryR\aentries\"\x9b\x01\n" +
+	"\aentries\x18\x02 \x03(\v2\x14.dieter.v1.FileEntryR\aentries\"\xc4\x01\n" +
 	"\x0fReadFileRequest\x12\x1f\n" +
 	"\vcheckout_id\x182 \x01(\tR\n" +
 	"checkoutId\x12\x1d\n" +
@@ -1658,7 +1669,8 @@ const file_dieter_v1_files_proto_rawDesc = "" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x17\n" +
 	"\acard_id\x18\x03 \x01(\tR\x06cardId\x12\x1b\n" +
-	"\tfolder_id\x183 \x01(\tR\bfolderId\"\xea\x01\n" +
+	"\tfolder_id\x183 \x01(\tR\bfolderId\x12'\n" +
+	"\x0fpresentation_id\x184 \x01(\tR\x0epresentationId\"\xea\x01\n" +
 	"\fFileDocument\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +

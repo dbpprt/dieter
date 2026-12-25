@@ -85,6 +85,7 @@ func cloneConversation(c model.Conversation) model.Conversation {
 		v := *c.PresentedContent
 		c.PresentedContent = &v
 	}
+	c.Presentations = slices.Clone(c.Presentations)
 	if c.ProviderStatus != nil {
 		v := *c.ProviderStatus
 		c.ProviderStatus = &v

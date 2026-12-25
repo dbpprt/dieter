@@ -102,6 +102,11 @@ public nonisolated struct Dieter_V1_ReadFileRequest: Sendable {
   /// A synced folder member on this machine instead of a project or card.
   public var folderID: String = String()
 
+  /// Reads the copy the daemon kept when this conversation presented the file
+  /// (ContentPresentation.id), not the file on disk. Needs card_id and the
+  /// presented path. NOT_FOUND once the copy is no longer kept.
+  public var presentationID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -674,7 +679,7 @@ nonisolated extension Dieter_V1_FileList: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension Dieter_V1_ReadFileRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ReadFileRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{1}path\0\u{3}card_id\0\u{4}/checkout_id\0\u{3}folder_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{1}path\0\u{3}card_id\0\u{4}/checkout_id\0\u{3}folder_id\0\u{3}presentation_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -687,6 +692,7 @@ nonisolated extension Dieter_V1_ReadFileRequest: SwiftProtobuf.Message, SwiftPro
       case 3: try { try decoder.decodeSingularStringField(value: &self.cardID) }()
       case 50: try { try decoder.decodeSingularStringField(value: &self.checkoutID) }()
       case 51: try { try decoder.decodeSingularStringField(value: &self.folderID) }()
+      case 52: try { try decoder.decodeSingularStringField(value: &self.presentationID) }()
       default: break
       }
     }
@@ -708,6 +714,9 @@ nonisolated extension Dieter_V1_ReadFileRequest: SwiftProtobuf.Message, SwiftPro
     if !self.folderID.isEmpty {
       try visitor.visitSingularStringField(value: self.folderID, fieldNumber: 51)
     }
+    if !self.presentationID.isEmpty {
+      try visitor.visitSingularStringField(value: self.presentationID, fieldNumber: 52)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -717,6 +726,7 @@ nonisolated extension Dieter_V1_ReadFileRequest: SwiftProtobuf.Message, SwiftPro
     if lhs.path != rhs.path {return false}
     if lhs.cardID != rhs.cardID {return false}
     if lhs.folderID != rhs.folderID {return false}
+    if lhs.presentationID != rhs.presentationID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -296,6 +296,11 @@ public nonisolated struct Dieter_V1_ConversationUpdate: @unchecked Sendable {
   /// Clears the value of `kept`. Subsequent reads from it will return its default value.
   public mutating func clearKept() {_uniqueStorage()._kept = nil}
 
+  public var presentations: [Dieter_V1_ContentPresentation] {
+    get {_storage._presentations}
+    set {_uniqueStorage()._presentations = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -327,6 +332,8 @@ public nonisolated struct Dieter_V1_ConversationKept: Sendable {
   public var baseSeq: Int64 = 0
 
   public var baseUpdatedAt: String = String()
+
+  public var presentations: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -854,7 +861,7 @@ nonisolated extension Dieter_V1_PollConversationRequest: SwiftProtobuf.Message, 
 
 nonisolated extension Dieter_V1_ConversationUpdate: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ConversationUpdate"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}snapshot\0\u{3}changed_messages\0\u{3}removed_message_ids\0\u{1}status\0\u{3}pending_tools\0\u{1}queue\0\u{3}last_seq\0\u{3}updated_at\0\u{1}detail\0\u{1}page\0\u{1}subagents\0\u{3}task_plans\0\u{3}draft_attachments\0\u{3}presented_content\0\u{3}provider_status\0\u{1}kept\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}snapshot\0\u{3}changed_messages\0\u{3}removed_message_ids\0\u{1}status\0\u{3}pending_tools\0\u{1}queue\0\u{3}last_seq\0\u{3}updated_at\0\u{1}detail\0\u{1}page\0\u{1}subagents\0\u{3}task_plans\0\u{3}draft_attachments\0\u{3}presented_content\0\u{3}provider_status\0\u{1}kept\0\u{1}presentations\0")
 
   fileprivate class _StorageClass {
     var _snapshot: Dieter_V1_ConversationSnapshot? = nil
@@ -873,6 +880,7 @@ nonisolated extension Dieter_V1_ConversationUpdate: SwiftProtobuf.Message, Swift
     var _presentedContent: Dieter_V1_ContentPresentation? = nil
     var _providerStatus: Dieter_V1_ProviderStatus? = nil
     var _kept: Dieter_V1_ConversationKept? = nil
+    var _presentations: [Dieter_V1_ContentPresentation] = []
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -899,6 +907,7 @@ nonisolated extension Dieter_V1_ConversationUpdate: SwiftProtobuf.Message, Swift
       _presentedContent = source._presentedContent
       _providerStatus = source._providerStatus
       _kept = source._kept
+      _presentations = source._presentations
     }
   }
 
@@ -933,6 +942,7 @@ nonisolated extension Dieter_V1_ConversationUpdate: SwiftProtobuf.Message, Swift
         case 14: try { try decoder.decodeSingularMessageField(value: &_storage._presentedContent) }()
         case 15: try { try decoder.decodeSingularMessageField(value: &_storage._providerStatus) }()
         case 16: try { try decoder.decodeSingularMessageField(value: &_storage._kept) }()
+        case 17: try { try decoder.decodeRepeatedMessageField(value: &_storage._presentations) }()
         default: break
         }
       }
@@ -993,6 +1003,9 @@ nonisolated extension Dieter_V1_ConversationUpdate: SwiftProtobuf.Message, Swift
       try { if let v = _storage._kept {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 16)
       } }()
+      if !_storage._presentations.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._presentations, fieldNumber: 17)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -1018,6 +1031,7 @@ nonisolated extension Dieter_V1_ConversationUpdate: SwiftProtobuf.Message, Swift
         if _storage._presentedContent != rhs_storage._presentedContent {return false}
         if _storage._providerStatus != rhs_storage._providerStatus {return false}
         if _storage._kept != rhs_storage._kept {return false}
+        if _storage._presentations != rhs_storage._presentations {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -1029,7 +1043,7 @@ nonisolated extension Dieter_V1_ConversationUpdate: SwiftProtobuf.Message, Swift
 
 nonisolated extension Dieter_V1_ConversationKept: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ConversationKept"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}pending_tools\0\u{1}queue\0\u{1}subagents\0\u{3}task_plans\0\u{3}draft_attachments\0\u{3}presented_content\0\u{3}base_seq\0\u{3}base_updated_at\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}pending_tools\0\u{1}queue\0\u{1}subagents\0\u{3}task_plans\0\u{3}draft_attachments\0\u{3}presented_content\0\u{3}base_seq\0\u{3}base_updated_at\0\u{1}presentations\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1045,6 +1059,7 @@ nonisolated extension Dieter_V1_ConversationKept: SwiftProtobuf.Message, SwiftPr
       case 6: try { try decoder.decodeSingularBoolField(value: &self.presentedContent) }()
       case 7: try { try decoder.decodeSingularInt64Field(value: &self.baseSeq) }()
       case 8: try { try decoder.decodeSingularStringField(value: &self.baseUpdatedAt) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self.presentations) }()
       default: break
       }
     }
@@ -1075,6 +1090,9 @@ nonisolated extension Dieter_V1_ConversationKept: SwiftProtobuf.Message, SwiftPr
     if !self.baseUpdatedAt.isEmpty {
       try visitor.visitSingularStringField(value: self.baseUpdatedAt, fieldNumber: 8)
     }
+    if self.presentations != false {
+      try visitor.visitSingularBoolField(value: self.presentations, fieldNumber: 9)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1087,6 +1105,7 @@ nonisolated extension Dieter_V1_ConversationKept: SwiftProtobuf.Message, SwiftPr
     if lhs.presentedContent != rhs.presentedContent {return false}
     if lhs.baseSeq != rhs.baseSeq {return false}
     if lhs.baseUpdatedAt != rhs.baseUpdatedAt {return false}
+    if lhs.presentations != rhs.presentations {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
