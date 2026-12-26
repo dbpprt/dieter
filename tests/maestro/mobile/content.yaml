@@ -35,7 +35,10 @@ tags: [smoke]
 - tapOn:
     text: ".*Read linked guide.*"
     waitToSettleTimeoutMs: 500
-- assertVisible: ".*Workspace links open on the owning machine.*"
+# As above: opening a linked file reads it through the relay again.
+- extendedWaitUntil:
+    visible: ".*Workspace links open on the owning machine.*"
+    timeout: 60000
 - tapOn:
     id: "chrome-back|BackButton"
     waitToSettleTimeoutMs: 500
@@ -48,11 +51,12 @@ tags: [smoke]
     when:
       platform: iOS
     commands:
-      # Quick Look loads the image out of process: seconds on a hosted simulator.
+      # Quick Look loads the image out of process. iOS starts that process on
+      # first use, which took 63 s on a busy hosted simulator.
       - extendedWaitUntil:
           visible:
             id: QLPreviewControllerView
-          timeout: 60000
+          timeout: 180000
       - extendedWaitUntil:
           visible:
             text: Image canvas
