@@ -51,12 +51,20 @@ tags: [smoke]
     when:
       platform: iOS
     commands:
-      # Quick Look loads the image out of process. iOS starts that process on
-      # first use, which took 63 s on a busy hosted simulator.
-      - extendedWaitUntil:
-          visible:
-            id: QLPreviewControllerView
-          timeout: 180000
+      # Quick Look shows the image from a process of its own. A hosted simulator
+      # sometimes does not start it for as long as Maestro keeps reading the
+      # screen, and starts it seconds after Maestro stops. So leave it alone for
+      # five seconds between looks instead of waiting with extendedWaitUntil.
+      - runScript: common/leave-alone.js
+      - repeat:
+          while:
+            notVisible:
+              id: QLPreviewControllerView
+          times: 15
+          commands:
+            - runScript: common/leave-alone.js
+      - assertVisible:
+          id: QLPreviewControllerView
       - extendedWaitUntil:
           visible:
             text: Image canvas
