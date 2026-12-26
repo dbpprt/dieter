@@ -104,6 +104,8 @@ func TestGlobalStateFinishesDuringMetadataChurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	writer := store.New(s.Root)
+	defer writer.Close()
 	calls := 0
 	s.Kanban.SetHooks(kanban.Hooks{TokenUsage: func(string) *model.TokenUsage {
 		calls++
@@ -111,13 +113,7 @@ func TestGlobalStateFinishesDuringMetadataChurn(t *testing.T) {
 			t.Fatal("unbounded directory retry")
 		}
 		if !s.WriterQueued() {
-			release, err := s.BeginWrite()
-			if err != nil {
-				t.Fatal(err)
-			}
-			c.Title = fmt.Sprint(calls)
-			err = s.Kanban.WriteCard(c)
-			release()
+			_, err := writer.Kanban.RenameCard(c.ID, fmt.Sprint(calls))
 			if err != nil {
 				t.Fatal(err)
 			}
