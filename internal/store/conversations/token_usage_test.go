@@ -51,10 +51,14 @@ func TestTokenUsageMetadataRefreshesDirectorySync(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, prior := testkit.ChangeCounters(t, s)
 	if _, _, err := s.Conversations.AppendUIChunk(card.ID, "turn", json.RawMessage(`{"type":"start","messageId":"answer"}`)); err != nil {
 		t.Fatal(err)
 	}
 	beforeChanges, beforeMetadata := testkit.ChangeCounters(t, s)
+	if beforeMetadata == prior {
+		t.Fatal("starting an assistant message must invalidate token coverage")
+	}
 	if _, _, err := s.Conversations.AppendUIChunk(card.ID, "turn", json.RawMessage(`{"type":"message-metadata","messageMetadata":{"totalUsage":{"inputTokens":8,"outputTokens":2}}}`)); err != nil {
 		t.Fatal(err)
 	}

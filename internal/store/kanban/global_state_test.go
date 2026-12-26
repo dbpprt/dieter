@@ -95,3 +95,37 @@ func TestGlobalStateRechecksMetadataAfterOwnerReads(t *testing.T) {
 		}
 	}
 }
+
+func TestGlobalStateFinishesDuringMetadataChurn(t *testing.T) {
+	t.Parallel()
+	s, p, board := testkit.BoardStore(t, model.WorkflowReview)
+	defer s.Close()
+	c, err := s.Kanban.CreateCard(kanban.CreateCardInput{Project: p.ID, Board: board.ID, Title: "initial"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	s.Kanban.SetHooks(kanban.Hooks{TokenUsage: func(string) *model.TokenUsage {
+		calls++
+		if calls > 3 {
+			t.Fatal("unbounded directory retry")
+		}
+		if !s.WriterQueued() {
+			release, err := s.BeginWrite()
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.Title = fmt.Sprint(calls)
+			err = s.Kanban.WriteCard(c)
+			release()
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		return &model.TokenUsage{TotalTokens: int64(calls)}
+	}})
+	state, err := s.Kanban.GlobalState()
+	if err != nil || calls != 3 || len(state.Cards) != 1 || state.Cards[0].Title != "2" || state.Cards[0].TokenUsage.TotalTokens != 3 {
+		t.Fatalf("calls=%d state=%+v err=%v", calls, state.Cards, err)
+	}
+}

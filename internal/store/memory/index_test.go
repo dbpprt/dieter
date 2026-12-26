@@ -146,3 +146,29 @@ func TestSavedMemoryMirror(t *testing.T) {
 		t.Fatalf("kind filter ids = %v", ids)
 	}
 }
+
+func TestPlacementCannotOverwriteNewerIndex(t *testing.T) {
+	t.Parallel()
+	index := New(t.TempDir())
+	defer index.Close()
+	card := Card{ID: "c_one", Project: "p_one", Lane: "todo", LastActivityAt: "2026-01-01T00:00:00Z"}
+	if _, err := index.IndexCard(card, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := index.Cards(card.Project)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("rows=%v err=%v", rows, err)
+	}
+	card.Lane = "done"
+	card.LastActivityAt = "2026-01-02T00:00:00Z"
+	if _, err := index.IndexCard(card, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := index.UpdatePlacement(rows[0], "running", true); err != nil {
+		t.Fatal(err)
+	}
+	rows, err = index.Cards(card.Project)
+	if err != nil || len(rows) != 1 || rows[0].Lane != "done" || rows[0].Archived || rows[0].LastActivityAt != card.LastActivityAt {
+		t.Fatalf("rows=%v err=%v", rows, err)
+	}
+}

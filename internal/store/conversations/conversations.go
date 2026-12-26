@@ -308,7 +308,7 @@ func conversationEventWriteKind(eventType string, raw json.RawMessage) string {
 			_ = json.Unmarshal(raw, &chunk)
 			// Usage updates change the Kanban directory projection; text deltas
 			// continue using the inexpensive conversation-only sync route.
-			if chunk.Type == "message-metadata" || chunk.Type == "finish" {
+			if chunk.Type == "start" || chunk.Type == "message-metadata" || chunk.Type == "finish" {
 				writeKind = home.MetadataChange
 			}
 		}

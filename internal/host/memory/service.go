@@ -291,6 +291,14 @@ func (s *Service) reconcile() {
 	}
 	// One directory pass per reconciliation, regardless of the number of
 	// enabled projects. Only the indexer needs the selected transcripts.
+	// Capture index versions first. A concurrent indexer that commits
+	// after this point wins the conditional placement update below.
+	indexedByProject := make(map[string][]storememory.IndexedCard)
+	for _, project := range projects {
+		if project.MemoryEnabled {
+			indexedByProject[project.ID], _ = s.index.Cards(project.ID)
+		}
+	}
 	var byProject map[string][]model.Card
 	for _, project := range projects {
 		if !project.MemoryEnabled {
@@ -308,7 +316,7 @@ func (s *Service) reconcile() {
 				}
 			}
 		}
-		indexed, _ := s.index.Cards(project.ID)
+		indexed := indexedByProject[project.ID]
 		known := map[string]storememory.IndexedCard{}
 		for _, card := range indexed {
 			known[card.ID] = card
@@ -333,13 +341,15 @@ func (s *Service) reconcile() {
 					continue
 				}
 				s.enqueue(card.ID)
+			case later(entry.LastActivityAt, card.LastActivityAt):
+				continue
 			case later(card.LastActivityAt, entry.LastActivityAt), card.Title != entry.Title:
 				s.enqueue(card.ID)
 			case !embedded[card.ID] && s.embed.Usable():
 				// Indexed before embeddings, or by another model.
 				s.enqueue(card.ID)
 			case card.Lane != entry.Lane || card.Archived != entry.Archived:
-				_ = s.index.UpdateCard(indexCard(card))
+				_ = s.index.UpdatePlacement(entry, card.Lane, card.Archived)
 			}
 		}
 		for id := range known {

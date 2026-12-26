@@ -60,18 +60,42 @@ func (s *Store) TokenUsage(cardID string) *model.TokenUsage {
 		return nil
 	}
 	dir := s.Path(cardID)
-	snapshot, events, err := conversationStatusFiles(dir)
-	if err != nil {
-		return &model.TokenUsage{Partial: true}
-	}
-	if snapshot == nil && events == nil {
-		return nil
-	}
-	s.usageMu.Lock()
-	entry, ok := s.usageCache[cardID]
-	s.usageMu.Unlock()
-	if ok && sameFileRevision(entry.snapshot, snapshot) && sameFileRevision(entry.events, events) {
-		return &entry.usage
+	var snapshot, events os.FileInfo
+	for {
+		var err error
+		snapshot, events, err = conversationStatusFiles(dir)
+		if err != nil {
+			return &model.TokenUsage{Partial: true}
+		}
+		if snapshot == nil && events == nil {
+			return nil
+		}
+		s.usageMu.Lock()
+		entry, ok := s.usageCache[cardID]
+		if ok && sameFileRevision(entry.snapshot, snapshot) && sameFileRevision(entry.events, events) {
+			s.usageMu.Unlock()
+			return &entry.usage
+		}
+		// One cold reader per card. Waiters re-stat both files because an
+		// appender can publish a newer summary while the first reader replays.
+		if done := s.usageReads[cardID]; done != nil {
+			s.usageMu.Unlock()
+			<-done
+			continue
+		}
+		if s.usageReads == nil {
+			s.usageReads = make(map[string]chan struct{})
+		}
+		done := make(chan struct{})
+		s.usageReads[cardID] = done
+		s.usageMu.Unlock()
+		defer func() {
+			s.usageMu.Lock()
+			delete(s.usageReads, cardID)
+			close(done)
+			s.usageMu.Unlock()
+		}()
+		break
 	}
 
 	var usage model.TokenUsage

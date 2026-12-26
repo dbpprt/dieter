@@ -101,7 +101,7 @@ func (s *Store) GlobalStateContext(ctx context.Context) (model.State, error) {
 	// recheck the committed revision before returning or caching anything.
 	var candidate *model.State
 	var captured home.Revision
-	for {
+	for attempt := 0; ; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return model.State{}, err
 		}
@@ -130,15 +130,27 @@ func (s *Store) GlobalStateContext(ctx context.Context) (model.State, error) {
 		}
 		var directory cardDirectory
 		result, err := s.materializeGlobalStateContext(ctx, &directory)
-		release()
+		// Two invalidated reads have already warmed the revision-checked
+		// summaries. Finish under admission on sustained churn so a stream
+		// of unrelated writes cannot starve every global reader.
+		locked := attempt >= 2
+		if !locked {
+			release()
+		}
+		if err == nil {
+			err = s.addDirectoryDetails(ctx, directory, result.Cards)
+		}
+		if err == nil {
+			err = s.addDirectoryDetails(ctx, directory, result.Chats)
+		}
+		if locked {
+			release()
+		}
 		if err != nil {
 			return model.State{}, err
 		}
-		if err := s.addDirectoryDetails(ctx, directory, result.Cards); err != nil {
-			return model.State{}, err
-		}
-		if err := s.addDirectoryDetails(ctx, directory, result.Chats); err != nil {
-			return model.State{}, err
+		if locked {
+			return result, nil
 		}
 		candidate, captured = &result, revision
 	}
