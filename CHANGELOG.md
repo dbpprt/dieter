@@ -10,6 +10,12 @@ copy the **Unreleased** notes into a section named after that exact version
 
 No unreleased changes.
 
+## 0.7.482
+
+### Fixed
+
+- Machines with hundreds of archived conversations could appear offline while Dieter reread conversation histories. Background scans now skip those histories, and status requests let turns and sync continue while loading token totals.
+
 ## 0.7.481
 
 ### Added

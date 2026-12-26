@@ -282,9 +282,9 @@ ON CONFLICT(card) DO UPDATE SET project=excluded.project, title=excluded.title, 
 	return IndexResult{Added: len(observations), Full: full, Texts: texts}, nil
 }
 
-// UpdateCard refreshes a conversation's metadata (title, lane, archived)
-// without reindexing its messages.
-func (x *Index) UpdateCard(card Card) error {
+// UpdatePlacement refreshes only the observed index row, leaving a newer
+// indexer's metadata intact if it committed during the directory scan.
+func (x *Index) UpdatePlacement(previous IndexedCard, lane string, archived bool) error {
 	if !x.Exists() {
 		return nil
 	}
@@ -292,8 +292,9 @@ func (x *Index) UpdateCard(card Card) error {
 	if err != nil {
 		return err
 	}
-	_, err = db.Exec(`UPDATE cards SET title = ?, lane = ?, archived = ?, last_activity_at = ? WHERE card = ?`,
-		agentmemory.Clip(card.Title, agentmemory.MaxTitleBytes), card.Lane, boolInt(card.Archived), card.LastActivityAt, card.ID)
+	_, err = db.Exec(`UPDATE cards SET lane = ?, archived = ?
+        WHERE card = ? AND indexed_at = ? AND last_activity_at = ? AND lane = ? AND archived = ?`,
+		lane, boolInt(archived), previous.ID, previous.IndexedAt, previous.LastActivityAt, previous.Lane, boolInt(previous.Archived))
 	return err
 }
 

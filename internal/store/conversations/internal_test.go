@@ -3,6 +3,8 @@ package conversations
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -64,5 +66,74 @@ func TestConversationTokenUsageTotalsAndPartialCoverage(t *testing.T) {
 	got = conversationTokenUsage(c)
 	if got.TotalTokens != 0 || got.MissingMessages != 2 || !got.Partial {
 		t.Fatalf("invalid usage: %+v", got)
+	}
+}
+
+func TestCheckpointUsageRequiresMatchingJournal(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "events.ndjson")
+	if err := os.WriteFile(path, []byte("first\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	events, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boundary, err := conversationEventBoundary(path, events.Size())
+	if err != nil {
+		t.Fatal(err)
+	}
+	usage := checkpointUsage{CardID: "card", Version: ProjectionVersion, Offset: events.Size(), Boundary: boundary, Usage: &model.TokenUsage{TotalTokens: 42}}
+	write := func(header *checkpointUsage) {
+		t.Helper()
+		wire := conversationCheckpointWire{Usage: header}
+		raw, err := json.Marshal(wire)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(filepath.Join(dir, "snapshot.json"), raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(nil)
+	if _, ok := readCheckpointUsage(dir, "card", events); ok {
+		t.Fatal("accepted legacy snapshot")
+	}
+	write(&usage)
+	if got, ok := readCheckpointUsage(dir, "card", events); !ok || got.TotalTokens != 42 {
+		t.Fatal("missing summary")
+	}
+	if _, ok := readCheckpointUsage(dir, "other", events); ok {
+		t.Fatal("accepted another card")
+	}
+	usage.Version--
+	write(&usage)
+	if _, ok := readCheckpointUsage(dir, "card", events); ok {
+		t.Fatal("accepted old projection")
+	}
+	usage.Version++
+	write(&usage)
+	if err := os.WriteFile(path, []byte("other\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := readCheckpointUsage(dir, "card", events); ok {
+		t.Fatal("accepted different journal with same length")
+	}
+}
+
+func TestUsageCacheEvictsOneSummaryAtCapacity(t *testing.T) {
+	t.Parallel()
+	s := New(home.New(t.TempDir()), nil, nil, nil)
+	for i := range maxUsageSummaries {
+		s.cacheTokenUsage(fmt.Sprint(i), cardUsageCacheEntry{})
+	}
+	s.cacheTokenUsage("0", cardUsageCacheEntry{usage: model.TokenUsage{TotalTokens: 42}})
+	if len(s.usageCache) != maxUsageSummaries || s.usageCache["0"].usage.TotalTokens != 42 {
+		t.Fatal("updating an existing entry evicted another summary")
+	}
+	s.cacheTokenUsage("new", cardUsageCacheEntry{})
+	if _, ok := s.usageCache["new"]; !ok || len(s.usageCache) != maxUsageSummaries {
+		t.Fatalf("cache overflow left %d summaries", len(s.usageCache))
 	}
 }

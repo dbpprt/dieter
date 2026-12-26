@@ -201,7 +201,7 @@ func (s *Service) dreamMachine(settings schema.MemorySettingsRecord, projectID s
 }
 
 func (s *Service) listProjectCards(projectID string) ([]model.Card, error) {
-	return s.store.Kanban.ListCards(kanban.CardFilter{Project: projectID, IncludeArchived: true})
+	return s.store.Kanban.ListCards(kanban.CardFilter{Project: projectID, IncludeArchived: true, MetadataOnly: true})
 }
 
 // DreamGate is a project's dreaming eligibility.

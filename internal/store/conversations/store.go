@@ -27,6 +27,7 @@ type Store struct {
 	checkpoints   conversationCheckpoints
 
 	usageMu    sync.Mutex
+	usageReads map[string]chan struct{}
 	usageCache map[string]cardUsageCacheEntry
 }
 

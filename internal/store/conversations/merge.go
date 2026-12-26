@@ -120,16 +120,15 @@ func (s *Store) MergeCard(sourceRef, targetRef string) (model.Card, error) {
 
 // RecoverCardMerges finishes only accepted intents, never resubmitting a receipt.
 func (s *Store) RecoverCardMerges() ([]string, error) {
-	cards, err := s.kanban.ListCards(kanban.CardFilter{IncludeArchived: true})
+	// This runs every ten seconds. Reading token totals here can replay the
+	// entire archive. MergeCard loads the actual participants when needed.
+	cards, err := s.kanban.ListCards(kanban.CardFilter{IncludeArchived: true, MetadataOnly: true})
 	if err != nil {
 		return nil, err
 	}
 	var targets []string
 	for _, card := range cards {
-		if s.kanban.RequireLocalCard(card) != nil {
-			continue
-		}
-		if card.MergedIntoCardID == "" {
+		if card.MergedIntoCardID == "" || s.kanban.RequireLocalCard(card) != nil {
 			continue
 		}
 		if !card.MergePending {

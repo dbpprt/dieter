@@ -289,25 +289,41 @@ func (s *Service) reconcile() {
 	if err != nil {
 		return
 	}
+	// One directory pass per reconciliation, regardless of the number of
+	// enabled projects. Only the indexer needs the selected transcripts.
+	// Capture index versions first. A concurrent indexer that commits
+	// after this point wins the conditional placement update below.
+	indexedByProject := make(map[string][]storememory.IndexedCard)
 	for _, project := range projects {
-		indexed, _ := s.index.Cards(project.ID)
+		if project.MemoryEnabled {
+			indexedByProject[project.ID], _ = s.index.Cards(project.ID)
+		}
+	}
+	var byProject map[string][]model.Card
+	for _, project := range projects {
 		if !project.MemoryEnabled {
 			continue
 		}
+		if byProject == nil {
+			cards, err := s.store.Kanban.ListCards(kanban.CardFilter{IncludeArchived: true, MetadataOnly: true})
+			if err != nil {
+				return
+			}
+			byProject = make(map[string][]model.Card)
+			for _, card := range cards {
+				if card.OwnerDaemonID == identity.DaemonID {
+					byProject[card.ProjectID] = append(byProject[card.ProjectID], card)
+				}
+			}
+		}
+		indexed := indexedByProject[project.ID]
 		known := map[string]storememory.IndexedCard{}
 		for _, card := range indexed {
 			known[card.ID] = card
 		}
 		embedded, _ := s.index.CardsWithVectors(project.ID)
-		cards, err := s.store.Kanban.ListCards(kanban.CardFilter{Project: project.ID, IncludeArchived: true})
-		if err != nil {
-			continue
-		}
 		present := map[string]bool{}
-		for _, card := range cards {
-			if card.OwnerDaemonID != identity.DaemonID {
-				continue
-			}
+		for _, card := range byProject[project.ID] {
 			present[card.ID] = true
 			entry, ok := known[card.ID]
 			if card.MemoryRole == engine.MemoryRoleDreamer {
@@ -325,13 +341,15 @@ func (s *Service) reconcile() {
 					continue
 				}
 				s.enqueue(card.ID)
+			case later(entry.LastActivityAt, card.LastActivityAt):
+				continue
 			case later(card.LastActivityAt, entry.LastActivityAt), card.Title != entry.Title:
 				s.enqueue(card.ID)
 			case !embedded[card.ID] && s.embed.Usable():
 				// Indexed before embeddings, or by another model.
 				s.enqueue(card.ID)
 			case card.Lane != entry.Lane || card.Archived != entry.Archived:
-				_ = s.index.UpdateCard(indexCard(card))
+				_ = s.index.UpdatePlacement(entry, card.Lane, card.Archived)
 			}
 		}
 		for id := range known {
