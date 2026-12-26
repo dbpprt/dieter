@@ -155,6 +155,75 @@ public nonisolated enum ClientAgentOptionKind: SwiftProtobuf.Enum, Swift.CaseIte
 
 }
 
+/// What an artifact is, for its icon, label and viewer.
+public nonisolated enum ClientArtifactKind: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case markdown // = 1
+  case code // = 2
+  case text // = 3
+  case html // = 4
+  case image // = 5
+  case svg // = 6
+  case pdf // = 7
+  case link // = 8
+
+  /// Another binary file; it can only be shared or saved.
+  case file // = 9
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .markdown
+    case 2: self = .code
+    case 3: self = .text
+    case 4: self = .html
+    case 5: self = .image
+    case 6: self = .svg
+    case 7: self = .pdf
+    case 8: self = .link
+    case 9: self = .file
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .markdown: return 1
+    case .code: return 2
+    case .text: return 3
+    case .html: return 4
+    case .image: return 5
+    case .svg: return 6
+    case .pdf: return 7
+    case .link: return 8
+    case .file: return 9
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [ClientArtifactKind] = [
+    .unspecified,
+    .markdown,
+    .code,
+    .text,
+    .html,
+    .image,
+    .svg,
+    .pdf,
+    .link,
+    .file,
+  ]
+
+}
+
 /// A key a terminal's accessory bar sends (SharedRules.terminalKey).
 public nonisolated enum ClientTerminalKey: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
@@ -354,6 +423,9 @@ public nonisolated enum ClientSlice: SwiftProtobuf.Enum, Swift.CaseIterable {
 
   /// Claude and ChatGPT accounts, their sign-ins and usage. Account-wide.
   case providers // = 32
+
+  /// One result an agent presented. Scoped by the view's surface key.
+  case artifact // = 33
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -392,6 +464,7 @@ public nonisolated enum ClientSlice: SwiftProtobuf.Enum, Swift.CaseIterable {
     case 30: self = .folder
     case 31: self = .folderSyncSettings
     case 32: self = .providers
+    case 33: self = .artifact
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -428,6 +501,7 @@ public nonisolated enum ClientSlice: SwiftProtobuf.Enum, Swift.CaseIterable {
     case .folder: return 30
     case .folderSyncSettings: return 31
     case .providers: return 32
+    case .artifact: return 33
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -464,6 +538,7 @@ public nonisolated enum ClientSlice: SwiftProtobuf.Enum, Swift.CaseIterable {
     .folder,
     .folderSyncSettings,
     .providers,
+    .artifact,
   ]
 
 }
@@ -2326,6 +2401,15 @@ public nonisolated struct ClientCommand: Sendable {
     set {command = .mcpReconnect(newValue)}
   }
 
+  /// The results viewer; see ArtifactCommand.
+  public var artifact: ClientArtifactCommand {
+    get {
+      if case .artifact(let v)? = command {return v}
+      return ClientArtifactCommand()
+    }
+    set {command = .artifact(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Command: Equatable, Sendable {
@@ -2417,6 +2501,8 @@ public nonisolated struct ClientCommand: Sendable {
     /// Agent memory; see MemoryCommand.
     case memory(ClientMemoryCommand)
     case mcpReconnect(DieterAPI.Dieter_V1_MCPReconnectRequest)
+    /// The results viewer; see ArtifactCommand.
+    case artifact(ClientArtifactCommand)
 
   }
 
@@ -5034,6 +5120,279 @@ public nonisolated struct ClientFilesDelete: Sendable {
   public init() {}
 }
 
+public nonisolated struct ClientArtifactCommand: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var scope: String = String()
+
+  public var action: ClientArtifactCommand.OneOf_Action? = nil
+
+  public var `open`: ClientArtifactTarget {
+    get {
+      if case .open(let v)? = action {return v}
+      return ClientArtifactTarget()
+    }
+    set {action = .open(newValue)}
+  }
+
+  /// Shows a version by its number.
+  public var showVersion: ClientArtifactVersionRef {
+    get {
+      if case .showVersion(let v)? = action {return v}
+      return ClientArtifactVersionRef()
+    }
+    set {action = .showVersion(newValue)}
+  }
+
+  /// Reads the shown version again after an error.
+  public var retry: ClientStep {
+    get {
+      if case .retry(let v)? = action {return v}
+      return ClientStep()
+    }
+    set {action = .retry(newValue)}
+  }
+
+  public var close: ClientStep {
+    get {
+      if case .close(let v)? = action {return v}
+      return ClientStep()
+    }
+    set {action = .close(newValue)}
+  }
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public nonisolated enum OneOf_Action: Equatable, Sendable {
+    case `open`(ClientArtifactTarget)
+    /// Shows a version by its number.
+    case showVersion(ClientArtifactVersionRef)
+    /// Reads the shown version again after an error.
+    case retry(ClientStep)
+    case close(ClientStep)
+
+  }
+
+  public init() {}
+}
+
+public nonisolated struct ClientArtifactTarget: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var cardID: String = String()
+
+  public var artifactID: String = String()
+
+  /// The version to show; 0 is the latest.
+  public var version: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct ClientArtifactVersionRef: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var version: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct ClientArtifact: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// "file:<path>" or "url:<URL>"; stable across versions.
+  public var id: String = String()
+
+  public var kind: ClientArtifactKind = .unspecified
+
+  /// The latest presentation's title, else the file name or the URL's host.
+  public var title: String = String()
+
+  /// "Markdown", "Kotlin", "Web page", …
+  public var kindLabel: String = String()
+
+  public var path: String = String()
+
+  public var url: String = String()
+
+  /// Oldest first. Presenting unchanged content again adds no version.
+  public var versions: [ClientArtifactVersion] = []
+
+  /// A URL on the machine itself, e.g. http://localhost:3000: this device
+  /// cannot open it.
+  public var machineOnly: Bool = false
+
+  /// The list row's second line, e.g. "Markdown · 4.2 KB · 3 versions".
+  public var subtitle: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct ClientArtifactVersion: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// From 1. It never changes, so the first one listed is higher once the
+  /// conversation dropped older ones.
+  public var number: Int32 = 0
+
+  public var presentationID: String = String()
+
+  public var title: String = String()
+
+  public var line: Int32 = 0
+
+  /// The message that presented it; empty when it had none.
+  public var messageID: String = String()
+
+  public var createdAtMillis: Int64 = 0
+
+  public var size: Int64 = 0
+
+  /// "4.2 KB"; empty when unknown, e.g. for a URL.
+  public var sizeLabel: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// An artifact as a transcript row shows it: the version that row presented.
+public nonisolated struct ClientTimelineArtifact: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var artifactID: String = String()
+
+  public var version: Int32 = 0
+
+  public var kind: ClientArtifactKind = .unspecified
+
+  public var title: String = String()
+
+  /// "report.md · Markdown · 4.2 KB".
+  public var subtitle: String = String()
+
+  /// "Version 2"; empty while the artifact has a single version.
+  public var versionLabel: String = String()
+
+  /// A later message presented a newer version.
+  public var superseded: Bool = false
+
+  /// The whole card as a screen reader says it.
+  public var accessibilityLabel: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct ClientArtifactSlice: @unchecked Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var cardID: String {
+    get {_storage._cardID}
+    set {_uniqueStorage()._cardID = newValue}
+  }
+
+  public var daemonID: String {
+    get {_storage._daemonID}
+    set {_uniqueStorage()._daemonID = newValue}
+  }
+
+  /// Absent until the conversation loaded, or when it has no such artifact.
+  public var artifact: ClientArtifact {
+    get {_storage._artifact ?? ClientArtifact()}
+    set {_uniqueStorage()._artifact = newValue}
+  }
+  /// Returns true if `artifact` has been explicitly set.
+  public var hasArtifact: Bool {_storage._artifact != nil}
+  /// Clears the value of `artifact`. Subsequent reads from it will return its default value.
+  public mutating func clearArtifact() {_uniqueStorage()._artifact = nil}
+
+  /// The version being shown.
+  public var version: Int32 {
+    get {_storage._version}
+    set {_uniqueStorage()._version = newValue}
+  }
+
+  /// The shown version's content; absent for a URL and while it loads. Left
+  /// out when unchanged since the previous update.
+  public var document: DieterAPI.Dieter_V1_FileDocument {
+    get {_storage._document ?? DieterAPI.Dieter_V1_FileDocument()}
+    set {_uniqueStorage()._document = newValue}
+  }
+  /// Returns true if `document` has been explicitly set.
+  public var hasDocument: Bool {_storage._document != nil}
+  /// Clears the value of `document`. Subsequent reads from it will return its default value.
+  public mutating func clearDocument() {_uniqueStorage()._document = nil}
+
+  public var documentUnchanged: Bool {
+    get {_storage._documentUnchanged}
+    set {_uniqueStorage()._documentUnchanged = newValue}
+  }
+
+  public var loading: Bool {
+    get {_storage._loading}
+    set {_uniqueStorage()._loading = newValue}
+  }
+
+  /// Why there is no content, ready to show.
+  public var error: String {
+    get {_storage._error}
+    set {_uniqueStorage()._error = newValue}
+  }
+
+  /// The machine is away: the read repeats when it returns.
+  public var waiting: Bool {
+    get {_storage._waiting}
+    set {_uniqueStorage()._waiting = newValue}
+  }
+
+  /// Something to know about the content shown, e.g. that it is the file as it
+  /// is now because this version is no longer kept.
+  public var notice: String {
+    get {_storage._notice}
+    set {_uniqueStorage()._notice = newValue}
+  }
+
+  /// A version newer than the shown one; 0 without.
+  public var newerVersion: Int32 {
+    get {_storage._newerVersion}
+    set {_uniqueStorage()._newerVersion = newValue}
+  }
+
+  /// The kind by what the content turned out to be.
+  public var kind: ClientArtifactKind {
+    get {_storage._kind}
+    set {_uniqueStorage()._kind = newValue}
+  }
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
+}
+
 public nonisolated struct ClientReviewCommand: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -6931,6 +7290,15 @@ public nonisolated struct ClientResult: Sendable {
     set {result = .mcpConnections(newValue)}
   }
 
+  /// The viewer after an artifact command.
+  public var artifact: ClientArtifactSlice {
+    get {
+      if case .artifact(let v)? = result {return v}
+      return ClientArtifactSlice()
+    }
+    set {result = .artifact(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Result: Equatable, Sendable {
@@ -7015,6 +7383,8 @@ public nonisolated struct ClientResult: Sendable {
     /// A dream a MemoryCommand started, read or changed.
     case memoryDream(ClientMemoryDreamState)
     case mcpConnections(DieterAPI.Dieter_V1_MCPConnections)
+    /// The viewer after an artifact command.
+    case artifact(ClientArtifactSlice)
 
   }
 
@@ -7454,6 +7824,14 @@ public nonisolated struct ClientUpdate: @unchecked Sendable {
     set {_uniqueStorage()._value = .providers(newValue)}
   }
 
+  public var artifact: ClientArtifactSlice {
+    get {
+      if case .artifact(let v)? = _storage._value {return v}
+      return ClientArtifactSlice()
+    }
+    set {_uniqueStorage()._value = .artifact(newValue)}
+  }
+
   /// The view's surface could not open, e.g. screen sharing on a device
   /// without it. Sent once; nothing follows.
   public var failure: ClientFailure {
@@ -7498,6 +7876,7 @@ public nonisolated struct ClientUpdate: @unchecked Sendable {
     case folder(ClientFolderSlice)
     case folderSyncSettings(ClientFolderSyncSettingsSlice)
     case providers(ClientProvidersSlice)
+    case artifact(ClientArtifactSlice)
     /// The view's surface could not open, e.g. screen sharing on a device
     /// without it. Sent once; nothing follows.
     case failure(ClientFailure)
@@ -8538,6 +8917,19 @@ public nonisolated struct ClientConversationSlice: @unchecked Sendable {
     set {_uniqueStorage()._unattachedPlanIds = newValue}
   }
 
+  /// What the agent presented, newest result first (`Conversation.presentations`
+  /// grouped by file or URL; the conversation above leaves them out).
+  public var artifacts: [ClientArtifact] {
+    get {_storage._artifacts}
+    set {_uniqueStorage()._artifacts = newValue}
+  }
+
+  /// Results presented before the conversation had a message.
+  public var unattachedArtifacts: [ClientTimelineArtifact] {
+    get {_storage._unattachedArtifacts}
+    set {_uniqueStorage()._unattachedArtifacts = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -8915,6 +9307,10 @@ public nonisolated struct ClientTimelineItem: Sendable {
 
   /// Who such a message is from, e.g. "From agent channels"; empty otherwise.
   public var originLabel: String = String()
+
+  /// Results the agent presented in the row's messages, shown after its steps.
+  /// A row's kind and grouping do not depend on them.
+  public var artifacts: [ClientTimelineArtifact] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -9466,6 +9862,22 @@ public nonisolated struct ClientConversationDelta: @unchecked Sendable {
   public var unattachedPlanIds: [String] {
     get {_storage._unattachedPlanIds}
     set {_uniqueStorage()._unattachedPlanIds = newValue}
+  }
+
+  /// Left out when unchanged since the previous update.
+  public var artifacts: [ClientArtifact] {
+    get {_storage._artifacts}
+    set {_uniqueStorage()._artifacts = newValue}
+  }
+
+  public var artifactsUnchanged: Bool {
+    get {_storage._artifactsUnchanged}
+    set {_uniqueStorage()._artifactsUnchanged = newValue}
+  }
+
+  public var unattachedArtifacts: [ClientTimelineArtifact] {
+    get {_storage._unattachedArtifacts}
+    set {_uniqueStorage()._unattachedArtifacts = newValue}
   }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -18559,12 +18971,16 @@ nonisolated extension ClientAgentOptionKind: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0AGENT_OPTION_KIND_TEXT\0\u{1}AGENT_OPTION_KIND_TOGGLE\0\u{1}AGENT_OPTION_KIND_CHOICE\0\u{1}AGENT_OPTION_KIND_CHOICE_LIST\0")
 }
 
+nonisolated extension ClientArtifactKind: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ARTIFACT_KIND_UNSPECIFIED\0\u{1}ARTIFACT_KIND_MARKDOWN\0\u{1}ARTIFACT_KIND_CODE\0\u{1}ARTIFACT_KIND_TEXT\0\u{1}ARTIFACT_KIND_HTML\0\u{1}ARTIFACT_KIND_IMAGE\0\u{1}ARTIFACT_KIND_SVG\0\u{1}ARTIFACT_KIND_PDF\0\u{1}ARTIFACT_KIND_LINK\0\u{1}ARTIFACT_KIND_FILE\0")
+}
+
 nonisolated extension ClientTerminalKey: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0TERMINAL_KEY_UNSPECIFIED\0\u{1}TERMINAL_KEY_ESCAPE\0\u{1}TERMINAL_KEY_TAB\0\u{1}TERMINAL_KEY_ENTER\0\u{1}TERMINAL_KEY_BACKSPACE\0\u{1}TERMINAL_KEY_UP\0\u{1}TERMINAL_KEY_DOWN\0\u{1}TERMINAL_KEY_RIGHT\0\u{1}TERMINAL_KEY_LEFT\0\u{1}TERMINAL_KEY_HOME\0\u{1}TERMINAL_KEY_END\0\u{1}TERMINAL_KEY_PAGE_UP\0\u{1}TERMINAL_KEY_PAGE_DOWN\0\u{1}TERMINAL_KEY_INSERT\0\u{1}TERMINAL_KEY_DELETE\0\u{1}TERMINAL_KEY_F1\0\u{1}TERMINAL_KEY_F2\0\u{1}TERMINAL_KEY_F3\0\u{1}TERMINAL_KEY_F4\0\u{1}TERMINAL_KEY_F5\0\u{1}TERMINAL_KEY_F6\0\u{1}TERMINAL_KEY_F7\0\u{1}TERMINAL_KEY_F8\0\u{1}TERMINAL_KEY_F9\0\u{1}TERMINAL_KEY_F10\0\u{1}TERMINAL_KEY_F11\0\u{1}TERMINAL_KEY_F12\0")
 }
 
 nonisolated extension ClientSlice: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SLICE_UNSPECIFIED\0\u{1}SLICE_SESSION\0\u{1}SLICE_WORKSPACE\0\u{1}SLICE_OUTBOX\0\u{1}SLICE_ACTIVITY\0\u{1}SLICE_CONVERSATION\0\u{1}SLICE_METADATA\0\u{1}SLICE_BOARD\0\u{1}SLICE_NAVIGATION\0\u{1}SLICE_CREATION\0\u{1}SLICE_FILES\0\u{1}SLICE_FILE_TREE\0\u{1}SLICE_TERMINALS\0\u{1}SLICE_TERMINAL_OVERVIEW\0\u{1}SLICE_SCHEDULES\0\u{1}SLICE_REVIEW\0\u{1}SLICE_PROJECT_CHANGES\0\u{2}\u{2}SLICE_TELEMETRY\0\u{2}\u{2}SLICE_PROCESSES\0\u{1}SLICE_SCREEN\0\u{1}SLICE_BOARD_VIEW\0\u{1}SLICE_CHATS\0\u{1}SLICE_CREATION_PREVIEW\0\u{1}SLICE_DEVICES\0\u{1}SLICE_CHANNELS\0\u{2}\u{2}SLICE_MAIL\0\u{1}SLICE_FOLDERS\0\u{1}SLICE_FOLDER\0\u{1}SLICE_FOLDER_SYNC_SETTINGS\0\u{1}SLICE_PROVIDERS\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SLICE_UNSPECIFIED\0\u{1}SLICE_SESSION\0\u{1}SLICE_WORKSPACE\0\u{1}SLICE_OUTBOX\0\u{1}SLICE_ACTIVITY\0\u{1}SLICE_CONVERSATION\0\u{1}SLICE_METADATA\0\u{1}SLICE_BOARD\0\u{1}SLICE_NAVIGATION\0\u{1}SLICE_CREATION\0\u{1}SLICE_FILES\0\u{1}SLICE_FILE_TREE\0\u{1}SLICE_TERMINALS\0\u{1}SLICE_TERMINAL_OVERVIEW\0\u{1}SLICE_SCHEDULES\0\u{1}SLICE_REVIEW\0\u{1}SLICE_PROJECT_CHANGES\0\u{2}\u{2}SLICE_TELEMETRY\0\u{2}\u{2}SLICE_PROCESSES\0\u{1}SLICE_SCREEN\0\u{1}SLICE_BOARD_VIEW\0\u{1}SLICE_CHATS\0\u{1}SLICE_CREATION_PREVIEW\0\u{1}SLICE_DEVICES\0\u{1}SLICE_CHANNELS\0\u{2}\u{2}SLICE_MAIL\0\u{1}SLICE_FOLDERS\0\u{1}SLICE_FOLDER\0\u{1}SLICE_FOLDER_SYNC_SETTINGS\0\u{1}SLICE_PROVIDERS\0\u{1}SLICE_ARTIFACT\0")
 }
 
 nonisolated extension ClientMachineSyncState: SwiftProtobuf._ProtoNameProviding {
@@ -18661,7 +19077,7 @@ nonisolated extension ClientFolderDirection: SwiftProtobuf._ProtoNameProviding {
 
 nonisolated extension ClientCommand: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Command"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}adopt_session\0\u{3}begin_sign_in\0\u{3}complete_sign_in\0\u{4}\u{2}select_gateway\0\u{4}\u{2}set_connected\0\u{3}set_foreground\0\u{4}\u{2}create_conversation\0\u{3}send_message\0\u{3}start_card\0\u{3}move_card\0\u{3}finish_card\0\u{3}set_card_labels\0\u{3}set_card_pinned\0\u{3}rename_card\0\u{3}archive_card\0\u{3}cancel_card\0\u{3}mark_card_read\0\u{3}retry_pending\0\u{3}discard_pending\0\u{3}restore_card\0\u{3}add_card_label\0\u{3}update_card_draft\0\u{3}merge_card\0\u{3}fork_card\0\u{3}list_archived_cards\0\u{4}\u{2}load_earlier_messages\0\u{3}return_to_latest\0\u{3}refresh_conversation\0\u{3}set_visible_conversation\0\u{3}load_later_messages\0\u{3}retry_failed_turn\0\u{3}remove_queued_message\0\u{3}steer_conversation\0\u{3}load_tool_output\0\u{4}\u{2}rename_machine\0\u{3}revoke_machine\0\u{3}ensure_metadata\0\u{3}use_gateway\0\u{1}resync\0\u{3}set_project_order\0\u{4}\u{3}set_project_expanded\0\u{3}set_chat_section_collapsed\0\u{3}set_chats_show_all\0\u{3}set_lane_descending\0\u{3}set_folders\0\u{3}list_drafts\0\u{3}set_draft_text\0\u{3}remember_creation\0\u{1}files\0\u{3}file_tree\0\u{1}terminals\0\u{3}terminal_overview\0\u{1}schedules\0\u{1}review\0\u{3}project_changes\0\u{3}project_workspaces\0\u{1}admin\0\u{1}telemetry\0\u{2}\u{2}processes\0\u{1}search\0\u{1}screen\0\u{4}\u{2}set_show_reasoning\0\u{3}board_view\0\u{2}\u{2}chats\0\u{1}navigation\0\u{3}creation_preview\0\u{3}choose_agent\0\u{3}sign_out\0\u{1}reconnect\0\u{3}remove_gateway\0\u{1}devices\0\u{3}system_woke\0\u{1}channels\0\u{1}mail\0\u{3}notification_response\0\u{1}folders\0\u{1}providers\0\u{3}code_review\0\u{1}memory\0\u{3}mcp_reconnect\0\u{b}quotas\0\u{c}B\u{1}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}adopt_session\0\u{3}begin_sign_in\0\u{3}complete_sign_in\0\u{4}\u{2}select_gateway\0\u{4}\u{2}set_connected\0\u{3}set_foreground\0\u{4}\u{2}create_conversation\0\u{3}send_message\0\u{3}start_card\0\u{3}move_card\0\u{3}finish_card\0\u{3}set_card_labels\0\u{3}set_card_pinned\0\u{3}rename_card\0\u{3}archive_card\0\u{3}cancel_card\0\u{3}mark_card_read\0\u{3}retry_pending\0\u{3}discard_pending\0\u{3}restore_card\0\u{3}add_card_label\0\u{3}update_card_draft\0\u{3}merge_card\0\u{3}fork_card\0\u{3}list_archived_cards\0\u{4}\u{2}load_earlier_messages\0\u{3}return_to_latest\0\u{3}refresh_conversation\0\u{3}set_visible_conversation\0\u{3}load_later_messages\0\u{3}retry_failed_turn\0\u{3}remove_queued_message\0\u{3}steer_conversation\0\u{3}load_tool_output\0\u{4}\u{2}rename_machine\0\u{3}revoke_machine\0\u{3}ensure_metadata\0\u{3}use_gateway\0\u{1}resync\0\u{3}set_project_order\0\u{4}\u{3}set_project_expanded\0\u{3}set_chat_section_collapsed\0\u{3}set_chats_show_all\0\u{3}set_lane_descending\0\u{3}set_folders\0\u{3}list_drafts\0\u{3}set_draft_text\0\u{3}remember_creation\0\u{1}files\0\u{3}file_tree\0\u{1}terminals\0\u{3}terminal_overview\0\u{1}schedules\0\u{1}review\0\u{3}project_changes\0\u{3}project_workspaces\0\u{1}admin\0\u{1}telemetry\0\u{2}\u{2}processes\0\u{1}search\0\u{1}screen\0\u{4}\u{2}set_show_reasoning\0\u{3}board_view\0\u{2}\u{2}chats\0\u{1}navigation\0\u{3}creation_preview\0\u{3}choose_agent\0\u{3}sign_out\0\u{1}reconnect\0\u{3}remove_gateway\0\u{1}devices\0\u{3}system_woke\0\u{1}channels\0\u{1}mail\0\u{3}notification_response\0\u{1}folders\0\u{1}providers\0\u{3}code_review\0\u{1}memory\0\u{3}mcp_reconnect\0\u{1}artifact\0\u{b}quotas\0\u{c}B\u{1}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -19709,6 +20125,19 @@ nonisolated extension ClientCommand: SwiftProtobuf.Message, SwiftProtobuf._Messa
           self.command = .mcpReconnect(v)
         }
       }()
+      case 91: try {
+        var v: ClientArtifactCommand?
+        var hadOneofValue = false
+        if let current = self.command {
+          hadOneofValue = true
+          if case .artifact(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.command = .artifact(v)
+        }
+      }()
       default: break
       }
     }
@@ -20039,6 +20468,10 @@ nonisolated extension ClientCommand: SwiftProtobuf.Message, SwiftProtobuf._Messa
     case .mcpReconnect?: try {
       guard case .mcpReconnect(let v)? = self.command else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 90)
+    }()
+    case .artifact?: try {
+      guard case .artifact(let v)? = self.command else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 91)
     }()
     case nil: break
     }
@@ -24975,6 +25408,529 @@ nonisolated extension ClientFilesDelete: SwiftProtobuf.Message, SwiftProtobuf._M
   }
 }
 
+nonisolated extension ClientArtifactCommand: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ArtifactCommand"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}scope\0\u{1}open\0\u{3}show_version\0\u{1}retry\0\u{1}close\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.scope) }()
+      case 2: try {
+        var v: ClientArtifactTarget?
+        var hadOneofValue = false
+        if let current = self.action {
+          hadOneofValue = true
+          if case .open(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.action = .open(v)
+        }
+      }()
+      case 3: try {
+        var v: ClientArtifactVersionRef?
+        var hadOneofValue = false
+        if let current = self.action {
+          hadOneofValue = true
+          if case .showVersion(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.action = .showVersion(v)
+        }
+      }()
+      case 4: try {
+        var v: ClientStep?
+        var hadOneofValue = false
+        if let current = self.action {
+          hadOneofValue = true
+          if case .retry(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.action = .retry(v)
+        }
+      }()
+      case 5: try {
+        var v: ClientStep?
+        var hadOneofValue = false
+        if let current = self.action {
+          hadOneofValue = true
+          if case .close(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.action = .close(v)
+        }
+      }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.scope.isEmpty {
+      try visitor.visitSingularStringField(value: self.scope, fieldNumber: 1)
+    }
+    switch self.action {
+    case .open?: try {
+      guard case .open(let v)? = self.action else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    }()
+    case .showVersion?: try {
+      guard case .showVersion(let v)? = self.action else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    }()
+    case .retry?: try {
+      guard case .retry(let v)? = self.action else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    }()
+    case .close?: try {
+      guard case .close(let v)? = self.action else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    }()
+    case nil: break
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: ClientArtifactCommand, rhs: ClientArtifactCommand) -> Bool {
+    if lhs.scope != rhs.scope {return false}
+    if lhs.action != rhs.action {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension ClientArtifactTarget: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ArtifactTarget"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}card_id\0\u{3}artifact_id\0\u{1}version\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.cardID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.artifactID) }()
+      case 3: try { try decoder.decodeSingularInt32Field(value: &self.version) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.cardID.isEmpty {
+      try visitor.visitSingularStringField(value: self.cardID, fieldNumber: 1)
+    }
+    if !self.artifactID.isEmpty {
+      try visitor.visitSingularStringField(value: self.artifactID, fieldNumber: 2)
+    }
+    if self.version != 0 {
+      try visitor.visitSingularInt32Field(value: self.version, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: ClientArtifactTarget, rhs: ClientArtifactTarget) -> Bool {
+    if lhs.cardID != rhs.cardID {return false}
+    if lhs.artifactID != rhs.artifactID {return false}
+    if lhs.version != rhs.version {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension ClientArtifactVersionRef: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ArtifactVersionRef"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}version\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt32Field(value: &self.version) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.version != 0 {
+      try visitor.visitSingularInt32Field(value: self.version, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: ClientArtifactVersionRef, rhs: ClientArtifactVersionRef) -> Bool {
+    if lhs.version != rhs.version {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension ClientArtifact: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".Artifact"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}kind\0\u{1}title\0\u{3}kind_label\0\u{1}path\0\u{1}url\0\u{1}versions\0\u{3}machine_only\0\u{1}subtitle\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.kind) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.title) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.kindLabel) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.path) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.url) }()
+      case 7: try { try decoder.decodeRepeatedMessageField(value: &self.versions) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.machineOnly) }()
+      case 9: try { try decoder.decodeSingularStringField(value: &self.subtitle) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if self.kind != .unspecified {
+      try visitor.visitSingularEnumField(value: self.kind, fieldNumber: 2)
+    }
+    if !self.title.isEmpty {
+      try visitor.visitSingularStringField(value: self.title, fieldNumber: 3)
+    }
+    if !self.kindLabel.isEmpty {
+      try visitor.visitSingularStringField(value: self.kindLabel, fieldNumber: 4)
+    }
+    if !self.path.isEmpty {
+      try visitor.visitSingularStringField(value: self.path, fieldNumber: 5)
+    }
+    if !self.url.isEmpty {
+      try visitor.visitSingularStringField(value: self.url, fieldNumber: 6)
+    }
+    if !self.versions.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.versions, fieldNumber: 7)
+    }
+    if self.machineOnly != false {
+      try visitor.visitSingularBoolField(value: self.machineOnly, fieldNumber: 8)
+    }
+    if !self.subtitle.isEmpty {
+      try visitor.visitSingularStringField(value: self.subtitle, fieldNumber: 9)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: ClientArtifact, rhs: ClientArtifact) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.kind != rhs.kind {return false}
+    if lhs.title != rhs.title {return false}
+    if lhs.kindLabel != rhs.kindLabel {return false}
+    if lhs.path != rhs.path {return false}
+    if lhs.url != rhs.url {return false}
+    if lhs.versions != rhs.versions {return false}
+    if lhs.machineOnly != rhs.machineOnly {return false}
+    if lhs.subtitle != rhs.subtitle {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension ClientArtifactVersion: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ArtifactVersion"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}number\0\u{3}presentation_id\0\u{1}title\0\u{1}line\0\u{3}message_id\0\u{3}created_at_millis\0\u{1}size\0\u{3}size_label\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt32Field(value: &self.number) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.presentationID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.title) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.line) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.messageID) }()
+      case 6: try { try decoder.decodeSingularInt64Field(value: &self.createdAtMillis) }()
+      case 7: try { try decoder.decodeSingularInt64Field(value: &self.size) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.sizeLabel) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.number != 0 {
+      try visitor.visitSingularInt32Field(value: self.number, fieldNumber: 1)
+    }
+    if !self.presentationID.isEmpty {
+      try visitor.visitSingularStringField(value: self.presentationID, fieldNumber: 2)
+    }
+    if !self.title.isEmpty {
+      try visitor.visitSingularStringField(value: self.title, fieldNumber: 3)
+    }
+    if self.line != 0 {
+      try visitor.visitSingularInt32Field(value: self.line, fieldNumber: 4)
+    }
+    if !self.messageID.isEmpty {
+      try visitor.visitSingularStringField(value: self.messageID, fieldNumber: 5)
+    }
+    if self.createdAtMillis != 0 {
+      try visitor.visitSingularInt64Field(value: self.createdAtMillis, fieldNumber: 6)
+    }
+    if self.size != 0 {
+      try visitor.visitSingularInt64Field(value: self.size, fieldNumber: 7)
+    }
+    if !self.sizeLabel.isEmpty {
+      try visitor.visitSingularStringField(value: self.sizeLabel, fieldNumber: 8)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: ClientArtifactVersion, rhs: ClientArtifactVersion) -> Bool {
+    if lhs.number != rhs.number {return false}
+    if lhs.presentationID != rhs.presentationID {return false}
+    if lhs.title != rhs.title {return false}
+    if lhs.line != rhs.line {return false}
+    if lhs.messageID != rhs.messageID {return false}
+    if lhs.createdAtMillis != rhs.createdAtMillis {return false}
+    if lhs.size != rhs.size {return false}
+    if lhs.sizeLabel != rhs.sizeLabel {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension ClientTimelineArtifact: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TimelineArtifact"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}artifact_id\0\u{1}version\0\u{1}kind\0\u{1}title\0\u{1}subtitle\0\u{3}version_label\0\u{1}superseded\0\u{3}accessibility_label\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.artifactID) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.version) }()
+      case 3: try { try decoder.decodeSingularEnumField(value: &self.kind) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.title) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.subtitle) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.versionLabel) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self.superseded) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.accessibilityLabel) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.artifactID.isEmpty {
+      try visitor.visitSingularStringField(value: self.artifactID, fieldNumber: 1)
+    }
+    if self.version != 0 {
+      try visitor.visitSingularInt32Field(value: self.version, fieldNumber: 2)
+    }
+    if self.kind != .unspecified {
+      try visitor.visitSingularEnumField(value: self.kind, fieldNumber: 3)
+    }
+    if !self.title.isEmpty {
+      try visitor.visitSingularStringField(value: self.title, fieldNumber: 4)
+    }
+    if !self.subtitle.isEmpty {
+      try visitor.visitSingularStringField(value: self.subtitle, fieldNumber: 5)
+    }
+    if !self.versionLabel.isEmpty {
+      try visitor.visitSingularStringField(value: self.versionLabel, fieldNumber: 6)
+    }
+    if self.superseded != false {
+      try visitor.visitSingularBoolField(value: self.superseded, fieldNumber: 7)
+    }
+    if !self.accessibilityLabel.isEmpty {
+      try visitor.visitSingularStringField(value: self.accessibilityLabel, fieldNumber: 8)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: ClientTimelineArtifact, rhs: ClientTimelineArtifact) -> Bool {
+    if lhs.artifactID != rhs.artifactID {return false}
+    if lhs.version != rhs.version {return false}
+    if lhs.kind != rhs.kind {return false}
+    if lhs.title != rhs.title {return false}
+    if lhs.subtitle != rhs.subtitle {return false}
+    if lhs.versionLabel != rhs.versionLabel {return false}
+    if lhs.superseded != rhs.superseded {return false}
+    if lhs.accessibilityLabel != rhs.accessibilityLabel {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension ClientArtifactSlice: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ArtifactSlice"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}card_id\0\u{3}daemon_id\0\u{1}artifact\0\u{1}version\0\u{1}document\0\u{3}document_unchanged\0\u{1}loading\0\u{1}error\0\u{1}waiting\0\u{1}notice\0\u{3}newer_version\0\u{1}kind\0")
+
+  fileprivate class _StorageClass {
+    var _cardID: String = String()
+    var _daemonID: String = String()
+    var _artifact: ClientArtifact? = nil
+    var _version: Int32 = 0
+    var _document: DieterAPI.Dieter_V1_FileDocument? = nil
+    var _documentUnchanged: Bool = false
+    var _loading: Bool = false
+    var _error: String = String()
+    var _waiting: Bool = false
+    var _notice: String = String()
+    var _newerVersion: Int32 = 0
+    var _kind: ClientArtifactKind = .unspecified
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _cardID = source._cardID
+      _daemonID = source._daemonID
+      _artifact = source._artifact
+      _version = source._version
+      _document = source._document
+      _documentUnchanged = source._documentUnchanged
+      _loading = source._loading
+      _error = source._error
+      _waiting = source._waiting
+      _notice = source._notice
+      _newerVersion = source._newerVersion
+      _kind = source._kind
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._cardID) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._daemonID) }()
+        case 3: try { try decoder.decodeSingularMessageField(value: &_storage._artifact) }()
+        case 4: try { try decoder.decodeSingularInt32Field(value: &_storage._version) }()
+        case 5: try { try decoder.decodeSingularMessageField(value: &_storage._document) }()
+        case 6: try { try decoder.decodeSingularBoolField(value: &_storage._documentUnchanged) }()
+        case 7: try { try decoder.decodeSingularBoolField(value: &_storage._loading) }()
+        case 8: try { try decoder.decodeSingularStringField(value: &_storage._error) }()
+        case 9: try { try decoder.decodeSingularBoolField(value: &_storage._waiting) }()
+        case 10: try { try decoder.decodeSingularStringField(value: &_storage._notice) }()
+        case 11: try { try decoder.decodeSingularInt32Field(value: &_storage._newerVersion) }()
+        case 12: try { try decoder.decodeSingularEnumField(value: &_storage._kind) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._cardID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._cardID, fieldNumber: 1)
+      }
+      if !_storage._daemonID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._daemonID, fieldNumber: 2)
+      }
+      try { if let v = _storage._artifact {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+      } }()
+      if _storage._version != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._version, fieldNumber: 4)
+      }
+      try { if let v = _storage._document {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+      } }()
+      if _storage._documentUnchanged != false {
+        try visitor.visitSingularBoolField(value: _storage._documentUnchanged, fieldNumber: 6)
+      }
+      if _storage._loading != false {
+        try visitor.visitSingularBoolField(value: _storage._loading, fieldNumber: 7)
+      }
+      if !_storage._error.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._error, fieldNumber: 8)
+      }
+      if _storage._waiting != false {
+        try visitor.visitSingularBoolField(value: _storage._waiting, fieldNumber: 9)
+      }
+      if !_storage._notice.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._notice, fieldNumber: 10)
+      }
+      if _storage._newerVersion != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._newerVersion, fieldNumber: 11)
+      }
+      if _storage._kind != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._kind, fieldNumber: 12)
+      }
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: ClientArtifactSlice, rhs: ClientArtifactSlice) -> Bool {
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._cardID != rhs_storage._cardID {return false}
+        if _storage._daemonID != rhs_storage._daemonID {return false}
+        if _storage._artifact != rhs_storage._artifact {return false}
+        if _storage._version != rhs_storage._version {return false}
+        if _storage._document != rhs_storage._document {return false}
+        if _storage._documentUnchanged != rhs_storage._documentUnchanged {return false}
+        if _storage._loading != rhs_storage._loading {return false}
+        if _storage._error != rhs_storage._error {return false}
+        if _storage._waiting != rhs_storage._waiting {return false}
+        if _storage._notice != rhs_storage._notice {return false}
+        if _storage._newerVersion != rhs_storage._newerVersion {return false}
+        if _storage._kind != rhs_storage._kind {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension ClientReviewCommand: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ReviewCommand"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}scope\0\u{1}bind\0\u{1}active\0\u{1}refresh\0\u{1}select\0\u{3}load_more_diff\0\u{3}add_comment\0\u{1}start\0\u{3}cancel_operation\0\u{1}merge\0\u{4}\u{2}clear_toast\0\u{2}\u{2}layout\0\u{1}checkout\0")
@@ -27431,7 +28387,7 @@ nonisolated extension ClientNavigationFolder: SwiftProtobuf.Message, SwiftProtob
 
 nonisolated extension ClientResult: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Result"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}done\0\u{3}sign_in_started\0\u{1}card\0\u{3}message_queued\0\u{3}page_loaded\0\u{2}\u{2}cards\0\u{3}queued_message\0\u{3}tool_output\0\u{1}drafts\0\u{3}file_document\0\u{1}files\0\u{3}file_tree\0\u{1}terminal\0\u{1}terminals\0\u{3}terminal_overview\0\u{1}schedule\0\u{2}\u{2}schedules\0\u{3}git_operation\0\u{3}change_comment\0\u{1}outcome\0\u{1}review\0\u{3}project_changes\0\u{3}project_workspaces\0\u{1}project\0\u{1}board\0\u{1}checkout\0\u{3}directory_listing\0\u{3}prompt_settings\0\u{4}\u{3}prompt_preview\0\u{1}conflict\0\u{2}\u{2}projects\0\u{1}workspace\0\u{3}created_project\0\u{3}machine_operation\0\u{3}search_results\0\u{1}processes\0\u{4}\u{2}schedule_draft\0\u{4}\u{2}creation_preview\0\u{1}channels\0\u{1}mail\0\u{3}notification_target\0\u{1}folders\0\u{1}folder\0\u{3}folder_sync_settings\0\u{3}synced_folder\0\u{3}folder_member\0\u{3}folder_attach\0\u{3}folder_saved\0\u{3}provider_sign_in\0\u{3}provider_reset\0\u{3}provider_account\0\u{3}reviewer_settings\0\u{3}code_review\0\u{3}memory_settings\0\u{3}memory_status\0\u{3}memory_dream\0\u{3}mcp_connections\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}done\0\u{3}sign_in_started\0\u{1}card\0\u{3}message_queued\0\u{3}page_loaded\0\u{2}\u{2}cards\0\u{3}queued_message\0\u{3}tool_output\0\u{1}drafts\0\u{3}file_document\0\u{1}files\0\u{3}file_tree\0\u{1}terminal\0\u{1}terminals\0\u{3}terminal_overview\0\u{1}schedule\0\u{2}\u{2}schedules\0\u{3}git_operation\0\u{3}change_comment\0\u{1}outcome\0\u{1}review\0\u{3}project_changes\0\u{3}project_workspaces\0\u{1}project\0\u{1}board\0\u{1}checkout\0\u{3}directory_listing\0\u{3}prompt_settings\0\u{4}\u{3}prompt_preview\0\u{1}conflict\0\u{2}\u{2}projects\0\u{1}workspace\0\u{3}created_project\0\u{3}machine_operation\0\u{3}search_results\0\u{1}processes\0\u{4}\u{2}schedule_draft\0\u{4}\u{2}creation_preview\0\u{1}channels\0\u{1}mail\0\u{3}notification_target\0\u{1}folders\0\u{1}folder\0\u{3}folder_sync_settings\0\u{3}synced_folder\0\u{3}folder_member\0\u{3}folder_attach\0\u{3}folder_saved\0\u{3}provider_sign_in\0\u{3}provider_reset\0\u{3}provider_account\0\u{3}reviewer_settings\0\u{3}code_review\0\u{3}memory_settings\0\u{3}memory_status\0\u{3}memory_dream\0\u{3}mcp_connections\0\u{1}artifact\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -28180,6 +29136,19 @@ nonisolated extension ClientResult: SwiftProtobuf.Message, SwiftProtobuf._Messag
           self.result = .mcpConnections(v)
         }
       }()
+      case 65: try {
+        var v: ClientArtifactSlice?
+        var hadOneofValue = false
+        if let current = self.result {
+          hadOneofValue = true
+          if case .artifact(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.result = .artifact(v)
+        }
+      }()
       default: break
       }
     }
@@ -28418,6 +29387,10 @@ nonisolated extension ClientResult: SwiftProtobuf.Message, SwiftProtobuf._Messag
     case .mcpConnections?: try {
       guard case .mcpConnections(let v)? = self.result else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 64)
+    }()
+    case .artifact?: try {
+      guard case .artifact(let v)? = self.result else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 65)
     }()
     case nil: break
     }
@@ -28678,7 +29651,7 @@ nonisolated extension ClientReply: SwiftProtobuf.Message, SwiftProtobuf._Message
 
 nonisolated extension ClientUpdate: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Update"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}slice\0\u{1}scope\0\u{1}sequence\0\u{2}\u{6}failure\0\u{1}session\0\u{1}workspace\0\u{3}workspace_delta\0\u{1}outbox\0\u{1}activity\0\u{1}conversation\0\u{3}conversation_delta\0\u{1}metadata\0\u{1}board\0\u{1}navigation\0\u{1}creation\0\u{1}files\0\u{3}file_tree\0\u{1}terminals\0\u{3}terminal_overview\0\u{1}schedules\0\u{1}review\0\u{3}project_changes\0\u{2}\u{2}telemetry\0\u{2}\u{2}processes\0\u{1}screen\0\u{3}board_view\0\u{1}chats\0\u{3}creation_preview\0\u{1}devices\0\u{1}channels\0\u{2}\u{2}mail\0\u{1}folders\0\u{1}folder\0\u{3}folder_sync_settings\0\u{1}providers\0\u{b}quotas\0\u{c}\u{1e}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}slice\0\u{1}scope\0\u{1}sequence\0\u{2}\u{6}failure\0\u{1}session\0\u{1}workspace\0\u{3}workspace_delta\0\u{1}outbox\0\u{1}activity\0\u{1}conversation\0\u{3}conversation_delta\0\u{1}metadata\0\u{1}board\0\u{1}navigation\0\u{1}creation\0\u{1}files\0\u{3}file_tree\0\u{1}terminals\0\u{3}terminal_overview\0\u{1}schedules\0\u{1}review\0\u{3}project_changes\0\u{2}\u{2}telemetry\0\u{2}\u{2}processes\0\u{1}screen\0\u{3}board_view\0\u{1}chats\0\u{3}creation_preview\0\u{1}devices\0\u{1}channels\0\u{2}\u{2}mail\0\u{1}folders\0\u{1}folder\0\u{3}folder_sync_settings\0\u{1}providers\0\u{1}artifact\0\u{b}quotas\0\u{c}\u{1e}\u{1}")
 
   fileprivate class _StorageClass {
     var _slice: ClientSlice = .unspecified
@@ -29136,6 +30109,19 @@ nonisolated extension ClientUpdate: SwiftProtobuf.Message, SwiftProtobuf._Messag
             _storage._value = .providers(v)
           }
         }()
+        case 44: try {
+          var v: ClientArtifactSlice?
+          var hadOneofValue = false
+          if let current = _storage._value {
+            hadOneofValue = true
+            if case .artifact(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._value = .artifact(v)
+          }
+        }()
         default: break
         }
       }
@@ -29285,6 +30271,10 @@ nonisolated extension ClientUpdate: SwiftProtobuf.Message, SwiftProtobuf._Messag
       case .providers?: try {
         guard case .providers(let v)? = _storage._value else { preconditionFailure() }
         try visitor.visitSingularMessageField(value: v, fieldNumber: 43)
+      }()
+      case .artifact?: try {
+        guard case .artifact(let v)? = _storage._value else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 44)
       }()
       case nil: break
       }
@@ -30582,7 +31572,7 @@ nonisolated extension ClientActivityTimelineBar: SwiftProtobuf.Message, SwiftPro
 
 nonisolated extension ClientConversationSlice: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ConversationSlice"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}card_id\0\u{3}daemon_id\0\u{1}card\0\u{1}conversation\0\u{1}messages\0\u{1}loading\0\u{1}syncing\0\u{1}error\0\u{1}pending\0\u{3}has_earlier\0\u{3}loading_earlier\0\u{3}browsing_earlier\0\u{2}\u{2}retrying\0\u{3}refreshed_at_millis\0\u{3}turn_failure\0\u{1}project\0\u{1}board\0\u{1}page\0\u{3}earlier_count\0\u{1}state\0\u{1}timeline\0\u{3}unattached_plan_ids\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}card_id\0\u{3}daemon_id\0\u{1}card\0\u{1}conversation\0\u{1}messages\0\u{1}loading\0\u{1}syncing\0\u{1}error\0\u{1}pending\0\u{3}has_earlier\0\u{3}loading_earlier\0\u{3}browsing_earlier\0\u{2}\u{2}retrying\0\u{3}refreshed_at_millis\0\u{3}turn_failure\0\u{1}project\0\u{1}board\0\u{1}page\0\u{3}earlier_count\0\u{1}state\0\u{1}timeline\0\u{3}unattached_plan_ids\0\u{1}artifacts\0\u{3}unattached_artifacts\0")
 
   fileprivate class _StorageClass {
     var _cardID: String = String()
@@ -30607,6 +31597,8 @@ nonisolated extension ClientConversationSlice: SwiftProtobuf.Message, SwiftProto
     var _state: ClientConversationState? = nil
     var _timeline: [ClientTimelineItem] = []
     var _unattachedPlanIds: [String] = []
+    var _artifacts: [ClientArtifact] = []
+    var _unattachedArtifacts: [ClientTimelineArtifact] = []
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -30639,6 +31631,8 @@ nonisolated extension ClientConversationSlice: SwiftProtobuf.Message, SwiftProto
       _state = source._state
       _timeline = source._timeline
       _unattachedPlanIds = source._unattachedPlanIds
+      _artifacts = source._artifacts
+      _unattachedArtifacts = source._unattachedArtifacts
     }
   }
 
@@ -30679,6 +31673,8 @@ nonisolated extension ClientConversationSlice: SwiftProtobuf.Message, SwiftProto
         case 21: try { try decoder.decodeSingularMessageField(value: &_storage._state) }()
         case 22: try { try decoder.decodeRepeatedMessageField(value: &_storage._timeline) }()
         case 23: try { try decoder.decodeRepeatedStringField(value: &_storage._unattachedPlanIds) }()
+        case 24: try { try decoder.decodeRepeatedMessageField(value: &_storage._artifacts) }()
+        case 25: try { try decoder.decodeRepeatedMessageField(value: &_storage._unattachedArtifacts) }()
         default: break
         }
       }
@@ -30757,6 +31753,12 @@ nonisolated extension ClientConversationSlice: SwiftProtobuf.Message, SwiftProto
       if !_storage._unattachedPlanIds.isEmpty {
         try visitor.visitRepeatedStringField(value: _storage._unattachedPlanIds, fieldNumber: 23)
       }
+      if !_storage._artifacts.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._artifacts, fieldNumber: 24)
+      }
+      if !_storage._unattachedArtifacts.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._unattachedArtifacts, fieldNumber: 25)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -30788,6 +31790,8 @@ nonisolated extension ClientConversationSlice: SwiftProtobuf.Message, SwiftProto
         if _storage._state != rhs_storage._state {return false}
         if _storage._timeline != rhs_storage._timeline {return false}
         if _storage._unattachedPlanIds != rhs_storage._unattachedPlanIds {return false}
+        if _storage._artifacts != rhs_storage._artifacts {return false}
+        if _storage._unattachedArtifacts != rhs_storage._unattachedArtifacts {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -31267,7 +32271,7 @@ nonisolated extension ClientQueuedMessageState: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension ClientTimelineItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TimelineItem"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}message_ids\0\u{1}activity\0\u{1}user\0\u{1}summary\0\u{1}groups\0\u{3}plan_ids\0\u{3}subagent_ids\0\u{3}created_at_millis\0\u{1}copyable\0\u{1}delivery\0\u{1}unconfirmed\0\u{3}delivery_label\0\u{3}channel_wake\0\u{3}origin_label\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}message_ids\0\u{1}activity\0\u{1}user\0\u{1}summary\0\u{1}groups\0\u{3}plan_ids\0\u{3}subagent_ids\0\u{3}created_at_millis\0\u{1}copyable\0\u{1}delivery\0\u{1}unconfirmed\0\u{3}delivery_label\0\u{3}channel_wake\0\u{3}origin_label\0\u{1}artifacts\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -31290,6 +32294,7 @@ nonisolated extension ClientTimelineItem: SwiftProtobuf.Message, SwiftProtobuf._
       case 13: try { try decoder.decodeSingularStringField(value: &self.deliveryLabel) }()
       case 14: try { try decoder.decodeSingularBoolField(value: &self.channelWake) }()
       case 15: try { try decoder.decodeSingularStringField(value: &self.originLabel) }()
+      case 16: try { try decoder.decodeRepeatedMessageField(value: &self.artifacts) }()
       default: break
       }
     }
@@ -31341,6 +32346,9 @@ nonisolated extension ClientTimelineItem: SwiftProtobuf.Message, SwiftProtobuf._
     if !self.originLabel.isEmpty {
       try visitor.visitSingularStringField(value: self.originLabel, fieldNumber: 15)
     }
+    if !self.artifacts.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.artifacts, fieldNumber: 16)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -31360,6 +32368,7 @@ nonisolated extension ClientTimelineItem: SwiftProtobuf.Message, SwiftProtobuf._
     if lhs.deliveryLabel != rhs.deliveryLabel {return false}
     if lhs.channelWake != rhs.channelWake {return false}
     if lhs.originLabel != rhs.originLabel {return false}
+    if lhs.artifacts != rhs.artifacts {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -32041,7 +33050,7 @@ nonisolated extension ClientTurnFailure: SwiftProtobuf.Message, SwiftProtobuf._M
 
 nonisolated extension ClientConversationDelta: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ConversationDelta"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}card\0\u{1}conversation\0\u{3}upserted_messages\0\u{3}removed_message_ids\0\u{3}message_order\0\u{3}order_changed\0\u{1}loading\0\u{1}syncing\0\u{1}error\0\u{1}pending\0\u{3}has_earlier\0\u{3}loading_earlier\0\u{3}browsing_earlier\0\u{2}\u{2}retrying\0\u{3}refreshed_at_millis\0\u{3}turn_failure\0\u{1}project\0\u{1}board\0\u{1}page\0\u{3}card_id\0\u{3}daemon_id\0\u{3}earlier_count\0\u{1}state\0\u{3}upserted_timeline\0\u{3}removed_timeline_ids\0\u{3}timeline_order\0\u{3}timeline_order_changed\0\u{3}unattached_plan_ids\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}card\0\u{1}conversation\0\u{3}upserted_messages\0\u{3}removed_message_ids\0\u{3}message_order\0\u{3}order_changed\0\u{1}loading\0\u{1}syncing\0\u{1}error\0\u{1}pending\0\u{3}has_earlier\0\u{3}loading_earlier\0\u{3}browsing_earlier\0\u{2}\u{2}retrying\0\u{3}refreshed_at_millis\0\u{3}turn_failure\0\u{1}project\0\u{1}board\0\u{1}page\0\u{3}card_id\0\u{3}daemon_id\0\u{3}earlier_count\0\u{1}state\0\u{3}upserted_timeline\0\u{3}removed_timeline_ids\0\u{3}timeline_order\0\u{3}timeline_order_changed\0\u{3}unattached_plan_ids\0\u{1}artifacts\0\u{3}artifacts_unchanged\0\u{3}unattached_artifacts\0")
 
   fileprivate class _StorageClass {
     var _card: DieterAPI.Dieter_V1_Card? = nil
@@ -32072,6 +33081,9 @@ nonisolated extension ClientConversationDelta: SwiftProtobuf.Message, SwiftProto
     var _timelineOrder: [String] = []
     var _timelineOrderChanged: Bool = false
     var _unattachedPlanIds: [String] = []
+    var _artifacts: [ClientArtifact] = []
+    var _artifactsUnchanged: Bool = false
+    var _unattachedArtifacts: [ClientTimelineArtifact] = []
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -32110,6 +33122,9 @@ nonisolated extension ClientConversationDelta: SwiftProtobuf.Message, SwiftProto
       _timelineOrder = source._timelineOrder
       _timelineOrderChanged = source._timelineOrderChanged
       _unattachedPlanIds = source._unattachedPlanIds
+      _artifacts = source._artifacts
+      _artifactsUnchanged = source._artifactsUnchanged
+      _unattachedArtifacts = source._unattachedArtifacts
     }
   }
 
@@ -32156,6 +33171,9 @@ nonisolated extension ClientConversationDelta: SwiftProtobuf.Message, SwiftProto
         case 27: try { try decoder.decodeRepeatedStringField(value: &_storage._timelineOrder) }()
         case 28: try { try decoder.decodeSingularBoolField(value: &_storage._timelineOrderChanged) }()
         case 29: try { try decoder.decodeRepeatedStringField(value: &_storage._unattachedPlanIds) }()
+        case 30: try { try decoder.decodeRepeatedMessageField(value: &_storage._artifacts) }()
+        case 31: try { try decoder.decodeSingularBoolField(value: &_storage._artifactsUnchanged) }()
+        case 32: try { try decoder.decodeRepeatedMessageField(value: &_storage._unattachedArtifacts) }()
         default: break
         }
       }
@@ -32252,6 +33270,15 @@ nonisolated extension ClientConversationDelta: SwiftProtobuf.Message, SwiftProto
       if !_storage._unattachedPlanIds.isEmpty {
         try visitor.visitRepeatedStringField(value: _storage._unattachedPlanIds, fieldNumber: 29)
       }
+      if !_storage._artifacts.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._artifacts, fieldNumber: 30)
+      }
+      if _storage._artifactsUnchanged != false {
+        try visitor.visitSingularBoolField(value: _storage._artifactsUnchanged, fieldNumber: 31)
+      }
+      if !_storage._unattachedArtifacts.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._unattachedArtifacts, fieldNumber: 32)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -32289,6 +33316,9 @@ nonisolated extension ClientConversationDelta: SwiftProtobuf.Message, SwiftProto
         if _storage._timelineOrder != rhs_storage._timelineOrder {return false}
         if _storage._timelineOrderChanged != rhs_storage._timelineOrderChanged {return false}
         if _storage._unattachedPlanIds != rhs_storage._unattachedPlanIds {return false}
+        if _storage._artifacts != rhs_storage._artifacts {return false}
+        if _storage._artifactsUnchanged != rhs_storage._artifactsUnchanged {return false}
+        if _storage._unattachedArtifacts != rhs_storage._unattachedArtifacts {return false}
         return true
       }
       if !storagesAreEqual {return false}

@@ -145,8 +145,9 @@ internal actual fun NativeMarkdownDiagram(
                     view = this
                     loadUrl(MarkdownDiagrams.ORIGIN + "index.html")
                 }
+                .let(::ClippedView)
         },
-        update = { it.setBackgroundColor(background) },
+        update = { it.content.setBackgroundColor(background) },
     )
     DisposableEffect(Unit) {
         onDispose {

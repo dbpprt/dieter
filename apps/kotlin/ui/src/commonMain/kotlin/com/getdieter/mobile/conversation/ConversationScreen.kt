@@ -45,6 +45,8 @@ import com.getdieter.api.v1.MessagePart
 import com.getdieter.api.v1.ToolOutput
 import com.getdieter.client.v1.*
 import com.getdieter.mobile.app.*
+import com.getdieter.mobile.artifacts.ArtifactCard
+import com.getdieter.mobile.artifacts.NewResultPill
 import com.getdieter.mobile.board.*
 import com.getdieter.mobile.creation.*
 import com.getdieter.mobile.design.*
@@ -54,6 +56,7 @@ import com.getdieter.mobile.navigation.*
 import com.getdieter.mobile.platform.*
 import com.getdieter.mobile.providers.SignInSheet
 import com.getdieter.mobile.store.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -81,6 +84,15 @@ internal fun ConversationScreen(store: MobileStore, cardId: String, openUrl: (St
                     .joinToString(" · "),
             actions =
                 listOfNotNull(
+                    if (current && view.artifacts.isNotEmpty())
+                        ChromeAction(
+                            "pane-results",
+                            "Results (${view.artifacts.size})",
+                            CardPane.RESULTS.glyph,
+                        ) {
+                            store.push(MobileRoute.Pane(cardId, CardPane.RESULTS))
+                        }
+                    else null,
                     // Chats and cards alike work in a worktree or the project directory.
                     ChromeAction("pane-changes", "Changes", Glyph.CHANGES) {
                         store.push(MobileRoute.Pane(cardId, CardPane.CHANGES))
@@ -137,8 +149,11 @@ private fun conversationMenu(
         CardPane.entries.map { pane ->
             ChromeAction(
                 "pane-${pane.name.lowercase()}",
-                if (pane == CardPane.SUBAGENTS && subagents > 0) "${pane.title} ($subagents)"
-                else pane.title,
+                when (pane) {
+                    CardPane.SUBAGENTS -> subagents
+                    CardPane.RESULTS -> if (card == null) 0 else view.artifacts.size
+                    else -> 0
+                }.let { count -> if (count > 0) "${pane.title} ($count)" else pane.title },
                 pane.glyph,
             ) {
                 store.push(MobileRoute.Pane(cardId, pane))
@@ -281,6 +296,57 @@ private fun Transcript(
             else 0
         }
             .collect { count -> if (count > 0) list.requestScrollToItem(count - 1) }
+    }
+    // A result that arrived while reading further up is offered, never scrolled to.
+    val newest = view.artifacts.firstOrNull()
+    val newestId = newest?.versions?.lastOrNull()?.presentation_id.orEmpty()
+    var seenResult by remember(selected) { mutableStateOf(newestId) }
+    LaunchedEffect(following, newestId) { if (following) seenResult = newestId }
+    fun openArtifact(id: String, version: Int) = store.openArtifact(selected, id, version)
+    // "Show in conversation" leads to the card, loading earlier messages until it is there.
+    val reveal by store.artifacts.reveal.collectAsState()
+    // The marked result and the row its card is on; no row for the cards above the first one.
+    var revealed by remember(selected) { mutableStateOf<Pair<ArtifactReveal, String?>?>(null) }
+    val target = reveal?.takeIf { it.cardId == selected }
+    val revealRow = target?.row(view.timeline, view.unattached_artifacts)
+    val earliest = view.timeline.firstOrNull()?.id
+    var searchedFrom by remember(reveal) { mutableStateOf<String?>(null) }
+    LaunchedEffect(reveal, revealRow, view.loading_earlier, earliest) {
+        if (target == null) return@LaunchedEffect
+        when {
+            revealRow != null -> {
+                following = false
+                // Lets the transcript stop following its end first.
+                withFrameNanos {}
+                // The cards above the first row are the last item before it.
+                val above =
+                    listOf(
+                            view.error.isNotBlank(),
+                            view.has_earlier,
+                            !view.state?.unsent_task.isNullOrBlank(),
+                            view.unattached_artifacts.isNotEmpty(),
+                        )
+                        .count { it }
+                list.scrollToItem(above + revealRow)
+                revealed = target to view.timeline.getOrNull(revealRow)?.id
+                store.artifacts.reveal.value = null
+            }
+            view.loading_earlier -> Unit
+            view.has_earlier && searchedFrom != earliest -> {
+                searchedFrom = earliest
+                store.conversation.loadEarlier()
+            }
+            !view.loading -> {
+                store.artifacts.reveal.value = null
+                store.error.value = "The message that showed this result is not available."
+            }
+        }
+    }
+    LaunchedEffect(revealed) {
+        if (revealed != null) {
+            delay(2_500)
+            revealed = null
+        }
     }
     val state = view.state
     fun loadTool(step: TimelineStep) = store.action {
@@ -442,18 +508,6 @@ private fun Transcript(
                             },
                         )
                     }
-                view.conversation?.presented_content?.let { content ->
-                    item("presented-content") {
-                        val destination = content.url.ifEmpty { content.path }
-                        Banner(
-                            content.title.ifEmpty { "Shared content" },
-                            destination,
-                            Modifier.padding(horizontal = ScreenMargin),
-                            actionLabel = "Open",
-                            onAction = { openUrl(destination) },
-                        )
-                    }
-                }
                 if (view.has_earlier)
                     item("history") {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -474,6 +528,26 @@ private fun Transcript(
                             UnsentTask(store, task, state.can_start, busy, openUrl)
                         }
                     }
+                // Results of an older daemon, or from before the first message.
+                if (view.unattached_artifacts.isNotEmpty())
+                    item("results") {
+                        Column(
+                            Modifier.padding(horizontal = ScreenMargin),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            view.unattached_artifacts.forEach {
+                                ArtifactCard(
+                                    it,
+                                    revealed =
+                                        revealed?.let { (result, row) ->
+                                            row == null && result.artifactId == it.artifact_id
+                                        } ?: false,
+                                ) {
+                                    openArtifact(it.artifact_id, it.version)
+                                }
+                            }
+                        }
+                    }
                 items(view.timeline, key = { it.id }) { row ->
                     TimelineRow(
                         row,
@@ -484,6 +558,8 @@ private fun Transcript(
                         onCopy = {
                             clipboard.setText(AnnotatedString(rowText(row, view)))
                         },
+                        revealed = revealed?.takeIf { it.second == row.id }?.first?.artifactId,
+                        onArtifact = { openArtifact(it.artifact_id, it.version) },
                     )
                 }
                 view.conversation
@@ -553,6 +629,15 @@ private fun Transcript(
                 }
                 item("end") { Spacer(Modifier.height(1.dp)) }
             }
+            if (newest != null && !following && newestId != seenResult)
+                NewResultPill(
+                    newest,
+                    Modifier.align(Alignment.BottomCenter)
+                        .padding(bottom = 62.dp + if (floating) dockHeight else 0.dp),
+                ) {
+                    seenResult = newestId
+                    openArtifact(newest.id, 0)
+                }
             JumpToLatest(
                 !following,
                 Modifier.align(Alignment.BottomCenter)

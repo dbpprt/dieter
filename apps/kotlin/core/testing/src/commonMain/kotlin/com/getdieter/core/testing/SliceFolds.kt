@@ -68,5 +68,7 @@ object SliceFolds {
                     TimelineItem::id,
                 ),
             unattached_plan_ids = delta.unattached_plan_ids,
+            artifacts = if (delta.artifacts_unchanged) base.artifacts else delta.artifacts,
+            unattached_artifacts = delta.unattached_artifacts,
         )
 }

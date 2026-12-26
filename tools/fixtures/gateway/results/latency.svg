@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 400" font-family="system-ui,sans-serif" font-size="13" fill="#666">
+<text x="4" y="22" font-size="18" font-weight="600" fill="#191919">Latency during the run</text>
+<text x="4" y="42">Milliseconds, per 30 seconds. Synthetic data.</text>
+<path d="M36 360.0H372" stroke="#e4e4e0"/><text x="28" y="364.0" text-anchor="end">0</text>
+<path d="M36 288.0H372" stroke="#e4e4e0"/><text x="28" y="292.0" text-anchor="end">10</text>
+<path d="M36 216.0H372" stroke="#e4e4e0"/><text x="28" y="220.0" text-anchor="end">20</text>
+<path d="M36 144.0H372" stroke="#e4e4e0"/><text x="28" y="148.0" text-anchor="end">30</text>
+<path d="M36 72.0H372" stroke="#e4e4e0"/><text x="28" y="76.0" text-anchor="end">40</text>
+<text x="36.0" y="384" text-anchor="middle">0 min</text>
+<text x="204.0" y="384" text-anchor="middle">5 min</text>
+<text x="372.0" y="384" text-anchor="middle">10 min</text>
+<polyline points="36.0,329.0 52.8,329.6 69.6,327.8 86.4,329.9 103.2,328.2 120.0,328.8 136.8,329.9 153.6,328.3 170.4,330.0 187.2,328.6 204.0,329.9 220.8,329.8 237.6,328.6 254.4,327.1 271.2,329.7 288.0,329.3 304.8,327.9 321.6,326.7 338.4,328.0 355.2,328.7 372.0,326.6" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="372.0" cy="326.6" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/><text x="382.0" y="330.6" fill="#191919">p50</text>
+<polyline points="36.0,191.2 52.8,172.5 69.6,185.6 86.4,188.9 103.2,189.5 120.0,185.1 136.8,173.4 153.6,188.1 170.4,178.8 187.2,177.5 204.0,183.7 220.8,179.6 237.6,146.2 254.4,146.2 271.2,187.5 288.0,176.6 304.8,182.4 321.6,185.0 338.4,178.7 355.2,181.8 372.0,185.3" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="372.0" cy="185.3" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/><text x="382.0" y="189.3" fill="#191919">p99</text>
+<text x="246.0" y="113.1" text-anchor="middle" fill="#191919">Node restart</text>
+<script>alert("An SVG shown as an image cannot run this.")</script>
+</svg>

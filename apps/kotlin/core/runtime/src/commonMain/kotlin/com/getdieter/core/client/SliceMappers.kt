@@ -679,7 +679,7 @@ internal fun conversationSlice(
         card_id = view.cardId,
         daemon_id = view.daemonId.orEmpty(),
         card = view.card,
-        conversation = view.conversation?.copy(messages = emptyList()),
+        conversation = view.conversation?.copy(messages = emptyList(), presentations = emptyList()),
         messages = view.messages,
         loading = view.loading,
         syncing = view.syncing,
@@ -709,8 +709,16 @@ internal fun conversationSlice(
         timeline =
             presented.timeline.items.map { item ->
                 timelineItem(item, presented::delivery, presented::unconfirmed)
+                    .copy(
+                        artifacts =
+                            presented.artifactPlacements.byRow[item.id]
+                                .orEmpty()
+                                .map(::timelineArtifact)
+                    )
             },
         unattached_plan_ids = presented.timeline.unattachedPlans.map { it.id },
+        artifacts = presented.artifacts.map(::clientArtifact),
+        unattached_artifacts = presented.artifactPlacements.leading.map(::timelineArtifact),
     )
 
 /**

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Limiter dashboard</title>
+    <link rel="preconnect" href="https://cdn.example" />
+    <link rel="stylesheet" href="https://cdn.example/theme.css" />
+    <style>
+      :root{color-scheme:light dark;--page:#f6f6f4;--surface:#fff;--text:#191919;--muted:#666;--line:#e4e4e0;--allowed:#257de0;--throttled:#f47230}
+      @media (prefers-color-scheme:dark){:root{--page:#111;--surface:#191919;--text:#efefef;--muted:#9c9c9c;--line:#2c2c2c;--allowed:#338ced;--throttled:#e76624}}
+      *{box-sizing:border-box}
+      body{margin:0;padding:20px 16px 32px;background:var(--page);color:var(--text);font:15px/1.45 system-ui,sans-serif}
+      h1{margin:0;font-size:22px}h2{margin:0 0 12px;font-size:16px}
+      p{margin:4px 0 16px;color:var(--muted)}
+      .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+      .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+      .tile span{display:block;color:var(--muted);font-size:13px}.tile b{font-size:26px;font-weight:650}
+      .legend{display:flex;gap:16px;margin-bottom:12px;color:var(--muted);font-size:13px}
+      .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+      .row{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center;margin:10px 0}
+      .bar{display:flex;gap:2px;height:18px}.bar i{border-radius:0 4px 4px 0;background:var(--throttled)}
+      .bar i:first-child{border-radius:0;background:var(--allowed)}.bar i:only-child{border-radius:0 4px 4px 0}
+      table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}
+      th,td{padding:8px 0;border-top:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+      th{color:var(--muted);font-weight:500}
+      #live:empty{display:none}a{color:var(--allowed)}
+    </style>
+  </head>
+  <body>
+    <h1>Limiter dashboard</h1>
+    <p>Load test at 2,000 requests per second. Synthetic data.</p>
+    <div class="tiles">
+      <div class="card tile"><span>Requests</span><b>1.2 M</b></div>
+      <div class="card tile"><span>Throttled</span><b>4.6 %</b></div>
+      <div class="card tile"><span>p99 latency</span><b>24.9 ms</b></div>
+      <div class="card tile"><span>Wrong decisions</span><b>0</b></div>
+    </div>
+    <div class="card">
+      <h2>Requests by plan</h2>
+      <div class="legend">
+        <span><i style="background:var(--allowed)"></i>Allowed</span
+        ><span><i style="background:var(--throttled)"></i>Throttled</span>
+      </div>
+      <div class="row">
+        <span>Free</span>
+        <div class="bar"><i style="width:12%"></i><i style="width:5.4%"></i></div>
+      </div>
+      <div class="row">
+        <span>Team</span>
+        <div class="bar"><i style="width:56.5%"></i><i style="width:2.7%"></i></div>
+      </div>
+      <div class="row">
+        <span>Scale</span>
+        <div class="bar"><i style="width:100%"></i></div>
+      </div>
+      <table>
+        <tr>
+          <th>Plan</th>
+          <th>Allowed</th>
+          <th>Throttled</th>
+        </tr>
+        <tr>
+          <td>Free</td>
+          <td>81,459</td>
+          <td>36,941</td>
+        </tr>
+        <tr>
+          <td>Team</td>
+          <td>383,603</td>
+          <td>18,497</td>
+        </tr>
+        <tr>
+          <td>Scale</td>
+          <td>679,500</td>
+          <td>0</td>
+        </tr>
+      </table>
+    </div>
+    <p style="margin-top:16px">
+      How limits are chosen: <a href="https://docs.example/limits">limits guide</a>
+    </p>
+    <p id="live"></p>
+    <img src="https://telemetry.example/pixel.gif?page=dashboard" alt="" width="1" height="1" />
+    <script>
+      document.getElementById("live").textContent = "Live: refreshing every second";
+      setInterval(() => fetch("https://telemetry.example/tick"), 1000);
+    </script>
+  </body>
+</html>

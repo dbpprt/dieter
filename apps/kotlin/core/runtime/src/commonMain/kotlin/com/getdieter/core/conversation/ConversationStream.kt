@@ -55,6 +55,9 @@ internal class ConversationStream(private var base: Conversation?) {
                         kept.presented_content -> current.presented_content
                         else -> update.presented_content
                     },
+                presentations =
+                    if (kept?.presentations == true) current.presentations
+                    else update.presentations,
                 kept = null,
             )
         val removed = full.removed_message_ids.toSet()
@@ -75,6 +78,7 @@ internal class ConversationStream(private var base: Conversation?) {
                 task_plans = full.task_plans,
                 draft_attachments = full.draft_attachments,
                 presented_content = full.presented_content,
+                presentations = full.presentations,
                 provider_status = full.provider_status,
             )
         return full

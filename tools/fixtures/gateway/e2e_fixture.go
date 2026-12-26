@@ -112,6 +112,9 @@ func seedE2EFixture(data *boardstore.Store, project model.Project, board model.B
 	if err != nil {
 		return err
 	}
+	if err = seedResults(data, kanban.CreateCardInput{Project: project.ID, Board: board.ID, Provider: "mock", Model: "mock", WorkspaceMode: model.WorkspaceModeProject}, project.Path); err != nil {
+		return err
+	}
 	return seedE2EMail(data, project, board)
 }
 

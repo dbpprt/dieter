@@ -32,6 +32,8 @@
         <provider android:name="com.getdieter.android.screens.ScreenClipboardProvider" android:authorities="${applicationId}.clipboard" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/clipboard_paths" /></provider>
         <!-- Opens and shares files of folders private to Dieter. -->
         <provider android:name="com.getdieter.android.folders.FolderFileProvider" android:authorities="${applicationId}.folders" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/folder_paths" /></provider>
+        <!-- Draws PDFs agents present, in a process without network, files or permissions. -->
+        <service android:name="com.getdieter.mobile.platform.PdfPageService" android:exported="false" android:isolatedProcess="true" android:process=":pdf" />
         <!-- Sync now's user-initiated data transfer job (Android 14+). -->
         <service android:name="com.getdieter.android.folders.FolderTransferJobService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
         <!-- WorkManager's foreground service hosts long folder runs as data sync. -->

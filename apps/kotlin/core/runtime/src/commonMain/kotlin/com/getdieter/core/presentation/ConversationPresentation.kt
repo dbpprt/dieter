@@ -17,6 +17,9 @@ import com.getdieter.client.v1.ConversationMemory
 import com.getdieter.client.v1.ConversationState
 import com.getdieter.client.v1.QueuedMessageState
 import com.getdieter.client.v1.TimelineCodeReview
+import com.getdieter.core.artifacts.Artifact
+import com.getdieter.core.artifacts.ArtifactPlacements
+import com.getdieter.core.artifacts.Artifacts
 import com.getdieter.core.board.CardOperation
 import com.getdieter.core.board.CardPolicy
 import com.getdieter.core.board.Cards
@@ -92,6 +95,9 @@ data class ConversationPresentation(
      * The conversation's agent memory and, for a dream, its dream; null until its card is known.
      */
     val memory: ConversationMemory? = null,
+    /** What the agent presented, newest first, and where its cards show in [timeline]. */
+    val artifacts: List<Artifact> = emptyList(),
+    val artifactPlacements: ArtifactPlacements = ArtifactPlacements(),
     private val pendingIds: Set<String>,
     private val acceptedIds: Set<String>,
     private val failedIds: Set<String>,
@@ -204,9 +210,13 @@ object ConversationPresenter {
                     ),
                 cache = cache,
             )
+        val artifacts = Artifacts.of(Artifacts.presentations(conversation))
         return ConversationPresentation(
             card = card,
             timeline = timeline,
+            artifacts = artifacts,
+            artifactPlacements =
+                Artifacts.placements(artifacts, messages.map { it.id }, timeline.items),
             loadedMessages = messages.size,
             runtime = runtime,
             activeTurn = activeTurn,

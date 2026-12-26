@@ -147,6 +147,9 @@ internal fun ConversationPanel(
                 add(PaneTab(null, "Conversation", Glyph.CHAT))
                 if (!chat)
                     add(PaneTab(CardPane.CHANGES, "Changes", CardPane.CHANGES.glyph, changed))
+                val results = view.artifacts.size
+                if (results > 0)
+                    add(PaneTab(CardPane.RESULTS, "Results", CardPane.RESULTS.glyph, results))
                 add(PaneTab(CardPane.SUBAGENTS, "Subagents", CardPane.SUBAGENTS.glyph, subagents))
                 add(PaneTab(CardPane.FILES, "Files", CardPane.FILES.glyph))
                 add(PaneTab(CardPane.TERMINAL, "Terminal", CardPane.TERMINAL.glyph))

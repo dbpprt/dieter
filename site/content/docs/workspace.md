@@ -34,9 +34,37 @@ dieter card present CARD_ID --path src/main.go --line 42
 dieter chat present CHAT_ID --url https://example.com
 ```
 
-Presentation opens or focuses a native content tab. It does not wake an agent or
-prove that somebody has read it. A file must be within the conversation workspace,
-regular, outside `.git`, and no larger than 5 MiB; symlink escapes are rejected.
+Presentation opens or focuses a native content tab on the Mac and adds a result
+to the conversation on your phone. It does not wake an agent or prove that
+somebody has read it. A file must be within the conversation workspace, regular,
+outside `.git`, and no larger than 5 MiB; symlink escapes are rejected.
+
+### Results on your phone
+
+On iPhone and Android, a presented result is a card at the reply that presented
+it. Nothing opens by itself: if you are reading further up, a **New result**
+button appears instead of the transcript moving. The results button at the top
+of the conversation lists all of them, newest first.
+
+- **Formats.** Markdown, code (at the line the agent named), images, SVG, PDF and
+  web pages open in Dieter. Other files offer **Share** and **Save to device**.
+- **Versions.** Presenting the same file again adds a version. A card opens the
+  version it stands for, and a version that arrives while you read is offered,
+  never swapped in. The machine keeps the newest 64 MB of versions per
+  conversation; for an older one, Dieter says so and offers the current file.
+- **Web pages** are shown with scripts and network access off, because an agent
+  or something it read wrote them. Charts drawn by a script and content from
+  other sites are therefore missing. A link asks before it opens your browser.
+  Another app you share or open the page with can run its scripts.
+- **Addresses that only work on the machine**, such as `localhost:3000`, say so
+  instead of failing in your phone's browser. Use the machine's
+  [screen]({{< relref "screens.md" >}}) to see them.
+- **Offline.** A result you already opened in this conversation stays readable.
+  Others wait for the machine and load once it is back.
+
+Sharing and saving use your phone's own dialogs, and nothing leaves the app
+before you choose. Results are read like any other file of the conversation: from
+its machine, over the encrypted connection, by devices of your account.
 
 ## Browse project files
 

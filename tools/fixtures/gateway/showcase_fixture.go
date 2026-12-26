@@ -114,6 +114,12 @@ func seedShowcaseOffice(ctx context.Context, home string, data *boardstore.Store
 	if err != nil {
 		return nil, model.Project{}, model.Board{}, err
 	}
+	if err := seedResults(data, kanban.CreateCardInput{
+		Project: atlas.ID, Board: board.ID, CheckoutID: s.checkouts[showcaseOffice+"/"+atlas.Name],
+		Provider: opus[0], Model: opus[1], Effort: opus[2], WorkspaceMode: model.WorkspaceModeProject,
+	}, atlas.Path); err != nil {
+		return nil, model.Project{}, model.Board{}, err
+	}
 	if err := seedShowcaseMail(data, atlas, board); err != nil {
 		return nil, model.Project{}, model.Board{}, err
 	}

@@ -30,11 +30,41 @@ import com.getdieter.api.v1.MessagePart
 import com.getdieter.api.v1.ToolOutput
 import com.getdieter.client.v1.*
 import com.getdieter.mobile.app.*
+import com.getdieter.mobile.artifacts.ArtifactCard
 import com.getdieter.mobile.channels.PeerNoticeCard
 import com.getdieter.mobile.design.*
 
 @Composable
 internal fun TimelineRow(
+    row: TimelineItem,
+    view: ConversationSlice,
+    openUrl: (String) -> Unit,
+    onAttachment: (MessagePart) -> Unit,
+    onTool: (TimelineStep) -> Unit,
+    onCopy: () -> Unit,
+    /** The result to bring into view and mark, by its ID. */
+    revealed: String? = null,
+    onArtifact: (TimelineArtifact) -> Unit = {},
+) {
+    if (row.artifacts.isEmpty())
+        return TimelineRowContent(row, view, openUrl, onAttachment, onTool, onCopy)
+    // Results stay in sight when the work that made them folds.
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TimelineRowContent(row, view, openUrl, onAttachment, onTool, onCopy)
+        row.artifacts.forEach { artifact ->
+            ArtifactCard(
+                artifact,
+                Modifier.padding(horizontal = ScreenMargin),
+                revealed = artifact.artifact_id == revealed,
+            ) {
+                onArtifact(artifact)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimelineRowContent(
     row: TimelineItem,
     view: ConversationSlice,
     openUrl: (String) -> Unit,

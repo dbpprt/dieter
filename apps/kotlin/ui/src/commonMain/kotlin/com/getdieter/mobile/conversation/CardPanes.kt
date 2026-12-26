@@ -38,6 +38,7 @@ internal fun CardPaneScreen(
     openUrl: (String) -> Unit,
 ) {
     when (pane) {
+        CardPane.RESULTS -> com.getdieter.mobile.artifacts.ResultsScreen(store, cardId)
         CardPane.SUBAGENTS -> SubagentsScreen(store, cardId)
         CardPane.CHANGES -> ReviewScreen(store)
         CardPane.FILES -> FilesScreen(store, inConversation = true)

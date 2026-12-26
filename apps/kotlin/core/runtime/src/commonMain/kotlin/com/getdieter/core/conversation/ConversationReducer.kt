@@ -121,6 +121,7 @@ object ConversationReducer {
                 task_plans = update.task_plans,
                 draft_attachments = update.draft_attachments,
                 presented_content = update.presented_content ?: conversation.presented_content,
+                presentations = update.presentations.ifEmpty { conversation.presentations },
                 provider_status = update.provider_status,
             )
         val detail =

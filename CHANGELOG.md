@@ -8,7 +8,23 @@ copy the **Unreleased** notes into a section named after that exact version
 
 ## Unreleased
 
-No unreleased changes.
+### Added
+
+- What an agent presents opens on iPhone and Android. Each result is a card at
+  the reply that presented it, and a list holds all results of a conversation.
+  Markdown, code, images, SVG, PDF and web pages are shown in the app; web pages
+  run with scripts and network access off. Share, save and links to the web only
+  happen when you choose them.
+- Results have versions. Presenting a file again adds one, and earlier versions
+  stay readable after the file changed or its worktree was removed. A version
+  that arrives while you read is offered instead of replacing the page. The
+  daemon keeps the newest 64 MiB of presented files per conversation.
+- `dieter file read --card CARD --presentation ID PATH` reads a file as it was
+  presented.
+
+### Fixed
+
+- On Android, a diagram in a document no longer paints over the text above it.
 
 ## 0.7.480
 
