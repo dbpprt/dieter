@@ -13,7 +13,6 @@ import (
 	agentmemory "github.com/dbpprt/dieter/internal/memory"
 	"github.com/dbpprt/dieter/internal/platform/fault"
 	"github.com/dbpprt/dieter/internal/replication/schema"
-	"github.com/dbpprt/dieter/internal/store/kanban"
 	"github.com/dbpprt/dieter/internal/store/kv"
 	storememory "github.com/dbpprt/dieter/internal/store/memory"
 )
@@ -231,7 +230,7 @@ func clipAll(values []string, count, limit int) []string {
 // projectDaemons are the other daemons that own conversations of a project,
 // most conversations first, at most maxPeers.
 func (s *Service) projectDaemons(projectID, self string) []string {
-	cards, err := s.store.Kanban.ListCards(kanban.CardFilter{Project: projectID, IncludeArchived: true})
+	cards, err := s.listProjectCards(projectID)
 	if err != nil {
 		return nil
 	}

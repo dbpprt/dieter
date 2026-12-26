@@ -85,6 +85,13 @@ func (s *Store) writeConversationCheckpoint(id string, c conversationCheckpoint)
 		wire.EventOffset = c.events.Size()
 		wire.EventBoundary, _ = conversationEventBoundary(filepath.Join(s.Path(id), "events.ndjson"), wire.EventOffset)
 	}
+	if wire.EventBoundary != "" {
+		usage := conversationTokenUsage(c.conversation)
+		wire.Usage = &checkpointUsage{
+			CardID: id, Version: c.conversation.ProjectionVersion, Usage: &usage,
+			Offset: wire.EventOffset, Boundary: wire.EventBoundary,
+		}
+	}
 	snapshot, err := json.Marshal(wire)
 	if err != nil {
 		return err
@@ -142,12 +149,24 @@ func (s *Store) writeConversationCheckpoint(id string, c conversationCheckpoint)
 		}
 	}
 	s.conversations.mu.Unlock()
+	// Publishing a checkpoint does not change totals. Preserve a newer
+	// appended suffix only when both cached revisions still match.
+	if updated != nil {
+		s.usageMu.Lock()
+		if entry, ok := s.usageCache[id]; ok && sameFileRevision(entry.snapshot, current) && sameFileRevision(entry.events, events) {
+			entry.snapshot = updated
+			s.usageCache[id] = entry
+		}
+		s.usageMu.Unlock()
+	}
 	return nil
 }
 
 // Extra JSON fields are ignored by old versions, which can always replay the
 // retained journal. Validate both ends before trusting an offset after restart.
 type conversationCheckpointWire struct {
+	// Keep first so directory readers can decode a bounded prefix.
+	Usage *checkpointUsage `json:"checkpointUsage,omitempty"`
 	model.Conversation
 	EventOffset   int64  `json:"eventOffset,omitempty"`
 	EventBoundary string `json:"eventBoundary,omitempty"`

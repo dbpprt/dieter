@@ -172,3 +172,19 @@ func TestMergeRecoversAcceptedIntentBeforeDelivery(t *testing.T) {
 		t.Fatalf("recovery: %#v %#v", got, conversation.Queue)
 	}
 }
+
+func TestIdleMergeRecoverySkipsTranscriptSummaries(t *testing.T) {
+	t.Parallel()
+	s, source, _ := mergeFixture(t)
+	defer s.Close()
+	if _, err := s.Kanban.ArchiveCard(source.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	s.Kanban.SetHooks(kanban.Hooks{TokenUsage: func(string) *model.TokenUsage {
+		t.Fatal("idle merge sweep requested token usage")
+		return nil
+	}})
+	if targets, err := s.Conversations.RecoverCardMerges(); err != nil || len(targets) != 0 {
+		t.Fatalf("targets %v, error %v", targets, err)
+	}
+}

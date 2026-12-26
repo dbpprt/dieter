@@ -402,8 +402,8 @@ func (s *Store) appendConversationEvents(card model.Card, conversation model.Con
 	eventsInfo, _ := os.Stat(filepath.Join(dir, "events.ndjson"))
 	if eventsInfo != nil {
 		s.cacheConversation(card.ID, conversation, snapshotInfo, eventsInfo, eventsInfo.Size())
+		s.cacheTokenUsage(card.ID, cardUsageCacheEntry{snapshotInfo, eventsInfo, conversationTokenUsage(conversation)})
 	}
-	s.rememberTokenUsage(card.ID, conversation)
 	if activity {
 		if err := s.kanban.WriteCard(card); err != nil {
 			return nil, model.Conversation{}, err

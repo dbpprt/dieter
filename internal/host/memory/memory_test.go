@@ -904,3 +904,28 @@ func TestDreamOfAProjectWithoutBoardsIsAChatWithTheProcedure(t *testing.T) {
 		return dream.Status == DreamEmpty
 	}, "the dream to end empty")
 }
+
+func TestReconcileSkipsOwnerDetailsEvenForArchives(t *testing.T) {
+	t.Parallel()
+	data, project := memoryStore(t, "dm_alpha")
+	defer data.Close()
+	service := newService(t, data, nil, "alpha")
+	card := storeCard(t, data, project, "Archived runbook", true)
+	seedTurn(t, data, card.ID, "Deploy?", "deploy.go", "Deploy.")
+	if _, err := data.Kanban.ArchiveCard(card.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	data.Kanban.SetHooks(kanban.Hooks{TokenUsage: func(string) *model.TokenUsage {
+		t.Fatal("metadata scan requested a transcript summary")
+		return nil
+	}})
+	service.reconcile()
+	select {
+	case id := <-service.queue:
+		if id != card.ID {
+			t.Fatalf("queued %s, expected %s", id, card.ID)
+		}
+	default:
+		t.Fatal("archived conversation missing from reconciliation")
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/dbpprt/dieter/internal/model"
+	"github.com/dbpprt/dieter/internal/store/home"
 )
 
 // Public mutations retain the central Store write lock and change-count transaction.
@@ -95,35 +96,55 @@ func (s *Store) GlobalStateContext(ctx context.Context) (model.State, error) {
 		return model.State{}, err
 	}
 	defer s.globalStateMu.Unlock()
-	release, err := s.home.BeginWriteLockContextFor(ctx, "state.global")
-	if err != nil {
-		return model.State{}, err
+	// Owner details can require replaying entire transcripts. Keep the
+	// directory consistent under admission, release for those reads, then
+	// recheck the committed revision before returning or caching anything.
+	var candidate *model.State
+	var captured home.Revision
+	for {
+		if err := ctx.Err(); err != nil {
+			return model.State{}, err
+		}
+		release, err := s.home.BeginWriteLockContextFor(ctx, "state.global")
+		if err != nil {
+			return model.State{}, err
+		}
+		if err := s.home.RecoverMutation(); err != nil {
+			release()
+			return model.State{}, err
+		}
+		revision, err := s.home.MetadataRevision()
+		if err != nil {
+			release()
+			return model.State{}, err
+		}
+		if s.globalStateSnapshot != nil && s.globalStateRevision == revision {
+			release()
+			return cloneState(*s.globalStateSnapshot), nil
+		}
+		if candidate != nil && captured == revision {
+			release()
+			s.globalStateSnapshot = candidate
+			s.globalStateRevision = revision
+			return cloneState(*candidate), nil
+		}
+		var directory cardDirectory
+		result, err := s.materializeGlobalStateContext(ctx, &directory)
+		release()
+		if err != nil {
+			return model.State{}, err
+		}
+		if err := s.addDirectoryDetails(ctx, directory, result.Cards); err != nil {
+			return model.State{}, err
+		}
+		if err := s.addDirectoryDetails(ctx, directory, result.Chats); err != nil {
+			return model.State{}, err
+		}
+		candidate, captured = &result, revision
 	}
-	defer release()
-	if err := s.home.RecoverMutation(); err != nil {
-		return model.State{}, err
-	}
-	revision, err := s.home.MetadataRevision()
-	if err != nil {
-		return model.State{}, err
-	}
-	if s.globalStateSnapshot != nil && s.globalStateRevision == revision {
-		return cloneState(*s.globalStateSnapshot), nil
-	}
-	result, err := s.materializeGlobalStateContext(ctx)
-	if err != nil {
-		return model.State{}, err
-	}
-	if err := ctx.Err(); err != nil {
-		return model.State{}, err
-	}
-	cached := cloneState(result)
-	s.globalStateSnapshot = &cached
-	s.globalStateRevision = revision
-	return result, nil
 }
 
-func (s *Store) materializeGlobalStateContext(ctx context.Context) (model.State, error) {
+func (s *Store) materializeGlobalStateContext(ctx context.Context, directory *cardDirectory) (model.State, error) {
 	projects, err := s.listProjects()
 	if err != nil {
 		return model.State{}, err
@@ -195,12 +216,7 @@ func (s *Store) materializeGlobalStateContext(ctx context.Context) (model.State,
 		result.Chats = append(result.Chats, projectChats...)
 	}
 	s.home.WriterPhases().Matched += len(result.Cards) + len(result.Chats)
-	if err := s.addDirectoryDetails(ctx, d, result.Cards); err != nil {
-		return model.State{}, err
-	}
-	if err := s.addDirectoryDetails(ctx, d, result.Chats); err != nil {
-		return model.State{}, err
-	}
+	*directory = d
 	return result, nil
 }
 

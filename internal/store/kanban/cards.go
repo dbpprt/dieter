@@ -50,6 +50,8 @@ type CardFilter struct {
 	Project, Board, Lane, Runtime, Query, Label, Scope string
 	Limit                                              int
 	IncludeArchived                                    bool
+	// MetadataOnly skips workspace, pull request and token lookups for maintenance scans.
+	MetadataOnly bool
 }
 
 func ValidLane(board model.Board, lane string) bool {
@@ -350,6 +352,9 @@ func (s *Store) ListCards(filter CardFilter) ([]model.Card, error) {
 		return nil, err
 	}
 	items := filterCards(d.items, filter, projectID, boardID, activeProjects)
+	if filter.MetadataOnly {
+		return items, nil
+	}
 	return items, s.addDirectoryDetails(context.Background(), d, items)
 }
 

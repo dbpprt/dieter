@@ -152,7 +152,7 @@ func (s *Service) CleanupInactiveProviderBridges() ([]string, error) {
 	cleaned := make([]string, 0)
 	var cleanupErrors []error
 	for _, project := range projects {
-		cards, listErr := s.Store.Kanban.ListCards(kanban.CardFilter{Project: project.ID, IncludeArchived: true})
+		cards, listErr := s.Store.Kanban.ListCards(kanban.CardFilter{Project: project.ID, IncludeArchived: true, MetadataOnly: true})
 		if listErr != nil {
 			cleanupErrors = append(cleanupErrors, fmt.Errorf("list provider bridges for project %s: %w", project.ID, listErr))
 			continue

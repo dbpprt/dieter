@@ -67,3 +67,31 @@ func TestTokenUsageMetadataRefreshesDirectorySync(t *testing.T) {
 		t.Fatalf("directory: %+v %v", state.Cards, err)
 	}
 }
+
+func TestColdUsageSkipsTranscriptAndReplaysNewerSuffix(t *testing.T) {
+	t.Parallel()
+	s, p, b := testkit.BoardStore(t, model.WorkflowReview)
+	defer s.Close()
+	card, err := s.Kanban.CreateCard(kanban.CreateCardInput{Project: p.ID, Board: b.ID, Title: "checkpoint"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendChunk := func(raw string) {
+		t.Helper()
+		if _, _, err := s.Conversations.AppendUIChunk(card.ID, "turn", json.RawMessage(raw)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	appendChunk(`{"type":"start","messageId":"answer"}`)
+	appendChunk(`{"type":"finish","messageMetadata":{"totalUsage":{"inputTokens":8,"outputTokens":2}}}`)
+	reader := store.New(s.Root)
+	defer reader.Close()
+	if usage := reader.Conversations.TokenUsage(card.ID); usage == nil || usage.TotalTokens != 10 || usage.Partial || reader.Conversations.ProjectionCacheClock() != 0 {
+		t.Fatalf("cold summary=%+v projection reads=%d", usage, reader.Conversations.ProjectionCacheClock())
+	}
+	// This chunk advances the journal without publishing another checkpoint.
+	appendChunk(`{"type":"message-metadata","messageMetadata":{"totalUsage":{"inputTokens":16,"outputTokens":4}}}`)
+	if usage := reader.Conversations.TokenUsage(card.ID); usage == nil || usage.TotalTokens != 20 || usage.Partial || reader.Conversations.ProjectionCacheClock() == 0 {
+		t.Fatalf("suffix summary=%+v projection reads=%d", usage, reader.Conversations.ProjectionCacheClock())
+	}
+}
