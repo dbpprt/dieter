@@ -42,8 +42,15 @@ tags: [smoke]
     visible:
       id: review-target-start
     timeout: 60000
+- takeScreenshot: mac-code-review-preview
 - tapOn:
     id: review-target-start
+# Starting verifies the selection on the owner. The conversation tab is
+# visible behind the sheet, but cannot take the click until it closes.
+- extendedWaitUntil:
+    notVisible:
+      id: review-target-start
+    timeout: 60000
 - tapOn:
     id: conversation-tab-conversation
 - extendedWaitUntil:

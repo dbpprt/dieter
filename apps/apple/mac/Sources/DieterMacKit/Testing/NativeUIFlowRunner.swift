@@ -87,9 +87,11 @@
             }
 
             /// The visible match Maestro would pick: the `index`th in document order.
-            @MainActor func resolve(in window: NSWindow) -> NativeUIAccessibility.Element? {
+            @MainActor func resolve(in window: NSWindow, forTap: Bool = false) -> NativeUIAccessibility.Element? {
                 var remaining = index
                 for host in NativeUIAccessibility.windows(from: window) {
+                    // The parent stays visible while a sheet blocks its controls.
+                    if forTap && host.attachedSheet != nil { continue }
                     for element in NativeUIAccessibility.elements(in: host)
                     where element.isVisible && matches(element) {
                         if remaining == 0 { return element }
@@ -367,8 +369,22 @@
                         return window != nil
                     }), let window
             else { throw Failure("Workspace window unavailable") }
-            NSApp.activate(ignoringOtherApps: true)
-            window.makeKeyAndOrderFront(nil)
+            // AppKit activation is asynchronous. A click on a background
+            // window can activate it without focusing the intended input.
+            var lastRequest = Date.distantPast
+            let ready = try await NativeUIAccessibility.wait(timeout: 10) {
+                if NSApp.isActive && window.isKeyWindow { return true }
+                if Date().timeIntervalSince(lastRequest) >= 0.5 {
+                    lastRequest = Date()
+                    NSApp.activate(ignoringOtherApps: true)
+                    window.makeKeyAndOrderFront(nil)
+                }
+                return false
+            }
+            guard ready else {
+                let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
+                throw Failure("Workspace window did not become key (frontmost app: \(active))")
+            }
             return window
         }
 
@@ -395,7 +411,7 @@
             var stable = 0
             var target: NativeUIAccessibility.Element?
             let settled = try await NativeUIAccessibility.wait(timeout: elementTimeout) {
-                guard let element = selector.resolve(in: window) else {
+                guard let element = selector.resolve(in: window, forTap: true) else {
                     stable = 0
                     return false
                 }
