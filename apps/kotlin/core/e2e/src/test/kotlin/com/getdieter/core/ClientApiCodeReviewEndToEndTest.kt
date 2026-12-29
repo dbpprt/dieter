@@ -1,5 +1,6 @@
 package com.getdieter.core
 
+import com.getdieter.api.v1.CodeReviewTarget
 import com.getdieter.api.v1.HarnessSelection
 import com.getdieter.client.v1.CodeReviewCommand
 import com.getdieter.client.v1.CodeReviewMachine
@@ -187,8 +188,21 @@ class ClientApiCodeReviewEndToEndTest : EndToEnd() {
             }
 
             // A review the user starts runs, then shows its result in place.
+            val target =
+                CodeReviewTarget(kind = "commit", head = "HEAD", paths = listOf("README.md"))
+            val start = CodeReviewStart(card_id = id, target = target)
+            val preview =
+                api.review(CodeReviewCommand(start = start.copy(preview = true))).code_review!!
+            assertEquals("preview", preview.status)
+            val scope = checkNotNull(preview.scope)
+            assertEquals(listOf("README.md"), scope.files)
+            assertTrue(scope.revision.isNotEmpty())
+            assertTrue(conversation.value.reviews().isEmpty())
             val started =
-                api.review(CodeReviewCommand(start = CodeReviewStart(card_id = id))).code_review!!
+                api.review(
+                        CodeReviewCommand(start = start.copy(expected_revision = scope.revision))
+                    )
+                    .code_review!!
             assertEquals("user", started.trigger)
             assertTrue(started.id.isNotEmpty())
             val finished =
@@ -201,6 +215,8 @@ class ClientApiCodeReviewEndToEndTest : EndToEnd() {
             val review = finished.reviews().single { it.review_id == started.id }
             assertEquals("completed", review.status, "review: $review")
             assertEquals("Code review", review.title)
+            assertTrue(review.historical)
+            assertEquals(scope.label, review.scope_label)
             assertEquals("Requested by you", review.trigger_label)
             // The harness reads as its catalog name.
             assertTrue(review.subtitle.startsWith("Mock · mock · quick"), review.subtitle)

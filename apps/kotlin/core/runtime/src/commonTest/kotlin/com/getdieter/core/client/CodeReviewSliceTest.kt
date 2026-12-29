@@ -69,6 +69,24 @@ class CodeReviewSliceTest {
     private fun review(json: String) =
         MessagePart(type = "data-code-review", data_json = json.trimIndent().encodeUtf8())
 
+    @Test
+    fun reviewScopeDistinguishesSnapshotsFromLiveChanges() {
+        fun rendered(status: String, scope: String): com.getdieter.client.v1.TimelineCodeReview {
+            val part = review("""{"id":"rev","status":"$status","scope":$scope}""")
+            val turn = UiMessage(id = "a", role = "assistant", parts = listOf(part))
+            return assertNotNull(slice(turn).steps().single().code_review)
+        }
+
+        val commit = rendered("completed", """{"label":"Commit 0123456"}""")
+        assertTrue(commit.historical)
+        assertEquals("Commit 0123456", commit.scope_label)
+        assertFalse(rendered("completed", """{"live":true}""").historical)
+        val skipped = rendered("skipped", """{"reason":"clean"}""")
+        assertEquals("Review skipped", skipped.title)
+        assertEquals("", skipped.counts_label)
+        assertEquals("", skipped.round_label)
+    }
+
     private val completed =
         review(
             """

@@ -170,6 +170,28 @@ func near(a, b model.CodeReviewFinding) bool {
 // ToolResult is the compact text the agent gets back from request_code_review.
 func ToolResult(review model.CodeReview) string {
 	var out strings.Builder
+	if scope := review.Scope; scope != nil {
+		fmt.Fprintf(&out, "Selection: %s\n", scope.Label)
+		if len(scope.Unmatched) > 0 {
+			fmt.Fprintf(&out, "Unmatched paths: %q\n", scope.Unmatched)
+		}
+		if review.Status == model.CodeReviewPreview || review.Status == model.CodeReviewSkipped {
+			out.WriteString("No reviewer ran. " + review.Summary + "\n")
+			if scope.Reason != "" {
+				fmt.Fprintf(&out, "Reason: %s\n", scope.Reason)
+			}
+			if len(scope.Files) > 0 {
+				fmt.Fprintf(&out, "Files (%d shown): %q\n", len(scope.Files), scope.Files)
+			}
+			if len(scope.Worktrees) > 0 {
+				fmt.Fprintf(&out, "Linked worktrees: %q\n", scope.Worktrees)
+			}
+			if scope.Reason == "" {
+				fmt.Fprintf(&out, "To review this selection repeat the target with preview=false and expectedRevision=%s", scope.Revision)
+			}
+			return out.String()
+		}
+	}
 	switch review.Status {
 	case model.CodeReviewFailed:
 		return "The code review failed: " + review.Error

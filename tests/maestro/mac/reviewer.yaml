@@ -32,6 +32,18 @@ tags: [smoke]
     timeout: 30000
 - tapOn:
     id: review-changes
+- extendedWaitUntil:
+    visible:
+      id: review-target-preview
+    timeout: 30000
+- tapOn:
+    id: review-target-preview
+- extendedWaitUntil:
+    visible:
+      id: review-target-start
+    timeout: 60000
+- tapOn:
+    id: review-target-start
 - tapOn:
     id: conversation-tab-conversation
 - extendedWaitUntil:

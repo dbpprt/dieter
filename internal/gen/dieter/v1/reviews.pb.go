@@ -286,9 +286,12 @@ type StartCodeReviewRequest struct {
 	// Optional focus for this review, at most 1 KiB.
 	Focus string `protobuf:"bytes,2,opt,name=focus,proto3" json:"focus,omitempty"`
 	// Optional depth override ("quick" or "thorough").
-	Depth         string `protobuf:"bytes,3,opt,name=depth,proto3" json:"depth,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Depth  string            `protobuf:"bytes,3,opt,name=depth,proto3" json:"depth,omitempty"`
+	Target *CodeReviewTarget `protobuf:"bytes,4,opt,name=target,proto3" json:"target,omitempty"`
+	// Refuse to review anything other than the previewed selection.
+	ExpectedRevision string `protobuf:"bytes,5,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *StartCodeReviewRequest) Reset() {
@@ -342,6 +345,234 @@ func (x *StartCodeReviewRequest) GetDepth() string {
 	return ""
 }
 
+func (x *StartCodeReviewRequest) GetTarget() *CodeReviewTarget {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *StartCodeReviewRequest) GetExpectedRevision() string {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return ""
+}
+
+// Ref names are local to the owner. Paths are literal and relative to the Git root.
+type CodeReviewTarget struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// workspace (the card default), working, commit, or branch.
+	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Base string `protobuf:"bytes,2,opt,name=base,proto3" json:"base,omitempty"`
+	Head string `protobuf:"bytes,3,opt,name=head,proto3" json:"head,omitempty"`
+	// Linked Git worktree under the assigned root, for working only.
+	Worktree      string   `protobuf:"bytes,4,opt,name=worktree,proto3" json:"worktree,omitempty"`
+	Paths         []string `protobuf:"bytes,5,rep,name=paths,proto3" json:"paths,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CodeReviewTarget) Reset() {
+	*x = CodeReviewTarget{}
+	mi := &file_dieter_v1_reviews_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CodeReviewTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CodeReviewTarget) ProtoMessage() {}
+
+func (x *CodeReviewTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_v1_reviews_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CodeReviewTarget.ProtoReflect.Descriptor instead.
+func (*CodeReviewTarget) Descriptor() ([]byte, []int) {
+	return file_dieter_v1_reviews_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *CodeReviewTarget) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *CodeReviewTarget) GetBase() string {
+	if x != nil {
+		return x.Base
+	}
+	return ""
+}
+
+func (x *CodeReviewTarget) GetHead() string {
+	if x != nil {
+		return x.Head
+	}
+	return ""
+}
+
+func (x *CodeReviewTarget) GetWorktree() string {
+	if x != nil {
+		return x.Worktree
+	}
+	return ""
+}
+
+func (x *CodeReviewTarget) GetPaths() []string {
+	if x != nil {
+		return x.Paths
+	}
+	return nil
+}
+
+type CodeReviewScope struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Target   *CodeReviewTarget      `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	HeadSha  string                 `protobuf:"bytes,2,opt,name=head_sha,json=headSha,proto3" json:"head_sha,omitempty"`
+	Branch   string                 `protobuf:"bytes,3,opt,name=branch,proto3" json:"branch,omitempty"`
+	Revision string                 `protobuf:"bytes,4,opt,name=revision,proto3" json:"revision,omitempty"`
+	Label    string                 `protobuf:"bytes,5,opt,name=label,proto3" json:"label,omitempty"`
+	// needs_target, clean, all_ignored or no_matching_paths. Empty when ready.
+	Reason    string `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	Available int32  `protobuf:"varint,7,opt,name=available,proto3" json:"available,omitempty"`
+	Ignored   int32  `protobuf:"varint,8,opt,name=ignored,proto3" json:"ignored,omitempty"`
+	// Bounded sample. Compare with files_changed to detect truncation.
+	Files     []string `protobuf:"bytes,9,rep,name=files,proto3" json:"files,omitempty"`
+	Unmatched []string `protobuf:"bytes,10,rep,name=unmatched,proto3" json:"unmatched,omitempty"`
+	Worktrees []string `protobuf:"bytes,11,rep,name=worktrees,proto3" json:"worktrees,omitempty"`
+	// Only live working changes can open in the current Changes pane.
+	Live          bool `protobuf:"varint,12,opt,name=live,proto3" json:"live,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CodeReviewScope) Reset() {
+	*x = CodeReviewScope{}
+	mi := &file_dieter_v1_reviews_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CodeReviewScope) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CodeReviewScope) ProtoMessage() {}
+
+func (x *CodeReviewScope) ProtoReflect() protoreflect.Message {
+	mi := &file_dieter_v1_reviews_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CodeReviewScope.ProtoReflect.Descriptor instead.
+func (*CodeReviewScope) Descriptor() ([]byte, []int) {
+	return file_dieter_v1_reviews_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *CodeReviewScope) GetTarget() *CodeReviewTarget {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *CodeReviewScope) GetHeadSha() string {
+	if x != nil {
+		return x.HeadSha
+	}
+	return ""
+}
+
+func (x *CodeReviewScope) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
+func (x *CodeReviewScope) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *CodeReviewScope) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *CodeReviewScope) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *CodeReviewScope) GetAvailable() int32 {
+	if x != nil {
+		return x.Available
+	}
+	return 0
+}
+
+func (x *CodeReviewScope) GetIgnored() int32 {
+	if x != nil {
+		return x.Ignored
+	}
+	return 0
+}
+
+func (x *CodeReviewScope) GetFiles() []string {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *CodeReviewScope) GetUnmatched() []string {
+	if x != nil {
+		return x.Unmatched
+	}
+	return nil
+}
+
+func (x *CodeReviewScope) GetWorktrees() []string {
+	if x != nil {
+		return x.Worktrees
+	}
+	return nil
+}
+
+func (x *CodeReviewScope) GetLive() bool {
+	if x != nil {
+		return x.Live
+	}
+	return false
+}
+
 type GetCodeReviewRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CardId        string                 `protobuf:"bytes,1,opt,name=card_id,json=cardId,proto3" json:"card_id,omitempty"`
@@ -352,7 +583,7 @@ type GetCodeReviewRequest struct {
 
 func (x *GetCodeReviewRequest) Reset() {
 	*x = GetCodeReviewRequest{}
-	mi := &file_dieter_v1_reviews_proto_msgTypes[4]
+	mi := &file_dieter_v1_reviews_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -364,7 +595,7 @@ func (x *GetCodeReviewRequest) String() string {
 func (*GetCodeReviewRequest) ProtoMessage() {}
 
 func (x *GetCodeReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_reviews_proto_msgTypes[4]
+	mi := &file_dieter_v1_reviews_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -377,7 +608,7 @@ func (x *GetCodeReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCodeReviewRequest.ProtoReflect.Descriptor instead.
 func (*GetCodeReviewRequest) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_reviews_proto_rawDescGZIP(), []int{4}
+	return file_dieter_v1_reviews_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetCodeReviewRequest) GetCardId() string {
@@ -403,7 +634,7 @@ type ListCodeReviewsRequest struct {
 
 func (x *ListCodeReviewsRequest) Reset() {
 	*x = ListCodeReviewsRequest{}
-	mi := &file_dieter_v1_reviews_proto_msgTypes[5]
+	mi := &file_dieter_v1_reviews_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -415,7 +646,7 @@ func (x *ListCodeReviewsRequest) String() string {
 func (*ListCodeReviewsRequest) ProtoMessage() {}
 
 func (x *ListCodeReviewsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_reviews_proto_msgTypes[5]
+	mi := &file_dieter_v1_reviews_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -428,7 +659,7 @@ func (x *ListCodeReviewsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCodeReviewsRequest.ProtoReflect.Descriptor instead.
 func (*ListCodeReviewsRequest) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_reviews_proto_rawDescGZIP(), []int{5}
+	return file_dieter_v1_reviews_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListCodeReviewsRequest) GetCardId() string {
@@ -447,7 +678,7 @@ type CodeReviewsResponse struct {
 
 func (x *CodeReviewsResponse) Reset() {
 	*x = CodeReviewsResponse{}
-	mi := &file_dieter_v1_reviews_proto_msgTypes[6]
+	mi := &file_dieter_v1_reviews_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -459,7 +690,7 @@ func (x *CodeReviewsResponse) String() string {
 func (*CodeReviewsResponse) ProtoMessage() {}
 
 func (x *CodeReviewsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_reviews_proto_msgTypes[6]
+	mi := &file_dieter_v1_reviews_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -472,7 +703,7 @@ func (x *CodeReviewsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CodeReviewsResponse.ProtoReflect.Descriptor instead.
 func (*CodeReviewsResponse) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_reviews_proto_rawDescGZIP(), []int{6}
+	return file_dieter_v1_reviews_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CodeReviewsResponse) GetReviews() []*CodeReview {
@@ -486,7 +717,7 @@ type CodeReview struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	CardId string                 `protobuf:"bytes,2,opt,name=card_id,json=cardId,proto3" json:"card_id,omitempty"`
-	// "running", "completed", "failed" or "cancelled".
+	// "preview", "running", "completed", "skipped", "failed" or "cancelled".
 	Status string `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
 	// "agent" (the conversation's agent asked) or "user".
 	Trigger string `protobuf:"bytes,4,opt,name=trigger,proto3" json:"trigger,omitempty"`
@@ -521,14 +752,15 @@ type CodeReview struct {
 	// The agent's request_code_review tool call, for agent reviews.
 	ToolCallId string `protobuf:"bytes,27,opt,name=tool_call_id,json=toolCallId,proto3" json:"tool_call_id,omitempty"`
 	// The conversation message holding the review's data-code-review part.
-	MessageId     string `protobuf:"bytes,28,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	MessageId     string           `protobuf:"bytes,28,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	Scope         *CodeReviewScope `protobuf:"bytes,29,opt,name=scope,proto3" json:"scope,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CodeReview) Reset() {
 	*x = CodeReview{}
-	mi := &file_dieter_v1_reviews_proto_msgTypes[7]
+	mi := &file_dieter_v1_reviews_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -540,7 +772,7 @@ func (x *CodeReview) String() string {
 func (*CodeReview) ProtoMessage() {}
 
 func (x *CodeReview) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_reviews_proto_msgTypes[7]
+	mi := &file_dieter_v1_reviews_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -553,7 +785,7 @@ func (x *CodeReview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CodeReview.ProtoReflect.Descriptor instead.
 func (*CodeReview) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_reviews_proto_rawDescGZIP(), []int{7}
+	return file_dieter_v1_reviews_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CodeReview) GetId() string {
@@ -752,6 +984,13 @@ func (x *CodeReview) GetMessageId() string {
 	return ""
 }
 
+func (x *CodeReview) GetScope() *CodeReviewScope {
+	if x != nil {
+		return x.Scope
+	}
+	return nil
+}
+
 type CodeReviewFinding struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable within a review: f1, f2, ...
@@ -776,7 +1015,7 @@ type CodeReviewFinding struct {
 
 func (x *CodeReviewFinding) Reset() {
 	*x = CodeReviewFinding{}
-	mi := &file_dieter_v1_reviews_proto_msgTypes[8]
+	mi := &file_dieter_v1_reviews_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -788,7 +1027,7 @@ func (x *CodeReviewFinding) String() string {
 func (*CodeReviewFinding) ProtoMessage() {}
 
 func (x *CodeReviewFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_dieter_v1_reviews_proto_msgTypes[8]
+	mi := &file_dieter_v1_reviews_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -801,7 +1040,7 @@ func (x *CodeReviewFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CodeReviewFinding.ProtoReflect.Descriptor instead.
 func (*CodeReviewFinding) Descriptor() ([]byte, []int) {
-	return file_dieter_v1_reviews_proto_rawDescGZIP(), []int{8}
+	return file_dieter_v1_reviews_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CodeReviewFinding) GetId() string {
@@ -904,18 +1143,40 @@ const file_dieter_v1_reviews_proto_rawDesc = "" +
 	"\x11expected_revision\x18\x02 \x01(\tR\x10expectedRevision\"M\n" +
 	"\x18SetCardCodeReviewRequest\x12\x17\n" +
 	"\acard_id\x18\x01 \x01(\tR\x06cardId\x12\x18\n" +
-	"\aenabled\x18\x02 \x01(\bR\aenabled\"]\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\"\xbf\x01\n" +
 	"\x16StartCodeReviewRequest\x12\x17\n" +
 	"\acard_id\x18\x01 \x01(\tR\x06cardId\x12\x14\n" +
 	"\x05focus\x18\x02 \x01(\tR\x05focus\x12\x14\n" +
-	"\x05depth\x18\x03 \x01(\tR\x05depth\"L\n" +
+	"\x05depth\x18\x03 \x01(\tR\x05depth\x123\n" +
+	"\x06target\x18\x04 \x01(\v2\x1b.dieter.v1.CodeReviewTargetR\x06target\x12+\n" +
+	"\x11expected_revision\x18\x05 \x01(\tR\x10expectedRevision\"\x80\x01\n" +
+	"\x10CodeReviewTarget\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04base\x18\x02 \x01(\tR\x04base\x12\x12\n" +
+	"\x04head\x18\x03 \x01(\tR\x04head\x12\x1a\n" +
+	"\bworktree\x18\x04 \x01(\tR\bworktree\x12\x14\n" +
+	"\x05paths\x18\x05 \x03(\tR\x05paths\"\xe1\x02\n" +
+	"\x0fCodeReviewScope\x123\n" +
+	"\x06target\x18\x01 \x01(\v2\x1b.dieter.v1.CodeReviewTargetR\x06target\x12\x19\n" +
+	"\bhead_sha\x18\x02 \x01(\tR\aheadSha\x12\x16\n" +
+	"\x06branch\x18\x03 \x01(\tR\x06branch\x12\x1a\n" +
+	"\brevision\x18\x04 \x01(\tR\brevision\x12\x14\n" +
+	"\x05label\x18\x05 \x01(\tR\x05label\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\x12\x1c\n" +
+	"\tavailable\x18\a \x01(\x05R\tavailable\x12\x18\n" +
+	"\aignored\x18\b \x01(\x05R\aignored\x12\x14\n" +
+	"\x05files\x18\t \x03(\tR\x05files\x12\x1c\n" +
+	"\tunmatched\x18\n" +
+	" \x03(\tR\tunmatched\x12\x1c\n" +
+	"\tworktrees\x18\v \x03(\tR\tworktrees\x12\x12\n" +
+	"\x04live\x18\f \x01(\bR\x04live\"L\n" +
 	"\x14GetCodeReviewRequest\x12\x17\n" +
 	"\acard_id\x18\x01 \x01(\tR\x06cardId\x12\x1b\n" +
 	"\treview_id\x18\x02 \x01(\tR\breviewId\"1\n" +
 	"\x16ListCodeReviewsRequest\x12\x17\n" +
 	"\acard_id\x18\x01 \x01(\tR\x06cardId\"F\n" +
 	"\x13CodeReviewsResponse\x12/\n" +
-	"\areviews\x18\x01 \x03(\v2\x15.dieter.v1.CodeReviewR\areviews\"\xe8\x06\n" +
+	"\areviews\x18\x01 \x03(\v2\x15.dieter.v1.CodeReviewR\areviews\"\x9a\a\n" +
 	"\n" +
 	"CodeReview\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
@@ -951,7 +1212,8 @@ const file_dieter_v1_reviews_proto_rawDesc = "" +
 	"\ftool_call_id\x18\x1b \x01(\tR\n" +
 	"toolCallId\x12\x1d\n" +
 	"\n" +
-	"message_id\x18\x1c \x01(\tR\tmessageId\"\x8f\x02\n" +
+	"message_id\x18\x1c \x01(\tR\tmessageId\x120\n" +
+	"\x05scope\x18\x1d \x01(\v2\x1a.dieter.v1.CodeReviewScopeR\x05scope\"\x8f\x02\n" +
 	"\x11CodeReviewFinding\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04file\x18\x02 \x01(\tR\x04file\x12\x1d\n" +
@@ -968,11 +1230,12 @@ const file_dieter_v1_reviews_proto_rawDesc = "" +
 	"suggestion\x18\t \x01(\tR\n" +
 	"suggestion\x12\x16\n" +
 	"\x06status\x18\n" +
-	" \x01(\tR\x06status2\xf3\x03\n" +
+	" \x01(\tR\x06status2\xc2\x04\n" +
 	"\rReviewService\x12J\n" +
 	"\x13GetReviewerSettings\x12\x16.google.protobuf.Empty\x1a\x1b.dieter.v1.ReviewerSettings\x12_\n" +
 	"\x16UpdateReviewerSettings\x12(.dieter.v1.UpdateReviewerSettingsRequest\x1a\x1b.dieter.v1.ReviewerSettings\x12I\n" +
-	"\x11SetCardCodeReview\x12#.dieter.v1.SetCardCodeReviewRequest\x1a\x0f.dieter.v1.Card\x12K\n" +
+	"\x11SetCardCodeReview\x12#.dieter.v1.SetCardCodeReviewRequest\x1a\x0f.dieter.v1.Card\x12M\n" +
+	"\x11PreviewCodeReview\x12!.dieter.v1.StartCodeReviewRequest\x1a\x15.dieter.v1.CodeReview\x12K\n" +
 	"\x0fStartCodeReview\x12!.dieter.v1.StartCodeReviewRequest\x1a\x15.dieter.v1.CodeReview\x12G\n" +
 	"\rGetCodeReview\x12\x1f.dieter.v1.GetCodeReviewRequest\x1a\x15.dieter.v1.CodeReview\x12T\n" +
 	"\x0fListCodeReviews\x12!.dieter.v1.ListCodeReviewsRequest\x1a\x1e.dieter.v1.CodeReviewsResponseBR\n" +
@@ -990,42 +1253,49 @@ func file_dieter_v1_reviews_proto_rawDescGZIP() []byte {
 	return file_dieter_v1_reviews_proto_rawDescData
 }
 
-var file_dieter_v1_reviews_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_dieter_v1_reviews_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_dieter_v1_reviews_proto_goTypes = []any{
 	(*ReviewerSettings)(nil),              // 0: dieter.v1.ReviewerSettings
 	(*UpdateReviewerSettingsRequest)(nil), // 1: dieter.v1.UpdateReviewerSettingsRequest
 	(*SetCardCodeReviewRequest)(nil),      // 2: dieter.v1.SetCardCodeReviewRequest
 	(*StartCodeReviewRequest)(nil),        // 3: dieter.v1.StartCodeReviewRequest
-	(*GetCodeReviewRequest)(nil),          // 4: dieter.v1.GetCodeReviewRequest
-	(*ListCodeReviewsRequest)(nil),        // 5: dieter.v1.ListCodeReviewsRequest
-	(*CodeReviewsResponse)(nil),           // 6: dieter.v1.CodeReviewsResponse
-	(*CodeReview)(nil),                    // 7: dieter.v1.CodeReview
-	(*CodeReviewFinding)(nil),             // 8: dieter.v1.CodeReviewFinding
-	(*emptypb.Empty)(nil),                 // 9: google.protobuf.Empty
-	(*Card)(nil),                          // 10: dieter.v1.Card
+	(*CodeReviewTarget)(nil),              // 4: dieter.v1.CodeReviewTarget
+	(*CodeReviewScope)(nil),               // 5: dieter.v1.CodeReviewScope
+	(*GetCodeReviewRequest)(nil),          // 6: dieter.v1.GetCodeReviewRequest
+	(*ListCodeReviewsRequest)(nil),        // 7: dieter.v1.ListCodeReviewsRequest
+	(*CodeReviewsResponse)(nil),           // 8: dieter.v1.CodeReviewsResponse
+	(*CodeReview)(nil),                    // 9: dieter.v1.CodeReview
+	(*CodeReviewFinding)(nil),             // 10: dieter.v1.CodeReviewFinding
+	(*emptypb.Empty)(nil),                 // 11: google.protobuf.Empty
+	(*Card)(nil),                          // 12: dieter.v1.Card
 }
 var file_dieter_v1_reviews_proto_depIdxs = []int32{
 	0,  // 0: dieter.v1.UpdateReviewerSettingsRequest.settings:type_name -> dieter.v1.ReviewerSettings
-	7,  // 1: dieter.v1.CodeReviewsResponse.reviews:type_name -> dieter.v1.CodeReview
-	8,  // 2: dieter.v1.CodeReview.findings:type_name -> dieter.v1.CodeReviewFinding
-	8,  // 3: dieter.v1.CodeReview.resolved:type_name -> dieter.v1.CodeReviewFinding
-	9,  // 4: dieter.v1.ReviewService.GetReviewerSettings:input_type -> google.protobuf.Empty
-	1,  // 5: dieter.v1.ReviewService.UpdateReviewerSettings:input_type -> dieter.v1.UpdateReviewerSettingsRequest
-	2,  // 6: dieter.v1.ReviewService.SetCardCodeReview:input_type -> dieter.v1.SetCardCodeReviewRequest
-	3,  // 7: dieter.v1.ReviewService.StartCodeReview:input_type -> dieter.v1.StartCodeReviewRequest
-	4,  // 8: dieter.v1.ReviewService.GetCodeReview:input_type -> dieter.v1.GetCodeReviewRequest
-	5,  // 9: dieter.v1.ReviewService.ListCodeReviews:input_type -> dieter.v1.ListCodeReviewsRequest
-	0,  // 10: dieter.v1.ReviewService.GetReviewerSettings:output_type -> dieter.v1.ReviewerSettings
-	0,  // 11: dieter.v1.ReviewService.UpdateReviewerSettings:output_type -> dieter.v1.ReviewerSettings
-	10, // 12: dieter.v1.ReviewService.SetCardCodeReview:output_type -> dieter.v1.Card
-	7,  // 13: dieter.v1.ReviewService.StartCodeReview:output_type -> dieter.v1.CodeReview
-	7,  // 14: dieter.v1.ReviewService.GetCodeReview:output_type -> dieter.v1.CodeReview
-	6,  // 15: dieter.v1.ReviewService.ListCodeReviews:output_type -> dieter.v1.CodeReviewsResponse
-	10, // [10:16] is the sub-list for method output_type
-	4,  // [4:10] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	4,  // 1: dieter.v1.StartCodeReviewRequest.target:type_name -> dieter.v1.CodeReviewTarget
+	4,  // 2: dieter.v1.CodeReviewScope.target:type_name -> dieter.v1.CodeReviewTarget
+	9,  // 3: dieter.v1.CodeReviewsResponse.reviews:type_name -> dieter.v1.CodeReview
+	10, // 4: dieter.v1.CodeReview.findings:type_name -> dieter.v1.CodeReviewFinding
+	10, // 5: dieter.v1.CodeReview.resolved:type_name -> dieter.v1.CodeReviewFinding
+	5,  // 6: dieter.v1.CodeReview.scope:type_name -> dieter.v1.CodeReviewScope
+	11, // 7: dieter.v1.ReviewService.GetReviewerSettings:input_type -> google.protobuf.Empty
+	1,  // 8: dieter.v1.ReviewService.UpdateReviewerSettings:input_type -> dieter.v1.UpdateReviewerSettingsRequest
+	2,  // 9: dieter.v1.ReviewService.SetCardCodeReview:input_type -> dieter.v1.SetCardCodeReviewRequest
+	3,  // 10: dieter.v1.ReviewService.PreviewCodeReview:input_type -> dieter.v1.StartCodeReviewRequest
+	3,  // 11: dieter.v1.ReviewService.StartCodeReview:input_type -> dieter.v1.StartCodeReviewRequest
+	6,  // 12: dieter.v1.ReviewService.GetCodeReview:input_type -> dieter.v1.GetCodeReviewRequest
+	7,  // 13: dieter.v1.ReviewService.ListCodeReviews:input_type -> dieter.v1.ListCodeReviewsRequest
+	0,  // 14: dieter.v1.ReviewService.GetReviewerSettings:output_type -> dieter.v1.ReviewerSettings
+	0,  // 15: dieter.v1.ReviewService.UpdateReviewerSettings:output_type -> dieter.v1.ReviewerSettings
+	12, // 16: dieter.v1.ReviewService.SetCardCodeReview:output_type -> dieter.v1.Card
+	9,  // 17: dieter.v1.ReviewService.PreviewCodeReview:output_type -> dieter.v1.CodeReview
+	9,  // 18: dieter.v1.ReviewService.StartCodeReview:output_type -> dieter.v1.CodeReview
+	9,  // 19: dieter.v1.ReviewService.GetCodeReview:output_type -> dieter.v1.CodeReview
+	8,  // 20: dieter.v1.ReviewService.ListCodeReviews:output_type -> dieter.v1.CodeReviewsResponse
+	14, // [14:21] is the sub-list for method output_type
+	7,  // [7:14] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_dieter_v1_reviews_proto_init() }
@@ -1040,7 +1310,7 @@ func file_dieter_v1_reviews_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dieter_v1_reviews_proto_rawDesc), len(file_dieter_v1_reviews_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

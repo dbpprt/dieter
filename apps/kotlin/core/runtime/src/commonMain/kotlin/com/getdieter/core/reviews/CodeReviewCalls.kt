@@ -5,6 +5,7 @@ import com.getdieter.api.v1.CodeReview
 import com.getdieter.api.v1.ReviewerSettings
 import com.getdieter.api.v1.StartCodeReviewRequest
 import com.getdieter.api.v1.UpdateReviewerSettingsRequest
+import com.getdieter.client.v1.CodeReviewStart
 import com.getdieter.core.board.BoardOperations
 import com.getdieter.core.machines.MachineChoice
 import com.getdieter.core.outbox.OutboxPolicy
@@ -74,8 +75,10 @@ class CodeReviewCalls(
      * Starts reviewing [cardId]'s changes on its machine and returns the running review; the
      * transcript shows it from then on. [depth] overrides the setting's when not empty.
      */
-    suspend fun start(cardId: String, focus: String, depth: String): CodeReview {
-        val card = conversation(cardId)
+    suspend fun start(start: CodeReviewStart): CodeReview {
+        val card = conversation(start.card_id)
+        val focus = start.focus
+        val depth = start.depth
         if (card.archived)
             throw CoreException(FailureKind.PERMANENT, "Restore the conversation to review it.")
         val trimmed = depth.trim()
@@ -84,10 +87,32 @@ class CodeReviewCalls(
         if (focus.encodeToByteArray().size > MAX_FOCUS_BYTES)
             throw CoreException(FailureKind.PERMANENT, "The review focus is limited to 1 KiB.")
         return sessions.call(owner(card)) {
-            it.StartCodeReview()
-                .execute(
-                    StartCodeReviewRequest(card_id = card.id, focus = focus.trim(), depth = trimmed)
+            val request =
+                StartCodeReviewRequest(
+                    card_id = card.id,
+                    focus = focus.trim(),
+                    depth = trimmed,
+                    target = start.target,
+                    expected_revision = start.expected_revision,
                 )
+            // Confirm support on the owner before sending target fields that an older daemon
+            // could silently drop. The owner checks the revision again when capturing the tree.
+            val preview = it.PreviewCodeReview().execute(request)
+            val scope =
+                preview.scope
+                    ?: throw CoreException(
+                        FailureKind.PERMANENT,
+                        "The owner returned no review selection.",
+                    )
+            if (start.preview || scope.reason.isNotEmpty()) preview
+            else {
+                if (scope.revision.isEmpty())
+                    throw CoreException(
+                        FailureKind.PERMANENT,
+                        "The review preview has no revision.",
+                    )
+                it.StartCodeReview().execute(request.copy(expected_revision = scope.revision))
+            }
         }
     }
 

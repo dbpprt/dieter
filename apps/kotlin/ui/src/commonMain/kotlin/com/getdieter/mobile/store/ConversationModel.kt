@@ -193,14 +193,14 @@ internal constructor(
         context.action { context.core.dispatch(Command(memory = command(id))) }
     }
 
-    /** Asks the reviewer to review the open conversation's changes now. */
-    fun reviewChanges() {
-        val id = selectedCard.value
-        context.action {
-            context.core.dispatch(
-                Command(code_review = CodeReviewCommand(start = CodeReviewStart(card_id = id)))
-            )
-        }
+    /** The selection sheet stays bound to the conversation that opened it. */
+    suspend fun reviewChanges(start: CodeReviewStart) = context.serialized {
+        check(start.card_id == selectedCard.value) { "The open conversation changed." }
+        checkNotNull(
+            context.core
+                .dispatch(Command(code_review = CodeReviewCommand(start = start)))
+                .code_review
+        )
     }
 
     fun loadEarlier() {

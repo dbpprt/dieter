@@ -43,6 +43,9 @@ const (
 	// ReviewServiceSetCardCodeReviewProcedure is the fully-qualified name of the ReviewService's
 	// SetCardCodeReview RPC.
 	ReviewServiceSetCardCodeReviewProcedure = "/dieter.v1.ReviewService/SetCardCodeReview"
+	// ReviewServicePreviewCodeReviewProcedure is the fully-qualified name of the ReviewService's
+	// PreviewCodeReview RPC.
+	ReviewServicePreviewCodeReviewProcedure = "/dieter.v1.ReviewService/PreviewCodeReview"
 	// ReviewServiceStartCodeReviewProcedure is the fully-qualified name of the ReviewService's
 	// StartCodeReview RPC.
 	ReviewServiceStartCodeReviewProcedure = "/dieter.v1.ReviewService/StartCodeReview"
@@ -65,6 +68,8 @@ type ReviewServiceClient interface {
 	// SetCardCodeReview switches a conversation's reviewer on or off; it takes
 	// effect at the next turn. Agent turns are refused.
 	SetCardCodeReview(context.Context, *v1.SetCardCodeReviewRequest) (*v1.Card, error)
+	// PreviewCodeReview resolves the same selection without running a model or recording a round.
+	PreviewCodeReview(context.Context, *v1.StartCodeReviewRequest) (*v1.CodeReview, error)
 	// StartCodeReview starts reviewing a conversation's changes and returns the
 	// running review at once; poll GetCodeReview for the result. An agent turn
 	// may review only its own conversation.
@@ -103,6 +108,12 @@ func NewReviewServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(reviewServiceMethods.ByName("SetCardCodeReview")),
 			connect.WithClientOptions(opts...),
 		),
+		previewCodeReview: connect.NewClient[v1.StartCodeReviewRequest, v1.CodeReview](
+			httpClient,
+			baseURL+ReviewServicePreviewCodeReviewProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("PreviewCodeReview")),
+			connect.WithClientOptions(opts...),
+		),
 		startCodeReview: connect.NewClient[v1.StartCodeReviewRequest, v1.CodeReview](
 			httpClient,
 			baseURL+ReviewServiceStartCodeReviewProcedure,
@@ -129,6 +140,7 @@ type reviewServiceClient struct {
 	getReviewerSettings    *connect.Client[emptypb.Empty, v1.ReviewerSettings]
 	updateReviewerSettings *connect.Client[v1.UpdateReviewerSettingsRequest, v1.ReviewerSettings]
 	setCardCodeReview      *connect.Client[v1.SetCardCodeReviewRequest, v1.Card]
+	previewCodeReview      *connect.Client[v1.StartCodeReviewRequest, v1.CodeReview]
 	startCodeReview        *connect.Client[v1.StartCodeReviewRequest, v1.CodeReview]
 	getCodeReview          *connect.Client[v1.GetCodeReviewRequest, v1.CodeReview]
 	listCodeReviews        *connect.Client[v1.ListCodeReviewsRequest, v1.CodeReviewsResponse]
@@ -155,6 +167,15 @@ func (c *reviewServiceClient) UpdateReviewerSettings(ctx context.Context, req *v
 // SetCardCodeReview calls dieter.v1.ReviewService.SetCardCodeReview.
 func (c *reviewServiceClient) SetCardCodeReview(ctx context.Context, req *v1.SetCardCodeReviewRequest) (*v1.Card, error) {
 	response, err := c.setCardCodeReview.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// PreviewCodeReview calls dieter.v1.ReviewService.PreviewCodeReview.
+func (c *reviewServiceClient) PreviewCodeReview(ctx context.Context, req *v1.StartCodeReviewRequest) (*v1.CodeReview, error) {
+	response, err := c.previewCodeReview.CallUnary(ctx, connect.NewRequest(req))
 	if response != nil {
 		return response.Msg, err
 	}
@@ -199,6 +220,8 @@ type ReviewServiceHandler interface {
 	// SetCardCodeReview switches a conversation's reviewer on or off; it takes
 	// effect at the next turn. Agent turns are refused.
 	SetCardCodeReview(context.Context, *v1.SetCardCodeReviewRequest) (*v1.Card, error)
+	// PreviewCodeReview resolves the same selection without running a model or recording a round.
+	PreviewCodeReview(context.Context, *v1.StartCodeReviewRequest) (*v1.CodeReview, error)
 	// StartCodeReview starts reviewing a conversation's changes and returns the
 	// running review at once; poll GetCodeReview for the result. An agent turn
 	// may review only its own conversation.
@@ -233,6 +256,12 @@ func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(reviewServiceMethods.ByName("SetCardCodeReview")),
 		connect.WithHandlerOptions(opts...),
 	)
+	reviewServicePreviewCodeReviewHandler := connect.NewUnaryHandlerSimple(
+		ReviewServicePreviewCodeReviewProcedure,
+		svc.PreviewCodeReview,
+		connect.WithSchema(reviewServiceMethods.ByName("PreviewCodeReview")),
+		connect.WithHandlerOptions(opts...),
+	)
 	reviewServiceStartCodeReviewHandler := connect.NewUnaryHandlerSimple(
 		ReviewServiceStartCodeReviewProcedure,
 		svc.StartCodeReview,
@@ -259,6 +288,8 @@ func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOp
 			reviewServiceUpdateReviewerSettingsHandler.ServeHTTP(w, r)
 		case ReviewServiceSetCardCodeReviewProcedure:
 			reviewServiceSetCardCodeReviewHandler.ServeHTTP(w, r)
+		case ReviewServicePreviewCodeReviewProcedure:
+			reviewServicePreviewCodeReviewHandler.ServeHTTP(w, r)
 		case ReviewServiceStartCodeReviewProcedure:
 			reviewServiceStartCodeReviewHandler.ServeHTTP(w, r)
 		case ReviewServiceGetCodeReviewProcedure:
@@ -284,6 +315,10 @@ func (UnimplementedReviewServiceHandler) UpdateReviewerSettings(context.Context,
 
 func (UnimplementedReviewServiceHandler) SetCardCodeReview(context.Context, *v1.SetCardCodeReviewRequest) (*v1.Card, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dieter.v1.ReviewService.SetCardCodeReview is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) PreviewCodeReview(context.Context, *v1.StartCodeReviewRequest) (*v1.CodeReview, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dieter.v1.ReviewService.PreviewCodeReview is not implemented"))
 }
 
 func (UnimplementedReviewServiceHandler) StartCodeReview(context.Context, *v1.StartCodeReviewRequest) (*v1.CodeReview, error) {

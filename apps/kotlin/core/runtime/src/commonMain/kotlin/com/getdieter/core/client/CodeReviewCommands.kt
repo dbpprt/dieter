@@ -24,7 +24,7 @@ internal suspend fun CoreRuntime.executeCodeReview(command: CodeReviewCommand): 
         return Result(card = codeReviews.setEnabled(it.card_id, it.enabled))
     }
     command.start?.let {
-        return Result(code_review = codeReviews.start(it.card_id, it.focus, it.depth))
+        return Result(code_review = codeReviews.start(it))
     }
     invalid("Choose what to do with the code reviewer.")
 }

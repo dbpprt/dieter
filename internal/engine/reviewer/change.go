@@ -59,8 +59,11 @@ type Change struct {
 	// Truncated reports files left out of Rendered.
 	Truncated bool
 	// Sensitive lists changed paths that match the sensitive globs.
-	Sensitive []string
-	paths     map[string]bool
+	Sensitive      []string
+	paths          map[string]bool
+	Available      int
+	Unmatched      []string
+	MatchedIgnored int
 }
 
 // HasFile reports whether path is a file of the change (deleted files
@@ -69,7 +72,7 @@ func (c Change) HasFile(file string) bool { return c.paths[file] }
 
 // ReadChange reads the change from base to tree in repoDir, drops ignored
 // files and renders at most budget bytes of diff.
-func ReadChange(ctx context.Context, repoDir, base, tree string, ignore []string, budget int) (Change, error) {
+func ReadChange(ctx context.Context, repoDir, base, tree string, ignore []string, budget int, selectors ...string) (Change, error) {
 	change := Change{Base: base, Tree: tree, paths: map[string]bool{}}
 	numstat, err := git(ctx, repoDir, nil, nil, "diff", "--numstat", "-z", "--find-renames", "--no-ext-diff", base, tree)
 	if err != nil {
@@ -78,9 +81,24 @@ func ReadChange(ctx context.Context, repoDir, base, tree string, ignore []string
 	files := parseNumstat(numstat)
 	globs := append(append([]string(nil), DefaultIgnoreGlobs...), ignore...)
 	kept := make([]File, 0, len(files))
+	matched := map[string]bool{}
 	for _, file := range files {
+		selected := len(selectors) == 0
+		for _, prefix := range selectors {
+			if matchesPath(file, prefix) {
+				selected = true
+				matched[prefix] = true
+			}
+		}
 		if matchesAny(globs, file.Path) {
 			change.Ignored = append(change.Ignored, file.Path)
+			if selected {
+				change.MatchedIgnored++
+			}
+			continue
+		}
+		change.Available++
+		if !selected {
 			continue
 		}
 		kept = append(kept, file)
@@ -91,13 +109,43 @@ func ReadChange(ctx context.Context, repoDir, base, tree string, ignore []string
 			change.Sensitive = append(change.Sensitive, file.Path)
 		}
 	}
-	if len(kept) == 0 {
+	for _, selector := range selectors {
+		if !matched[selector] {
+			change.Unmatched = append(change.Unmatched, selector)
+		}
+	}
+	if len(kept) == 0 || budget == 0 {
 		change.Files = kept
 		return change, nil
 	}
-	raw, err := git(ctx, repoDir, nil, nil, "diff", "--no-color", "--no-ext-diff", "--find-renames", "--unified=3", base, tree)
+	args := []string{"--literal-pathspecs", "diff", "--no-color", "--no-ext-diff", "--find-renames", "--unified=3", base, tree, "--"}
+	// Keep unrelated files out of the bounded Git output, including large generated
+	// patches. Do not exceed platform argument limits on very large selections.
+	if len(kept) < len(files) {
+		start, size := len(args), 0
+		for _, file := range kept {
+			size += len(file.Path) + len(file.OldPath) + 2
+			if size > 64<<10 || len(args) > 4096 {
+				args = args[:start]
+				break
+			}
+			args = append(args, file.Path)
+			if file.OldPath != "" {
+				args = append(args, file.OldPath)
+			}
+		}
+	}
+	raw, err := git(ctx, repoDir, nil, nil, args...)
 	if err != nil && !errors.Is(err, errTruncated) {
 		return change, fmt.Errorf("read the diff: %w", err)
+	}
+	if errors.Is(err, errTruncated) {
+		change.Truncated = true
+		if pos := bytes.LastIndex(raw, []byte("\ndiff --git ")); pos >= 0 {
+			raw = raw[:pos]
+		} else {
+			raw = nil
+		}
 	}
 	sections := splitDiff(raw)
 	var rendered strings.Builder
@@ -106,6 +154,9 @@ func ReadChange(ctx context.Context, repoDir, base, tree string, ignore []string
 		section, ok := sections[file.Path]
 		if !ok && file.OldPath != "" {
 			section, ok = sections[file.OldPath]
+		}
+		if !ok {
+			change.Truncated = true
 		}
 		if !ok || file.Binary {
 			continue
@@ -120,6 +171,10 @@ func ReadChange(ctx context.Context, repoDir, base, tree string, ignore []string
 	}
 	change.Files, change.Rendered = kept, rendered.String()
 	return change, nil
+}
+
+func matchesPath(file File, prefix string) bool {
+	return file.Path == prefix || strings.HasPrefix(file.Path, prefix+"/") || file.OldPath == prefix || strings.HasPrefix(file.OldPath, prefix+"/")
 }
 
 // parseNumstat reads `git diff --numstat -z`: "A\tD\tpath\0", or for a
@@ -166,16 +221,24 @@ func splitDiff(raw []byte) map[string][]string {
 		key := ""
 		for _, line := range current {
 			if after, ok := strings.CutPrefix(line, "+++ b/"); ok {
-				key = after
+				key = strings.TrimSuffix(after, "\t")
 				break
 			}
 			if line == "+++ /dev/null" {
 				for _, other := range current {
 					if after, ok := strings.CutPrefix(other, "--- a/"); ok {
-						key = after
+						key = strings.TrimSuffix(after, "\t")
 					}
 				}
 				break
+			}
+		}
+		if key == "" {
+			for _, line := range current {
+				if after, ok := strings.CutPrefix(line, "rename to "); ok {
+					key = after
+					break
+				}
 			}
 		}
 		if key == "" {

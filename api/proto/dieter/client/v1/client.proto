@@ -168,6 +168,9 @@ message CodeReviewStart {
   string focus = 2;
   // "quick" or "thorough"; empty uses the setting.
   string depth = 3;
+  dieter.v1.CodeReviewTarget target = 4;
+  bool preview = 5;
+  string expected_revision = 6;
 }
 
 // Agent memory: the account's memory setting, a project's memory state and
@@ -2379,6 +2382,8 @@ message TimelineCodeReview {
   // "12 files · +340 −41".
   string change_label = 17;
   string card_id = 18;
+  string scope_label = 19;
+  bool historical = 20;
 }
 
 message TimelineCodeReviewFinding {

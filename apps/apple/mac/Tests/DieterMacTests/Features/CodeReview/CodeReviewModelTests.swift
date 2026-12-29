@@ -218,6 +218,22 @@ struct CodeReviewModelTests {
         defer { model.observe(nil) }
         try await model.setCodeReview(enabled: true)
         try await model.startCodeReview()
+        let preview = ClientCodeReviewStart.with {
+            $0.cardID = "c_card"
+            $0.target.kind = "branch"
+            $0.target.base = "origin/feature-one"
+            $0.target.head = "feature-two"
+            $0.target.paths = ["src"]
+            $0.preview = true
+        }
+        try await model.startCodeReview(preview)
+        var pinned = preview
+        pinned.preview = false
+        pinned.expectedRevision = "preview-1"
+        try await model.startCodeReview(pinned)
+        model.observe("another_card")
+        let ignored = try await model.startCodeReview(pinned)
+        #expect(ignored == nil)
         let commands = core.commands.map(\.codeReview.action).compactMap { $0 }
         #expect(
             commands == [
@@ -227,6 +243,8 @@ struct CodeReviewModelTests {
                         $0.enabled = true
                     }),
                 .start(.with { $0.cardID = "c_card" }),
+                .start(preview),
+                .start(pinned),
             ])
     }
 

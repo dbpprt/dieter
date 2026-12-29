@@ -41,6 +41,19 @@ type Snapshot struct {
 // root (which it creates and Close removes). The workspace's index, HEAD and
 // refs are untouched: a temporary index file collects the tree.
 func TakeSnapshot(ctx context.Context, repoDir, root string) (_ Snapshot, err error) {
+	snap, err := capture(ctx, repoDir, root, "")
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if err = snap.Checkout(ctx); err != nil {
+		snap.Close()
+		return Snapshot{}, err
+	}
+	return snap, nil
+}
+
+// capture takes a temporary index for local edits. A pinned commit bypasses the index entirely.
+func capture(ctx context.Context, repoDir, root, commit string) (_ Snapshot, err error) {
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return Snapshot{}, err
 	}
@@ -55,8 +68,13 @@ func TakeSnapshot(ctx context.Context, repoDir, root string) (_ Snapshot, err er
 		return snapshot, fmt.Errorf("the workspace is not a Git checkout: %w", err)
 	}
 	snapshot.repo = top
-	if head, headErr := gitOutput(ctx, top, nil, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"); headErr == nil {
-		snapshot.Head = head
+	if commit != "" {
+		snapshot.Head, snapshot.Commit = commit, commit
+		snapshot.Tree, err = gitOutput(ctx, top, nil, "rev-parse", "--verify", commit+"^{tree}")
+		return snapshot, err
+	}
+	if snapshot.Head, err = workingHead(ctx, top); err != nil {
+		return snapshot, err
 	}
 	index := []string{"GIT_INDEX_FILE=" + filepath.Join(root, "index")}
 	if snapshot.Head != "" {
@@ -73,24 +91,33 @@ func TakeSnapshot(ctx context.Context, repoDir, root string) (_ Snapshot, err er
 	if snapshot.Tree, err = gitOutput(ctx, top, index, "write-tree"); err != nil {
 		return snapshot, err
 	}
-	args := []string{"-c", "commit.gpgSign=false", "commit-tree", "--no-gpg-sign", snapshot.Tree, "-m", "Dieter code review snapshot"}
-	if snapshot.Head != "" {
-		args = append(args, "-p", snapshot.Head)
-	}
-	identity := []string{
-		"GIT_AUTHOR_NAME=Dieter", "GIT_AUTHOR_EMAIL=reviewer@dieter.invalid",
-		"GIT_COMMITTER_NAME=Dieter", "GIT_COMMITTER_EMAIL=reviewer@dieter.invalid",
-	}
-	if snapshot.Commit, err = gitOutput(ctx, top, identity, args...); err != nil {
-		return snapshot, err
+	return snapshot, nil
+}
+
+// Checkout materializes the pinned tree only after validating the selection.
+func (snapshot *Snapshot) Checkout(ctx context.Context) error {
+	top, root := snapshot.repo, snapshot.root
+	if snapshot.Commit == "" {
+		var err error
+		args := []string{"-c", "commit.gpgSign=false", "commit-tree", "--no-gpg-sign", snapshot.Tree, "-m", "Dieter code review snapshot"}
+		if snapshot.Head != "" {
+			args = append(args, "-p", snapshot.Head)
+		}
+		identity := []string{
+			"GIT_AUTHOR_NAME=Dieter", "GIT_AUTHOR_EMAIL=reviewer@dieter.invalid",
+			"GIT_COMMITTER_NAME=Dieter", "GIT_COMMITTER_EMAIL=reviewer@dieter.invalid",
+		}
+		if snapshot.Commit, err = gitOutput(ctx, top, identity, args...); err != nil {
+			return err
+		}
 	}
 	dir := filepath.Join(root, "tree")
 	// No hooks or LFS downloads: this checkout is a read-only copy.
-	if _, err = git(ctx, top, []string{"GIT_LFS_SKIP_SMUDGE=1"}, nil, "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", "--quiet", dir, snapshot.Commit); err != nil {
-		return snapshot, fmt.Errorf("check out the snapshot: %w", err)
+	if _, err := git(ctx, top, []string{"GIT_LFS_SKIP_SMUDGE=1"}, nil, "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", "--quiet", dir, snapshot.Commit); err != nil {
+		return fmt.Errorf("check out the snapshot: %w", err)
 	}
 	snapshot.Dir = dir
-	return snapshot, nil
+	return nil
 }
 
 // Close removes the snapshot worktree and its directory. It is safe to call
@@ -103,33 +130,40 @@ func (s *Snapshot) Close() {
 	}
 	if s.root != "" {
 		_ = os.RemoveAll(s.root)
-		if s.repo != "" {
-			ctx, cancel := context.WithTimeout(context.Background(), gitCleanupTimeout)
-			_, _ = git(ctx, s.repo, nil, nil, "worktree", "prune")
-			cancel()
-		}
 	}
 	s.Dir, s.root = "", ""
 }
 
-// MergeBase is the commit the change is measured from: the merge base of
-// base and HEAD for a worktree that branched from base, HEAD itself for a
-// project checkout (only uncommitted work), or the empty tree when there is
-// no usable commit (an unborn branch, unrelated histories).
-func MergeBase(ctx context.Context, repoDir, base, head string) string {
+// Do not treat Git errors as an unborn repository or a whole-repository change.
+func workingHead(ctx context.Context, dir string) (string, error) {
+	head, err := gitOutput(ctx, dir, nil, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+	if err != nil && exitOne(err) {
+		ref, symErr := gitOutput(ctx, dir, nil, "symbolic-ref", "-q", "HEAD")
+		if symErr == nil && strings.HasPrefix(ref, "refs/heads/") {
+			if _, missing := gitOutput(ctx, dir, nil, "show-ref", "--verify", "--quiet", ref); exitOne(missing) {
+				return "", nil
+			}
+		}
+	}
+	return head, err
+}
+func exitOne(err error) bool {
+	var exit *exec.ExitError
+	return errors.As(err, &exit) && exit.ExitCode() == 1
+}
+
+func MergeBase(ctx context.Context, repoDir, base, head string) (string, error) {
 	if head == "" {
-		return EmptyTree
+		return EmptyTree, nil
 	}
 	if base == "" {
-		return head
+		return head, nil
 	}
-	if commit, err := gitOutput(ctx, repoDir, nil, "rev-parse", "--verify", "--quiet", base+"^{commit}"); err == nil {
-		base = commit
+	merged, err := gitOutput(ctx, repoDir, nil, "merge-base", base, head)
+	if err != nil {
+		return "", fmt.Errorf("cannot find a common base for this review: %w", err)
 	}
-	if merged, err := gitOutput(ctx, repoDir, nil, "merge-base", base, head); err == nil && merged != "" {
-		return merged
-	}
-	return EmptyTree
+	return merged, nil
 }
 
 // git runs one Git command with its own stdout and stderr (stderr never
@@ -152,7 +186,7 @@ func git(ctx context.Context, dir string, env []string, stdin io.Reader, args ..
 		if message == "" {
 			message = err.Error()
 		}
-		return nil, fmt.Errorf("git %s: %s", firstArg(args), lastLine(message))
+		return nil, fmt.Errorf("git %s: %s (%w)", firstArg(args), lastLine(message), err)
 	}
 	if stdout.truncated {
 		return stdout.Bytes(), errTruncated

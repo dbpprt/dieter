@@ -86,6 +86,10 @@ struct CodeReviewCard: View, Equatable {
                     }
                 }
             }
+            if !review.scopeLabel.isEmpty {
+                Text(review.scopeLabel).font(.system(size: 11)).foregroundStyle(DieterTheme.subtle).textSelection(
+                    .enabled)
+            }
             if !review.summary.isEmpty {
                 ConversationMarkdownView(source: review.summary, inUserBubble: false)
             }
@@ -145,7 +149,7 @@ struct CodeReviewCard: View, Equatable {
 
     /// Opens a finding's file in the conversation's Changes; nil outside a conversation.
     private var openLocation: ((ClientTimelineCodeReviewFinding) -> Void)? {
-        guard let context else { return nil }
+        guard !review.historical, let context else { return nil }
         return { finding in context.openChange(path: finding.file) }
     }
 }

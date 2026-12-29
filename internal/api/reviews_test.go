@@ -67,7 +67,9 @@ func TestReviewServiceSettingsSwitchAndAgentScope(t *testing.T) {
 	wantCode(t, err, connect.CodePermissionDenied, "agent switch")
 	_, err = client.StartCodeReview(agent, &dieterv1.StartCodeReviewRequest{CardId: other.ID})
 	wantCode(t, err, connect.CodePermissionDenied, "agent reviews another card")
-	started, err := client.StartCodeReview(agent, &dieterv1.StartCodeReviewRequest{})
+	_, err = client.PreviewCodeReview(agent, &dieterv1.StartCodeReviewRequest{CardId: other.ID})
+	wantCode(t, err, connect.CodePermissionDenied, "agent previews another card")
+	started, err := client.StartCodeReview(agent, &dieterv1.StartCodeReviewRequest{Target: &dieterv1.CodeReviewTarget{Kind: "working"}})
 	if err != nil || started.GetCardId() != own.ID || started.GetTrigger() != "agent" || started.GetStatus() != "running" || started.GetMessageId() != request.ResponseMessageID || started.GetDepth() != "thorough" {
 		t.Fatalf("agent review=%v err=%v", started, err)
 	}
@@ -79,7 +81,7 @@ func TestReviewServiceSettingsSwitchAndAgentScope(t *testing.T) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	if err != nil || review.GetStatus() != "completed" || review.GetFilesChanged() != 0 || review.GetSummary() != "There are no changes to review." {
+	if err != nil || review.GetStatus() != "skipped" || review.GetFilesChanged() != 0 || review.GetScope().GetReason() != "clean" || review.GetRound() != 0 {
 		t.Fatalf("review=%v err=%v", review, err)
 	}
 	_, err = client.GetCodeReview(agent, &dieterv1.GetCodeReviewRequest{CardId: other.ID, ReviewId: started.GetId()})

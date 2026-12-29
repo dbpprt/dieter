@@ -20,13 +20,13 @@ Actions:
   update   Change the harness, model, depth or limits of the code reviewer
 
 The code reviewer is a separate, Dieter-managed harness that reviews a
-conversation's changes: everything that differs from the workspace's base,
-committed or not. One setting covers every machine of the account; each review
+commit, branch comparison or working changes. In a shared checkout choose
+the target explicitly. One setting covers all machines. Each review
 runs on the conversation's own machine, on a disposable snapshot of its
 workspace. Give a conversation the reviewer with --code-review on card or chat
 create (or dieter card reviewer CARD on); its agent then gets a
 request_code_review tool. Review a conversation yourself with
-dieter card review CARD --wait.
+dieter card review CARD --preview.
 `
 
 // codeReviewPollInterval is how often review --wait asks for the result
@@ -221,18 +221,39 @@ func writeReviewerSettings(out io.Writer, value *dieterv1.ReviewerSettings) {
 }
 
 func (c *CLI) rpcCardReview(args []string) error {
-	const usage = `Usage: dieter card review [--wait] [--focus TEXT] [--depth quick|thorough] [--format text|json] CARD
+	const usage = `Usage: dieter card review [--wait] [--preview] [target options] [--focus TEXT] [--depth quick|thorough] [--format text|json] CARD
 
-Review the conversation's changes with the account's code reviewer (see
-dieter reviewer --help): everything that differs from the workspace's base,
-committed or not, untracked files included. The review runs on the
-conversation's machine and appears in the conversation. Without --wait it
-prints the running review's ID; with --wait it waits for the result and prints
-the findings. An agent turn may review only its own conversation, and its
-review counts as the agent's.
+Preview or review one change on the conversation's machine. In a shared
+checkout an omitted target shows a preview and asks you to choose. A managed
+worktree defaults to branch changes and local edits since its base.
+
+  --commit REF                 One commit against its first parent
+  --base REF --head REF        Branch changes since the common ancestor
+  --working [--base REF]       Local edits against HEAD or include branch
+                               changes since the common ancestor with REF
+  --worktree DIR               With --working, a linked worktree under the
+                               assigned root, relative to that root
+  --path PATH                  Literal Git-relative file or folder, repeatable
+  --preview                    Show the selection without running a model
+  --expected-revision REV      Refuse if the previewed selection changed
+
+Refs are commit IDs, HEAD or local or remote-tracking branches. No fetch.
+Working changes include new files allowed by Git. --focus guides the reviewer
+within the selected paths. --wait prints the result when the review finishes.
+Without it the command prints the running review ID. An agent turn may review
+only its own conversation.
 Global --machine selects the owning daemon through authenticated direct/relay routes.
 `
 	set := flags("card review")
+	preview := set.Bool("preview", false, "preview only")
+	expected := set.String("expected-revision", "", "preview revision")
+	commit := set.String("commit", "", "one commit")
+	working := set.Bool("working", false, "review local edits")
+	worktree := set.String("worktree", "", "linked worktree")
+	base := set.String("base", "", "comparison base")
+	head := set.String("head", "", "comparison head")
+	var paths repeatedStrings
+	set.Var(&paths, "path", "literal file or folder")
 	wait := set.Bool("wait", false, "wait for the result and print it")
 	focus := set.String("focus", "", "what the reviewer should look at most closely")
 	depth := set.String("depth", "", "quick or thorough (default: the setting)")
@@ -250,7 +271,49 @@ Global --machine selects the owning daemon through authenticated direct/relay ro
 	if err != nil {
 		return err
 	}
-	review, err := client.StartCodeReview(rpcCtx, &dieterv1.StartCodeReviewRequest{CardId: set.Arg(0), Focus: *focus, Depth: *depth})
+	given := map[string]bool{}
+	set.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	for _, name := range []string{"commit", "base", "head", "worktree", "expected-revision"} {
+		if given[name] && set.Lookup(name).Value.String() == "" {
+			return fmt.Errorf("--%s cannot be empty", name)
+		}
+	}
+	target := &dieterv1.CodeReviewTarget{Base: *base, Head: *head, Worktree: *worktree, Paths: paths}
+	switch {
+	case *commit != "":
+		if *working || *head != "" || *base != "" || *worktree != "" {
+			return errors.New("--commit cannot be combined with --working, --worktree, --head or --base")
+		}
+		target.Kind, target.Head = "commit", *commit
+	case *working:
+		target.Kind = "working"
+	case *base != "" || *head != "":
+		target.Kind = "branch"
+	case *worktree != "":
+		return errors.New("use --worktree with --working")
+	case len(paths) > 0:
+		target.Kind = "workspace"
+	}
+	request := &dieterv1.StartCodeReviewRequest{CardId: set.Arg(0), Focus: *focus, Depth: *depth, Target: target, ExpectedRevision: *expected}
+	// Also verifies owner support. A server unaware of target fields would
+	// silently drop them on StartCodeReview.
+	review, err := client.PreviewCodeReview(rpcCtx, request)
+	if err != nil {
+		return err
+	}
+	scope := review.GetScope()
+	if scope.GetRevision() == "" {
+		return errors.New("the review preview has no revision")
+	}
+	if *preview || scope.GetReason() != "" {
+		if *format == "json" {
+			return protoJSONOut(c.Out, review)
+		}
+		writeCodeReview(c.Out, review)
+		return nil
+	}
+	request.ExpectedRevision = scope.GetRevision()
+	review, err = client.StartCodeReview(rpcCtx, request)
 	if err != nil {
 		return err
 	}
@@ -263,6 +326,7 @@ Global --machine selects the owning daemon through authenticated direct/relay ro
 		return protoJSONOut(c.Out, review)
 	}
 	if !*wait {
+		fmt.Fprintln(c.Out, scope.GetLabel())
 		fmt.Fprintf(c.Out, "Code review %s is running (%s, %s %s). Read it with: dieter card reviews --id %s %s\n", review.GetId(), review.GetDepth(), review.GetHarness(), review.GetModel(), review.GetId(), set.Arg(0))
 		return nil
 	}
@@ -410,6 +474,28 @@ func reviewCounts(review *dieterv1.CodeReview) string {
 
 // writeCodeReview prints a review as the agent's tool result reads.
 func writeCodeReview(out io.Writer, review *dieterv1.CodeReview) {
+	if scope := review.GetScope(); scope != nil {
+		fmt.Fprintln(out, scope.GetLabel())
+		if len(scope.GetUnmatched()) > 0 {
+			fmt.Fprintf(out, "Unmatched paths: %q\n", scope.GetUnmatched())
+		}
+		if review.GetStatus() == "preview" || review.GetStatus() == "skipped" {
+			fmt.Fprintln(out, "No reviewer ran.", review.GetSummary())
+			for _, path := range scope.GetFiles() {
+				fmt.Fprintf(out, "  %q\n", path)
+			}
+			if n := int(review.GetFilesChanged()) - len(scope.GetFiles()); n > 0 {
+				fmt.Fprintf(out, "  … %d more files\n", n)
+			}
+			if len(scope.GetWorktrees()) > 0 {
+				fmt.Fprintf(out, "Linked worktrees: %q\n", scope.GetWorktrees())
+			}
+			if scope.GetReason() == "" {
+				fmt.Fprintf(out, "Start with the same target and --expected-revision %s\n", scope.GetRevision())
+			}
+			return
+		}
+	}
 	switch review.GetStatus() {
 	case "failed":
 		fmt.Fprintf(out, "Code review %s failed: %s\n", review.GetId(), review.GetError())

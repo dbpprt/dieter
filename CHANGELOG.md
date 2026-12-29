@@ -10,6 +10,23 @@ copy the **Unreleased** notes into a section named after that exact version
 
 No unreleased changes.
 
+## 0.7.483
+
+### Added
+
+- Choose a commit, a branch comparison or local edits for code review. You
+  and your agent can narrow the review to files or folders and select a
+  linked Git worktree inside the workspace. Preview the comparison in the
+  apps or with `dieter card review --preview`.
+
+### Fixed
+
+- A review in a shared checkout now asks for a target when none is specified.
+  Committed work can be reviewed even if the current checkout is clean or
+  contains someone else's edits.
+- Empty selections and files outside the current comparison no longer mark
+  earlier findings resolved. Dieter explains when no reviewer ran.
+
 ## 0.7.482
 
 ### Fixed

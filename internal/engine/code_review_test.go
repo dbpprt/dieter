@@ -197,10 +197,10 @@ func TestAgentCodeReviewToolEndToEndWithTheMockHarness(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(toolOutput, "Code review rev_") || !strings.Contains(toolOutput, "Mock finding") || !strings.Contains(toolOutput, "feature.go:1") {
+	if !strings.Contains(toolOutput, "Code review rev_") || !strings.Contains(toolOutput, "Mock finding") || !strings.Contains(toolOutput, "mock-review.txt:1") || strings.Contains(toolOutput, "feature.go:") {
 		t.Fatalf("tool output=%q", toolOutput)
 	}
-	if review.Status != model.CodeReviewCompleted || review.Trigger != model.CodeReviewTriggerAgent || review.ToolCallID != "tool-review" || len(review.Findings) != 1 {
+	if review.Status != model.CodeReviewCompleted || review.Trigger != model.CodeReviewTriggerAgent || review.ToolCallID != "tool-review" || len(review.Findings) != 1 || review.FilesChanged != 1 || review.Scope == nil || review.Scope.Target.Kind != "working" || review.Scope.Available != 2 {
 		t.Fatalf("review part=%#v", review)
 	}
 	if last := conversation.Messages[len(conversation.Messages)-1]; last.ID != reviewMessage || last.Role != "assistant" {
@@ -261,7 +261,7 @@ func TestCodeReviewWithoutChangesAndWithAnUnreadableReply(t *testing.T) {
 		t.Fatal(err)
 	}
 	clean = fixture.waitForReview(t, card.ID, clean.ID)
-	if clean.Status != model.CodeReviewCompleted || clean.FilesChanged != 0 || clean.Summary != "There are no changes to review." || runner.Count() != 0 {
+	if clean.Status != model.CodeReviewSkipped || clean.FilesChanged != 0 || clean.Scope.Reason != "clean" || clean.Round != 0 || runner.Count() != 0 {
 		t.Fatalf("clean review=%#v runs=%d", clean, runner.Count())
 	}
 
@@ -429,3 +429,103 @@ var (
 	_ = errors.New
 	_ = conversations.CodeReviews
 )
+
+func TestSharedReviewRequiresATargetAndCannotResolveByCommitting(t *testing.T) {
+	t.Parallel()
+	runner := &testkit.FakeRunner{Reply: func(harness.Request) string { return mockFindingJSON("feature.go") }}
+	fixture := reviewSetup(t, fakeHarness(runner))
+	card, err := fixture.service.CreateChat(t.Context(), CardInput{Project: fixture.project.ID, Title: "Shared", Prompt: "work", Provider: "mock", WorkspaceMode: model.WorkspaceModeProject, DeferStart: true, CodeReview: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(file, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(fixture.repository, file), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("feature.go", "package f\n\nfunc New() int {return 1}\n")
+	tool := func(args string) (string, error) {
+		raw, err := fixture.service.codeReviewToolCall(t.Context(), card.ID, "turn_1", "msg_turn", harness.ProcessCall{ID: "test", Arguments: json.RawMessage(args)})
+		return string(raw), err
+	}
+	if out, err := tool(`{"focus":"only feature.go"}`); err != nil || !strings.Contains(out, "needs_target") || !strings.Contains(out, "feature.go") || !strings.Contains(out, "No reviewer ran") {
+		t.Fatalf("shared selection %s: %v", out, err)
+	}
+	if _, err := tool(`{"target":{"kind":"working","path":"feature.go"}}`); err == nil {
+		t.Fatal("unknown selector widened the target")
+	}
+	if reviews, err := fixture.service.CodeReviews(card.ID); err != nil || len(reviews) != 0 || runner.Count() != 0 {
+		t.Fatalf("preview ran a review: %v, %v", reviews, err)
+	}
+	run := func(target model.CodeReviewTarget, revision string) model.CodeReview {
+		t.Helper()
+		r, err := fixture.service.StartCodeReview(card.ID, CodeReviewRequest{Trigger: model.CodeReviewTriggerUser, Target: target, ExpectedRevision: revision})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fixture.waitForReview(t, card.ID, r.ID)
+	}
+	working := model.CodeReviewTarget{Kind: "working"}
+	preview, err := fixture.service.PreviewCodeReview(t.Context(), card.ID, CodeReviewRequest{Target: working})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write("feature.go", "package f\n\nfunc New() int {return 2}\n")
+	stale := run(working, preview.Scope.Revision)
+	if stale.Status != model.CodeReviewFailed || !strings.Contains(stale.Error, "preview again") || runner.Count() != 0 {
+		t.Fatalf("stale=%+v", stale)
+	}
+	first := run(working, "")
+	if first.Status != model.CodeReviewCompleted || len(first.Findings) != 1 || first.Round != 1 {
+		t.Fatalf("first=%+v", first)
+	}
+	testkit.RunGit(t, fixture.repository, "add", "feature.go")
+	testkit.RunGit(t, fixture.repository, "commit", "-m", "unchanged")
+	clean := run(working, "")
+	if clean.Status != model.CodeReviewSkipped || clean.Round != 0 || len(clean.Resolved) > 0 || clean.PreviousReviewID != "" || runner.Count() != 1 {
+		t.Fatalf("clean=%+v runs=%d", clean, runner.Count())
+	}
+	write("other", "unrelated\n")
+	out, err := tool(`{"target":{"kind":"commit","head":"HEAD"},"depth":"thorough","focus":"constructor"}`)
+	if err != nil || !strings.Contains(out, "feature.go:3") || !strings.Contains(out, "first parent") || runner.Count() != 2 {
+		t.Fatalf("committed=%s err=%v runs=%d", out, err, runner.Count())
+	}
+	req := runner.Request(1)
+	if strings.Contains(req.Prompt, "unrelated") || !strings.Contains(req.Prompt, "return 2") {
+		t.Fatalf("wrong comparison: %q", req.Prompt)
+	}
+	other := run(working, "")
+	if other.Round != 1 || other.PreviousReviewID != "" || len(other.Resolved) != 0 || len(other.Findings) != 0 || other.Status != model.CodeReviewCompleted {
+		t.Fatalf("unrelated=%+v", other)
+	}
+}
+
+func TestReviewDoesNotResolveFindingsOnOmittedFiles(t *testing.T) {
+	t.Parallel()
+	runner := &testkit.FakeRunner{Reply: func(harness.Request) string { return mockFindingJSON("feature.go") }}
+	fixture := reviewSetup(t, fakeHarness(runner))
+	card, workspace := fixture.worktreeChat(t, "work", true)
+	run := func() model.CodeReview {
+		t.Helper()
+		r, err := fixture.service.StartCodeReview(card.ID, CodeReviewRequest{Trigger: model.CodeReviewTriggerUser})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fixture.waitForReview(t, card.ID, r.ID)
+	}
+	first := run()
+	if len(first.Findings) != 1 {
+		t.Fatalf("first=%+v", first)
+	}
+	if err := os.Remove(filepath.Join(workspace.Path, "feature.go")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(workspace.Path, "elsewhere.go"), []byte("package elsewhere\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	second := run()
+	if second.PreviousReviewID != first.ID || second.Round != 2 || len(second.Resolved) > 0 || len(second.Findings) > 0 || strings.Contains(runner.Request(1).Prompt, "Wrong value") {
+		t.Fatalf("second=%+v", second)
+	}
+}

@@ -96,12 +96,30 @@ func (api *reviewsAPI) SetCardCodeReview(ctx context.Context, request *dieterv1.
 	return protoCard(card), nil
 }
 
+func reviewRequest(request *dieterv1.StartCodeReviewRequest) engine.CodeReviewRequest {
+	t := request.GetTarget()
+	return engine.CodeReviewRequest{Focus: request.GetFocus(), Depth: request.GetDepth(), Trigger: model.CodeReviewTriggerUser, ExpectedRevision: request.GetExpectedRevision(),
+		Target: model.CodeReviewTarget{Kind: t.GetKind(), Head: t.GetHead(), Base: t.GetBase(), Worktree: t.GetWorktree(), Paths: t.GetPaths()}}
+}
+
+func (api *reviewsAPI) PreviewCodeReview(ctx context.Context, request *dieterv1.StartCodeReviewRequest) (*dieterv1.CodeReview, error) {
+	cardID, err := api.server.reviewCard(ctx, request.GetCardId())
+	if err != nil {
+		return nil, err
+	}
+	value, err := api.server.app.PreviewCodeReview(ctx, cardID, reviewRequest(request))
+	if err != nil {
+		return nil, domainFailure(err)
+	}
+	return protoCodeReview(value), nil
+}
+
 func (api *reviewsAPI) StartCodeReview(ctx context.Context, request *dieterv1.StartCodeReviewRequest) (*dieterv1.CodeReview, error) {
 	card, turnID, agent, err := api.server.turnCaller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	start := engine.CodeReviewRequest{Focus: request.GetFocus(), Depth: request.GetDepth(), Trigger: model.CodeReviewTriggerUser}
+	start := reviewRequest(request)
 	cardID := request.GetCardId()
 	if agent {
 		if cardID != "" && cardID != card.ID {
@@ -199,8 +217,13 @@ func protoReviewerSettings(entry kv.ReviewerSettingsEntry) *dieterv1.ReviewerSet
 }
 
 func protoCodeReview(value model.CodeReview) *dieterv1.CodeReview {
+	var scope *dieterv1.CodeReviewScope
+	if s := value.Scope; s != nil {
+		t := s.Target
+		scope = &dieterv1.CodeReviewScope{Target: &dieterv1.CodeReviewTarget{Kind: t.Kind, Head: t.Head, Base: t.Base, Worktree: t.Worktree, Paths: t.Paths}, HeadSha: s.HeadSHA, Branch: s.Branch, Label: s.Label, Reason: s.Reason, Revision: s.Revision, Files: s.Files, Available: int32(s.Available), Ignored: int32(s.Ignored), Unmatched: s.Unmatched, Worktrees: s.Worktrees, Live: s.Live}
+	}
 	return &dieterv1.CodeReview{
-		Id: value.ID, CardId: value.CardID, Status: value.Status, Trigger: value.Trigger,
+		Scope: scope, Id: value.ID, CardId: value.CardID, Status: value.Status, Trigger: value.Trigger,
 		Harness: value.Harness, Model: value.Model, Effort: value.Effort, Depth: value.Depth,
 		BaseSha: value.BaseSHA, SnapshotSha: value.SnapshotSHA, StartedAt: value.StartedAt,
 		FinishedAt: value.FinishedAt, DurationMs: value.DurationMS, Summary: value.Summary,

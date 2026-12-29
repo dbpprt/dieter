@@ -94,10 +94,6 @@ final class ConversationContext {
     func setCodeReview(enabled: Bool) async {
         do { try await model.setCodeReview(enabled: enabled) } catch { show(error) }
     }
-    /// Asks the code reviewer to review the conversation's changes now.
-    func startCodeReview() async {
-        do { try await model.startCodeReview() } catch { show(error) }
-    }
     /// The conversation's agent memory: its switch, and a dream conversation's
     /// dream; nil until the conversation's card is known.
     var memory: ClientConversationMemory? { model.chrome.memory }

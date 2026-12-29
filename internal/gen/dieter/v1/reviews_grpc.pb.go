@@ -23,6 +23,7 @@ const (
 	ReviewService_GetReviewerSettings_FullMethodName    = "/dieter.v1.ReviewService/GetReviewerSettings"
 	ReviewService_UpdateReviewerSettings_FullMethodName = "/dieter.v1.ReviewService/UpdateReviewerSettings"
 	ReviewService_SetCardCodeReview_FullMethodName      = "/dieter.v1.ReviewService/SetCardCodeReview"
+	ReviewService_PreviewCodeReview_FullMethodName      = "/dieter.v1.ReviewService/PreviewCodeReview"
 	ReviewService_StartCodeReview_FullMethodName        = "/dieter.v1.ReviewService/StartCodeReview"
 	ReviewService_GetCodeReview_FullMethodName          = "/dieter.v1.ReviewService/GetCodeReview"
 	ReviewService_ListCodeReviews_FullMethodName        = "/dieter.v1.ReviewService/ListCodeReviews"
@@ -48,6 +49,8 @@ type ReviewServiceClient interface {
 	// SetCardCodeReview switches a conversation's reviewer on or off; it takes
 	// effect at the next turn. Agent turns are refused.
 	SetCardCodeReview(ctx context.Context, in *SetCardCodeReviewRequest, opts ...grpc.CallOption) (*Card, error)
+	// PreviewCodeReview resolves the same selection without running a model or recording a round.
+	PreviewCodeReview(ctx context.Context, in *StartCodeReviewRequest, opts ...grpc.CallOption) (*CodeReview, error)
 	// StartCodeReview starts reviewing a conversation's changes and returns the
 	// running review at once; poll GetCodeReview for the result. An agent turn
 	// may review only its own conversation.
@@ -89,6 +92,16 @@ func (c *reviewServiceClient) SetCardCodeReview(ctx context.Context, in *SetCard
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Card)
 	err := c.cc.Invoke(ctx, ReviewService_SetCardCodeReview_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *reviewServiceClient) PreviewCodeReview(ctx context.Context, in *StartCodeReviewRequest, opts ...grpc.CallOption) (*CodeReview, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CodeReview)
+	err := c.cc.Invoke(ctx, ReviewService_PreviewCodeReview_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -145,6 +158,8 @@ type ReviewServiceServer interface {
 	// SetCardCodeReview switches a conversation's reviewer on or off; it takes
 	// effect at the next turn. Agent turns are refused.
 	SetCardCodeReview(context.Context, *SetCardCodeReviewRequest) (*Card, error)
+	// PreviewCodeReview resolves the same selection without running a model or recording a round.
+	PreviewCodeReview(context.Context, *StartCodeReviewRequest) (*CodeReview, error)
 	// StartCodeReview starts reviewing a conversation's changes and returns the
 	// running review at once; poll GetCodeReview for the result. An agent turn
 	// may review only its own conversation.
@@ -170,6 +185,9 @@ func (UnimplementedReviewServiceServer) UpdateReviewerSettings(context.Context, 
 }
 func (UnimplementedReviewServiceServer) SetCardCodeReview(context.Context, *SetCardCodeReviewRequest) (*Card, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetCardCodeReview not implemented")
+}
+func (UnimplementedReviewServiceServer) PreviewCodeReview(context.Context, *StartCodeReviewRequest) (*CodeReview, error) {
+	return nil, status.Error(codes.Unimplemented, "method PreviewCodeReview not implemented")
 }
 func (UnimplementedReviewServiceServer) StartCodeReview(context.Context, *StartCodeReviewRequest) (*CodeReview, error) {
 	return nil, status.Error(codes.Unimplemented, "method StartCodeReview not implemented")
@@ -255,6 +273,24 @@ func _ReviewService_SetCardCodeReview_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ReviewService_PreviewCodeReview_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartCodeReviewRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ReviewServiceServer).PreviewCodeReview(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ReviewService_PreviewCodeReview_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ReviewServiceServer).PreviewCodeReview(ctx, req.(*StartCodeReviewRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ReviewService_StartCodeReview_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(StartCodeReviewRequest)
 	if err := dec(in); err != nil {
@@ -327,6 +363,10 @@ var ReviewService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetCardCodeReview",
 			Handler:    _ReviewService_SetCardCodeReview_Handler,
+		},
+		{
+			MethodName: "PreviewCodeReview",
+			Handler:    _ReviewService_PreviewCodeReview_Handler,
 		},
 		{
 			MethodName: "StartCodeReview",

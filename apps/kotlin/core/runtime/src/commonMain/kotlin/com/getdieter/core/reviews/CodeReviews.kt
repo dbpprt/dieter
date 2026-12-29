@@ -67,8 +67,11 @@ object CodeReviews {
         val resolved = json.findings("resolved")
         val harness = json.string("harness")
         val filesChanged = json.int("filesChanged")
+        val scope = json["scope"] as? JsonObject
         return TimelineCodeReview(
             review_id = id,
+            scope_label = scope?.string("label").orEmpty(),
+            historical = scope != null && (scope["live"] as? JsonPrimitive)?.content != "true",
             status = status,
             running = running,
             title = title(status),
@@ -106,6 +109,7 @@ object CodeReviews {
     fun title(status: String): String =
         when (status) {
             RUNNING -> "Reviewing changes…"
+            "skipped" -> "Review skipped"
             FAILED -> "Code review failed"
             CANCELLED -> "Code review cancelled"
             else -> "Code review"

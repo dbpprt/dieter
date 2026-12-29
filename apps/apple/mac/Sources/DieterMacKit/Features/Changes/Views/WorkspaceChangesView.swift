@@ -198,7 +198,8 @@ private struct WorkspaceReviewToolbar: View {
             }
             Spacer(minLength: 6)
             if workspace != nil {
-                ReviewChangesButton(iconOnly: compact)
+                ReviewChangesButton(
+                    iconOnly: compact, selectedPath: model.selectedChangePath, selectedCommit: model.selectedCommitSHA)
                 toolbarActions
             }
             Menu {

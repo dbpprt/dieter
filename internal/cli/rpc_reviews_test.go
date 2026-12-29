@@ -49,6 +49,13 @@ func (f *fakeReviewClient) ListProviderAccounts(context.Context, *dieterv1.ListP
 	return &dieterv1.ListProviderAccountsResponse{Accounts: f.accounts}, nil
 }
 
+func (f *fakeReviewClient) PreviewCodeReview(_ context.Context, in *dieterv1.StartCodeReviewRequest, _ ...grpc.CallOption) (*dieterv1.CodeReview, error) {
+	if in.GetCardId() == "c_old" {
+		return nil, status.Error(codes.Unimplemented, "PreviewCodeReview")
+	}
+	return &dieterv1.CodeReview{CardId: in.GetCardId(), Status: "preview", Scope: &dieterv1.CodeReviewScope{Revision: "p1", Target: in.Target}}, nil
+}
+
 func (f *fakeReviewClient) StartCodeReview(_ context.Context, in *dieterv1.StartCodeReviewRequest, _ ...grpc.CallOption) (*dieterv1.CodeReview, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -141,6 +148,16 @@ func TestReviewerShowAndUpdateKeepUnchangedFields(t *testing.T) {
 	}
 }
 
+func TestReviewDoesNotStartWithoutTargetSupport(t *testing.T) {
+	fake := &fakeReviewClient{}
+	c, _ := reviewCLI(t, fake)
+	for _, args := range [][]string{{"--commit", "HEAD", "c_old"}, {"--commit", "", "c_card"}, {"--base", "", "--working", "c_card"}} {
+		if err := c.rpcCardReview(args); err == nil || fake.started != nil {
+			t.Fatalf("started unsupported review %v: %v", args, err)
+		}
+	}
+}
+
 func TestCardReviewWaitsAndPrintsFindings(t *testing.T) {
 	codeReviewPollInterval = time.Millisecond
 	fake := &fakeReviewClient{}
@@ -148,7 +165,7 @@ func TestCardReviewWaitsAndPrintsFindings(t *testing.T) {
 	if err := c.Run([]string{"card", "review", "--wait", "--focus", "the cache", "--depth", "quick", "c_one"}); err != nil {
 		t.Fatal(err)
 	}
-	if fake.started.GetCardId() != "c_one" || fake.started.GetFocus() != "the cache" || fake.started.GetDepth() != "quick" || fake.polls != 2 {
+	if fake.started.GetExpectedRevision() != "p1" || fake.started.GetCardId() != "c_one" || fake.started.GetFocus() != "the cache" || fake.started.GetDepth() != "quick" || fake.polls != 2 {
 		t.Fatalf("start=%v polls=%d", fake.started, fake.polls)
 	}
 	for _, want := range []string{"Code review rev_1 (round 2, quick, claude-code opus) of 3 files, +40 -2, in 42s.", "Summary: Adds a cache.", "Resolved since the previous review: 1.", "[f1] Unbounded cache (high, confidence 9, still open) cache.go:10-12", "Suggestion: Add an LRU bound."} {

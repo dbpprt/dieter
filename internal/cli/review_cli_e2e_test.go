@@ -127,7 +127,17 @@ func assertReviewerCLI(t *testing.T, client *CLI, output *bytes.Buffer, data *st
 	if err := os.WriteFile(filepath.Join(repository, "notes.txt"), []byte("remember the milk\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	review := runDaemonCLI(t, client, output, "chat", "review", "--wait", chat)
+	var preview struct {
+		Scope struct {
+			Revision string
+			Files    []string
+		}
+		Status string
+	}
+	if err := json.Unmarshal([]byte(runDaemonCLI(t, client, output, "chat", "review", "--preview", "--working", "--path", "notes.txt", "--format", "json", chat)), &preview); err != nil || preview.Status != "preview" || preview.Scope.Revision == "" || strings.Join(preview.Scope.Files, ",") != "notes.txt" {
+		t.Fatalf("preview=%+v err=%v", preview, err)
+	}
+	review := runDaemonCLI(t, client, output, "chat", "review", "--working", "--path", "notes.txt", "--expected-revision", preview.Scope.Revision, "--wait", chat)
 	for _, want := range []string{"(round 1, quick, mock", "of 1 files, +1 -0", "Summary: Adds notes.", "[f1] Unclear note (medium, confidence 7) notes.txt:1", "Suggestion: Say why."} {
 		if !strings.Contains(review, want) {
 			t.Fatalf("review output lacks %q:\n%s", want, review)
@@ -138,5 +148,14 @@ func assertReviewerCLI(t *testing.T, client *CLI, output *bytes.Buffer, data *st
 	}
 	if status := testkit.RunGit(t, repository, "status", "--porcelain"); status != "?? notes.txt" {
 		t.Fatalf("the review changed the checkout: %q", status)
+	}
+	parent := testkit.RunGit(t, repository, "rev-parse", "HEAD")
+	testkit.RunGit(t, repository, "add", "notes.txt")
+	testkit.RunGit(t, repository, "commit", "-m", "notes")
+	for _, args := range [][]string{{"--commit", "HEAD"}, {"--base", parent, "--head", "main"}} {
+		cmd := append([]string{"chat", "review", "--wait", chat}, args...)
+		if out := runDaemonCLI(t, client, output, cmd...); !strings.Contains(out, "notes.txt:1") || !strings.Contains(out, "round 1") {
+			t.Fatalf("%v review=%s", args, out)
+		}
 	}
 }
