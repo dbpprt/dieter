@@ -84,9 +84,52 @@ export function createCodeReviewTool(request, call, { tool, z }) {
   return {
     request_code_review: tool({
       description:
-        "Ask Dieter's code reviewer, a separate model, to review every change in this conversation's workspace against its base (committed and uncommitted, untracked files included). It reads the code itself and returns findings: bugs, security and significant performance problems introduced by the change, each with file, lines, severity and a suggested fix. Takes one to several minutes; the user sees the findings in the conversation. Call it when a change is complete, before you report the task done.",
+        "Ask Dieter's code reviewer, a separate model, to review one Git comparison. For committed work use commit with head, or branch with the actual base and head. For local edits use working with paths and optionally a linked worktree. Only a managed card worktree defaults to the whole branch plus edits. Shared checkouts need an explicit target. Preview to see the files without spending a round. It reads the code itself and returns findings: bugs, security and significant performance problems introduced by the change, each with file, lines, severity and a suggested fix. Takes one to several minutes; the user sees the findings in the conversation. Call it when a change is complete, before you report the task done.",
       inputSchema: z
         .object({
+          target: z
+            .object({
+              kind: z.enum(["workspace", "working", "commit", "branch"]),
+              base: z
+                .string()
+                .min(1)
+                .max(1024)
+                .optional()
+                .describe(
+                  "Local base branch or commit for branch, or working to include committed work",
+                ),
+              head: z
+                .string()
+                .min(1)
+                .max(1024)
+                .optional()
+                .describe(
+                  "Commit ID, HEAD or local or remote-tracking branch for commit or branch",
+                ),
+              worktree: z
+                .string()
+                .min(1)
+                .max(1024)
+                .optional()
+                .describe(
+                  "For working only, a linked Git worktree under the assigned root, given as a relative path",
+                ),
+              paths: z
+                .array(z.string().min(1).max(1024))
+                .min(1)
+                .max(64)
+                .optional()
+                .describe("Literal repository-relative files or directories to review"),
+            })
+            .strict()
+            .optional(),
+          preview: z.boolean().optional(),
+          expectedRevision: z
+            .string()
+            .max(128)
+            .optional()
+            .describe("Use the revision returned by preview to pin the selection"),
+          depth: z.enum(["quick", "thorough"]).optional(),
           focus: focusText
             .optional()
             .describe("Optional: what the reviewer should look at most closely"),
@@ -95,7 +138,7 @@ export function createCodeReviewTool(request, call, { tool, z }) {
       // The SDK's tool call ID lets the daemon link the review to this call.
       execute: async (args, options) =>
         call({
-          ...(args.focus ? { focus: args.focus } : {}),
+          ...args,
           ...(options?.toolCallId ? { toolCallId: String(options.toolCallId).slice(0, 128) } : {}),
         }),
     }),
@@ -109,7 +152,7 @@ export function codeReviewInstructions(request) {
     ? ` If the tool is not loaded, run: ${request.reviewCommand} (it waits for the review and prints the findings).`
     : "";
   return `## Code review
-This conversation has Dieter's code reviewer. When a change is complete, and before you report the task done, call request_code_review.${fallback} Fix the findings you agree with; for each one you reject, say why in your reply. After substantial fixes, request one more review. Do not request more than ${maxRounds(request)} reviews for one task, and do not ask for a review of unchanged work.`;
+This conversation has Dieter's code reviewer. When a change is complete, and before you report the task done, call request_code_review.${fallback} Use target {kind:"commit",head:"<sha>"} for a commit or {kind:"branch",base:"origin/main",head:"<branch>"} for a PR (use its real base). For local edits use {kind:"working",paths:["file"]} with worktree if needed. Omit the target only for a managed card worktree. Use preview:true when unsure. Focus cannot select files. Carry the target to the CLI with --commit SHA, --base REF --head REF or --working [--worktree DIR] and repeated --path. If no reviewer ran, correct the target before claiming a review. Fix the findings you agree with; for each one you reject, say why in your reply. After substantial fixes, request one more review. Do not request more than ${maxRounds(request)} reviews for one task, and do not ask for a review of unchanged work.`;
 }
 
 function maxRounds(request) {
@@ -170,12 +213,15 @@ export async function mockCodeReviewTurn({
       type: "tool-input-available",
       toolCallId: "tool-review",
       toolName: "request_code_review",
-      input: {},
+      input: { target: { kind: "working", paths: [MOCK_CHANGE_FILE] } },
     },
   });
   let output;
   try {
-    output = await bridge.call({ toolCallId: "tool-review" });
+    output = await bridge.call({
+      target: { kind: "working", paths: [MOCK_CHANGE_FILE] },
+      toolCallId: "tool-review",
+    });
     send({
       type: "chunk",
       chunk: { type: "tool-output-available", toolCallId: "tool-review", output },

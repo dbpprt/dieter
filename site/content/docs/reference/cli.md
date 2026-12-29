@@ -586,13 +586,13 @@ Actions:
   update   Change the harness, model, depth or limits of the code reviewer
 
 The code reviewer is a separate, Dieter-managed harness that reviews a
-conversation's changes: everything that differs from the workspace's base,
-committed or not. One setting covers every machine of the account; each review
+commit, branch comparison or working changes. In a shared checkout choose
+the target explicitly. One setting covers all machines. Each review
 runs on the conversation's own machine, on a disposable snapshot of its
 workspace. Give a conversation the reviewer with --code-review on card or chat
 create (or dieter card reviewer CARD on); its agent then gets a
 request_code_review tool. Review a conversation yourself with
-dieter card review CARD --wait.
+dieter card review CARD --preview.
 ```
 
 ### dieter reviewer show
@@ -1239,15 +1239,27 @@ Global --machine selects the owning daemon through authenticated direct/relay ro
 ### dieter card review
 
 ```text
-Usage: dieter card review [--wait] [--focus TEXT] [--depth quick|thorough] [--format text|json] CARD
+Usage: dieter card review [--wait] [--preview] [target options] [--focus TEXT] [--depth quick|thorough] [--format text|json] CARD
 
-Review the conversation's changes with the account's code reviewer (see
-dieter reviewer --help): everything that differs from the workspace's base,
-committed or not, untracked files included. The review runs on the
-conversation's machine and appears in the conversation. Without --wait it
-prints the running review's ID; with --wait it waits for the result and prints
-the findings. An agent turn may review only its own conversation, and its
-review counts as the agent's.
+Preview or review one change on the conversation's machine. In a shared
+checkout an omitted target shows a preview and asks you to choose. A managed
+worktree defaults to branch changes and local edits since its base.
+
+  --commit REF                 One commit against its first parent
+  --base REF --head REF        Branch changes since the common ancestor
+  --working [--base REF]       Local edits against HEAD or include branch
+                               changes since the common ancestor with REF
+  --worktree DIR               With --working, a linked worktree under the
+                               assigned root, relative to that root
+  --path PATH                  Literal Git-relative file or folder, repeatable
+  --preview                    Show the selection without running a model
+  --expected-revision REV      Refuse if the previewed selection changed
+
+Refs are commit IDs, HEAD or local or remote-tracking branches. No fetch.
+Working changes include new files allowed by Git. --focus guides the reviewer
+within the selected paths. --wait prints the result when the review finishes.
+Without it the command prints the running review ID. An agent turn may review
+only its own conversation.
 Global --machine selects the owning daemon through authenticated direct/relay routes.
 ```
 
@@ -1546,15 +1558,27 @@ Global --machine selects the owning daemon through authenticated direct/relay ro
 ### dieter chat review
 
 ```text
-Usage: dieter chat review [--wait] [--focus TEXT] [--depth quick|thorough] [--format text|json] CHAT
+Usage: dieter chat review [--wait] [--preview] [target options] [--focus TEXT] [--depth quick|thorough] [--format text|json] CHAT
 
-Review the conversation's changes with the account's code reviewer (see
-dieter reviewer --help): everything that differs from the workspace's base,
-committed or not, untracked files included. The review runs on the
-conversation's machine and appears in the conversation. Without --wait it
-prints the running review's ID; with --wait it waits for the result and prints
-the findings. An agent turn may review only its own conversation, and its
-review counts as the agent's.
+Preview or review one change on the conversation's machine. In a shared
+checkout an omitted target shows a preview and asks you to choose. A managed
+worktree defaults to branch changes and local edits since its base.
+
+  --commit REF                 One commit against its first parent
+  --base REF --head REF        Branch changes since the common ancestor
+  --working [--base REF]       Local edits against HEAD or include branch
+                               changes since the common ancestor with REF
+  --worktree DIR               With --working, a linked worktree under the
+                               assigned root, relative to that root
+  --path PATH                  Literal Git-relative file or folder, repeatable
+  --preview                    Show the selection without running a model
+  --expected-revision REV      Refuse if the previewed selection changed
+
+Refs are commit IDs, HEAD or local or remote-tracking branches. No fetch.
+Working changes include new files allowed by Git. --focus guides the reviewer
+within the selected paths. --wait prints the result when the review finishes.
+Without it the command prints the running review ID. An agent turn may review
+only its own conversation.
 Global --machine selects the owning daemon through authenticated direct/relay routes.
 ```
 

@@ -106,7 +106,7 @@ func TestSnapshotOfUnbornRepository(t *testing.T) {
 	if snapshot.Head != "" {
 		t.Fatalf("unborn head = %q", snapshot.Head)
 	}
-	if MergeBase(context.Background(), snapshot.Dir, "main", snapshot.Head) != EmptyTree {
+	if from, err := MergeBase(context.Background(), snapshot.Dir, "main", snapshot.Head); err != nil || from != EmptyTree {
 		t.Fatal("an unborn workspace must diff against the empty tree")
 	}
 	change, err := ReadChange(context.Background(), snapshot.Dir, EmptyTree, snapshot.Tree, nil, 1<<20)
@@ -129,20 +129,20 @@ func TestMergeBaseChoosesTheChangeStart(t *testing.T) {
 	testkit.RunGit(t, repo, "add", "main.txt")
 	testkit.RunGit(t, repo, "commit", "-m", "main")
 	ctx := context.Background()
-	if got := MergeBase(ctx, repo, "main", head); got != base {
+	if got, err := MergeBase(ctx, repo, "main", head); err != nil || got != base {
 		t.Fatalf("worktree merge base = %s, want %s", got, base)
 	}
-	if got := MergeBase(ctx, repo, "", head); got != head {
+	if got, err := MergeBase(ctx, repo, "", head); err != nil || got != head {
 		t.Fatalf("project checkout base = %s, want HEAD %s", got, head)
 	}
-	if got := MergeBase(ctx, repo, "main", ""); got != EmptyTree {
+	if got, err := MergeBase(ctx, repo, "main", ""); err != nil || got != EmptyTree {
 		t.Fatalf("unborn base = %s", got)
 	}
 	orphan := testkit.EmptyGitRepo(t)
 	write(t, orphan, "x.txt", "x\n")
 	testkit.RunGit(t, orphan, "add", "x.txt")
 	testkit.RunGit(t, orphan, "commit", "-m", "x")
-	if got := MergeBase(ctx, orphan, "missing-branch", testkit.RunGit(t, orphan, "rev-parse", "HEAD")); got != EmptyTree {
+	if got, err := MergeBase(ctx, orphan, "missing-branch", testkit.RunGit(t, orphan, "rev-parse", "HEAD")); err == nil || got != "" {
 		t.Fatalf("missing base = %s", got)
 	}
 }

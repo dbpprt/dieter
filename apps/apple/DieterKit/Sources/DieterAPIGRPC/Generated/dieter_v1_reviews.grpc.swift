@@ -60,6 +60,19 @@ public enum Dieter_V1_ReviewService: Sendable {
                 type: .unary
             )
         }
+        /// Namespace for "PreviewCodeReview" metadata.
+        public enum PreviewCodeReview: Sendable {
+            /// Request type for "PreviewCodeReview".
+            public typealias Input = Dieter_V1_StartCodeReviewRequest
+            /// Response type for "PreviewCodeReview".
+            public typealias Output = Dieter_V1_CodeReview
+            /// Descriptor for "PreviewCodeReview".
+            public static let descriptor = GRPCCore.MethodDescriptor(
+                service: GRPCCore.ServiceDescriptor(fullyQualifiedService: "dieter.v1.ReviewService"),
+                method: "PreviewCodeReview",
+                type: .unary
+            )
+        }
         /// Namespace for "StartCodeReview" metadata.
         public enum StartCodeReview: Sendable {
             /// Request type for "StartCodeReview".
@@ -104,6 +117,7 @@ public enum Dieter_V1_ReviewService: Sendable {
             GetReviewerSettings.descriptor,
             UpdateReviewerSettings.descriptor,
             SetCardCodeReview.descriptor,
+            PreviewCodeReview.descriptor,
             StartCodeReview.descriptor,
             GetCodeReview.descriptor,
             ListCodeReviews.descriptor
@@ -205,6 +219,29 @@ extension Dieter_V1_ReviewService {
             deserializer: some GRPCCore.MessageDeserializer<Dieter_V1_Card>,
             options: GRPCCore.CallOptions,
             onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_V1_Card>) async throws -> Result
+        ) async throws -> Result where Result: Sendable
+
+        /// Call the "PreviewCodeReview" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > PreviewCodeReview resolves the same selection without running a model or recording a round.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Dieter_V1_StartCodeReviewRequest` message.
+        ///   - serializer: A serializer for `Dieter_V1_StartCodeReviewRequest` messages.
+        ///   - deserializer: A deserializer for `Dieter_V1_CodeReview` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        func previewCodeReview<Result>(
+            request: GRPCCore.ClientRequest<Dieter_V1_StartCodeReviewRequest>,
+            serializer: some GRPCCore.MessageSerializer<Dieter_V1_StartCodeReviewRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Dieter_V1_CodeReview>,
+            options: GRPCCore.CallOptions,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_V1_CodeReview>) async throws -> Result
         ) async throws -> Result where Result: Sendable
 
         /// Call the "StartCodeReview" method.
@@ -398,6 +435,40 @@ extension Dieter_V1_ReviewService {
             try await self.client.unary(
                 request: request,
                 descriptor: Dieter_V1_ReviewService.Method.SetCardCodeReview.descriptor,
+                serializer: serializer,
+                deserializer: deserializer,
+                options: options,
+                onResponse: handleResponse
+            )
+        }
+
+        /// Call the "PreviewCodeReview" method.
+        ///
+        /// > Source IDL Documentation:
+        /// >
+        /// > PreviewCodeReview resolves the same selection without running a model or recording a round.
+        ///
+        /// - Parameters:
+        ///   - request: A request containing a single `Dieter_V1_StartCodeReviewRequest` message.
+        ///   - serializer: A serializer for `Dieter_V1_StartCodeReviewRequest` messages.
+        ///   - deserializer: A deserializer for `Dieter_V1_CodeReview` messages.
+        ///   - options: Options to apply to this RPC.
+        ///   - handleResponse: A closure which handles the response and returns its result to
+        ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+        ///       already finished.
+        /// - Returns: The result of `handleResponse`.
+        public func previewCodeReview<Result>(
+            request: GRPCCore.ClientRequest<Dieter_V1_StartCodeReviewRequest>,
+            serializer: some GRPCCore.MessageSerializer<Dieter_V1_StartCodeReviewRequest>,
+            deserializer: some GRPCCore.MessageDeserializer<Dieter_V1_CodeReview>,
+            options: GRPCCore.CallOptions = .defaults,
+            onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_V1_CodeReview>) async throws -> Result = { response in
+                try response.message
+            }
+        ) async throws -> Result where Result: Sendable {
+            try await self.client.unary(
+                request: request,
+                descriptor: Dieter_V1_ReviewService.Method.PreviewCodeReview.descriptor,
                 serializer: serializer,
                 deserializer: deserializer,
                 options: options,
@@ -600,6 +671,35 @@ extension Dieter_V1_ReviewService.ClientProtocol {
         )
     }
 
+    /// Call the "PreviewCodeReview" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > PreviewCodeReview resolves the same selection without running a model or recording a round.
+    ///
+    /// - Parameters:
+    ///   - request: A request containing a single `Dieter_V1_StartCodeReviewRequest` message.
+    ///   - options: Options to apply to this RPC.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func previewCodeReview<Result>(
+        request: GRPCCore.ClientRequest<Dieter_V1_StartCodeReviewRequest>,
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_V1_CodeReview>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        try await self.previewCodeReview(
+            request: request,
+            serializer: GRPCProtobuf.ProtobufSerializer<Dieter_V1_StartCodeReviewRequest>(),
+            deserializer: GRPCProtobuf.ProtobufDeserializer<Dieter_V1_CodeReview>(),
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
     /// Call the "StartCodeReview" method.
     ///
     /// > Source IDL Documentation:
@@ -785,6 +885,39 @@ extension Dieter_V1_ReviewService.ClientProtocol {
             metadata: metadata
         )
         return try await self.setCardCodeReview(
+            request: request,
+            options: options,
+            onResponse: handleResponse
+        )
+    }
+
+    /// Call the "PreviewCodeReview" method.
+    ///
+    /// > Source IDL Documentation:
+    /// >
+    /// > PreviewCodeReview resolves the same selection without running a model or recording a round.
+    ///
+    /// - Parameters:
+    ///   - message: request message to send.
+    ///   - metadata: Additional metadata to send, defaults to empty.
+    ///   - options: Options to apply to this RPC, defaults to `.defaults`.
+    ///   - handleResponse: A closure which handles the response and returns its result to
+    ///       the caller. Returning from the closure will cancel the RPC if it hasn't
+    ///       already finished.
+    /// - Returns: The result of `handleResponse`.
+    public func previewCodeReview<Result>(
+        _ message: Dieter_V1_StartCodeReviewRequest,
+        metadata: GRPCCore.Metadata = [:],
+        options: GRPCCore.CallOptions = .defaults,
+        onResponse handleResponse: @Sendable @escaping (GRPCCore.ClientResponse<Dieter_V1_CodeReview>) async throws -> Result = { response in
+            try response.message
+        }
+    ) async throws -> Result where Result: Sendable {
+        let request = GRPCCore.ClientRequest<Dieter_V1_StartCodeReviewRequest>(
+            message: message,
+            metadata: metadata
+        )
+        return try await self.previewCodeReview(
             request: request,
             options: options,
             onResponse: handleResponse

@@ -2652,9 +2652,24 @@ public nonisolated struct ClientCodeReviewStart: Sendable {
   /// "quick" or "thorough"; empty uses the setting.
   public var depth: String = String()
 
+  public var target: DieterAPI.Dieter_V1_CodeReviewTarget {
+    get {_target ?? DieterAPI.Dieter_V1_CodeReviewTarget()}
+    set {_target = newValue}
+  }
+  /// Returns true if `target` has been explicitly set.
+  public var hasTarget: Bool {self._target != nil}
+  /// Clears the value of `target`. Subsequent reads from it will return its default value.
+  public mutating func clearTarget() {self._target = nil}
+
+  public var preview: Bool = false
+
+  public var expectedRevision: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _target: DieterAPI.Dieter_V1_CodeReviewTarget? = nil
 }
 
 /// Agent memory: the account's memory setting, a project's memory state and
@@ -9511,6 +9526,16 @@ public nonisolated struct ClientTimelineCodeReview: @unchecked Sendable {
   public var cardID: String {
     get {_storage._cardID}
     set {_uniqueStorage()._cardID = newValue}
+  }
+
+  public var scopeLabel: String {
+    get {_storage._scopeLabel}
+    set {_uniqueStorage()._scopeLabel = newValue}
+  }
+
+  public var historical: Bool {
+    get {_storage._historical}
+    set {_uniqueStorage()._historical = newValue}
   }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -20711,7 +20736,7 @@ nonisolated extension ClientCodeReviewSwitch: SwiftProtobuf.Message, SwiftProtob
 
 nonisolated extension ClientCodeReviewStart: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CodeReviewStart"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}card_id\0\u{1}focus\0\u{1}depth\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}card_id\0\u{1}focus\0\u{1}depth\0\u{1}target\0\u{1}preview\0\u{3}expected_revision\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -20722,12 +20747,19 @@ nonisolated extension ClientCodeReviewStart: SwiftProtobuf.Message, SwiftProtobu
       case 1: try { try decoder.decodeSingularStringField(value: &self.cardID) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.focus) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.depth) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._target) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.preview) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.expectedRevision) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.cardID.isEmpty {
       try visitor.visitSingularStringField(value: self.cardID, fieldNumber: 1)
     }
@@ -20737,6 +20769,15 @@ nonisolated extension ClientCodeReviewStart: SwiftProtobuf.Message, SwiftProtobu
     if !self.depth.isEmpty {
       try visitor.visitSingularStringField(value: self.depth, fieldNumber: 3)
     }
+    try { if let v = self._target {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    if self.preview != false {
+      try visitor.visitSingularBoolField(value: self.preview, fieldNumber: 5)
+    }
+    if !self.expectedRevision.isEmpty {
+      try visitor.visitSingularStringField(value: self.expectedRevision, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -20744,6 +20785,9 @@ nonisolated extension ClientCodeReviewStart: SwiftProtobuf.Message, SwiftProtobu
     if lhs.cardID != rhs.cardID {return false}
     if lhs.focus != rhs.focus {return false}
     if lhs.depth != rhs.depth {return false}
+    if lhs._target != rhs._target {return false}
+    if lhs.preview != rhs.preview {return false}
+    if lhs.expectedRevision != rhs.expectedRevision {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -32510,7 +32554,7 @@ nonisolated extension ClientTimelineStep: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension ClientTimelineCodeReview: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TimelineCodeReview"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}review_id\0\u{1}status\0\u{1}running\0\u{1}title\0\u{1}subtitle\0\u{3}counts_label\0\u{3}round_label\0\u{3}trigger_label\0\u{1}summary\0\u{1}security\0\u{1}error\0\u{1}findings\0\u{1}resolved\0\u{3}highest_severity\0\u{3}started_at_millis\0\u{3}finished_at_millis\0\u{3}change_label\0\u{3}card_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}review_id\0\u{1}status\0\u{1}running\0\u{1}title\0\u{1}subtitle\0\u{3}counts_label\0\u{3}round_label\0\u{3}trigger_label\0\u{1}summary\0\u{1}security\0\u{1}error\0\u{1}findings\0\u{1}resolved\0\u{3}highest_severity\0\u{3}started_at_millis\0\u{3}finished_at_millis\0\u{3}change_label\0\u{3}card_id\0\u{3}scope_label\0\u{1}historical\0")
 
   fileprivate class _StorageClass {
     var _reviewID: String = String()
@@ -32531,6 +32575,8 @@ nonisolated extension ClientTimelineCodeReview: SwiftProtobuf.Message, SwiftProt
     var _finishedAtMillis: Int64 = 0
     var _changeLabel: String = String()
     var _cardID: String = String()
+    var _scopeLabel: String = String()
+    var _historical: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -32559,6 +32605,8 @@ nonisolated extension ClientTimelineCodeReview: SwiftProtobuf.Message, SwiftProt
       _finishedAtMillis = source._finishedAtMillis
       _changeLabel = source._changeLabel
       _cardID = source._cardID
+      _scopeLabel = source._scopeLabel
+      _historical = source._historical
     }
   }
 
@@ -32595,6 +32643,8 @@ nonisolated extension ClientTimelineCodeReview: SwiftProtobuf.Message, SwiftProt
         case 16: try { try decoder.decodeSingularInt64Field(value: &_storage._finishedAtMillis) }()
         case 17: try { try decoder.decodeSingularStringField(value: &_storage._changeLabel) }()
         case 18: try { try decoder.decodeSingularStringField(value: &_storage._cardID) }()
+        case 19: try { try decoder.decodeSingularStringField(value: &_storage._scopeLabel) }()
+        case 20: try { try decoder.decodeSingularBoolField(value: &_storage._historical) }()
         default: break
         }
       }
@@ -32657,6 +32707,12 @@ nonisolated extension ClientTimelineCodeReview: SwiftProtobuf.Message, SwiftProt
       if !_storage._cardID.isEmpty {
         try visitor.visitSingularStringField(value: _storage._cardID, fieldNumber: 18)
       }
+      if !_storage._scopeLabel.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._scopeLabel, fieldNumber: 19)
+      }
+      if _storage._historical != false {
+        try visitor.visitSingularBoolField(value: _storage._historical, fieldNumber: 20)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -32684,6 +32740,8 @@ nonisolated extension ClientTimelineCodeReview: SwiftProtobuf.Message, SwiftProt
         if _storage._finishedAtMillis != rhs_storage._finishedAtMillis {return false}
         if _storage._changeLabel != rhs_storage._changeLabel {return false}
         if _storage._cardID != rhs_storage._cardID {return false}
+        if _storage._scopeLabel != rhs_storage._scopeLabel {return false}
+        if _storage._historical != rhs_storage._historical {return false}
         return true
       }
       if !storagesAreEqual {return false}

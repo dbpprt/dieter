@@ -25,6 +25,8 @@ service ReviewService {
   // SetCardCodeReview switches a conversation's reviewer on or off; it takes
   // effect at the next turn. Agent turns are refused.
   rpc SetCardCodeReview(SetCardCodeReviewRequest) returns (Card);
+  // PreviewCodeReview resolves the same selection without running a model or recording a round.
+  rpc PreviewCodeReview(StartCodeReviewRequest) returns (CodeReview);
   // StartCodeReview starts reviewing a conversation's changes and returns the
   // running review at once; poll GetCodeReview for the result. An agent turn
   // may review only its own conversation.
@@ -80,6 +82,38 @@ message StartCodeReviewRequest {
   string focus = 2;
   // Optional depth override ("quick" or "thorough").
   string depth = 3;
+  CodeReviewTarget target = 4;
+  // Refuse to review anything other than the previewed selection.
+  string expected_revision = 5;
+}
+
+// Ref names are local to the owner. Paths are literal and relative to the Git root.
+message CodeReviewTarget {
+  // workspace (the card default), working, commit, or branch.
+  string kind = 1;
+  string base = 2;
+  string head = 3;
+  // Linked Git worktree under the assigned root, for working only.
+  string worktree = 4;
+  repeated string paths = 5;
+}
+
+message CodeReviewScope {
+  CodeReviewTarget target = 1;
+  string head_sha = 2;
+  string branch = 3;
+  string revision = 4;
+  string label = 5;
+  // needs_target, clean, all_ignored or no_matching_paths. Empty when ready.
+  string reason = 6;
+  int32 available = 7;
+  int32 ignored = 8;
+  // Bounded sample. Compare with files_changed to detect truncation.
+  repeated string files = 9;
+  repeated string unmatched = 10;
+  repeated string worktrees = 11;
+  // Only live working changes can open in the current Changes pane.
+  bool live = 12;
 }
 
 message GetCodeReviewRequest {
@@ -98,7 +132,7 @@ message CodeReviewsResponse {
 message CodeReview {
   string id = 1;
   string card_id = 2;
-  // "running", "completed", "failed" or "cancelled".
+  // "preview", "running", "completed", "skipped", "failed" or "cancelled".
   string status = 3;
   // "agent" (the conversation's agent asked) or "user".
   string trigger = 4;
@@ -134,6 +168,7 @@ message CodeReview {
   string tool_call_id = 27;
   // The conversation message holding the review's data-code-review part.
   string message_id = 28;
+  CodeReviewScope scope = 29;
 }
 
 message CodeReviewFinding {

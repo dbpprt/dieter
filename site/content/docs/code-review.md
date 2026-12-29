@@ -73,33 +73,67 @@ instructions: request a review when a change is complete and before reporting
 the task done, fix the findings it agrees with, explain the ones it rejects,
 and request another review after substantial fixes.
 
-## Read the findings
+## Choose what to review
 
-Each review appears in the conversation as a card: the reviewer and depth, a
-summary of the change, and the findings, most severe first. Each finding has a
-severity, the file and lines, an explanation of when the problem happens, and
-often a suggested fix. Select a file to open its diff in the Changes pane. A
-second review of the same task marks findings as **still open** or **new**, and
-counts the ones that are **resolved**.
+Choose **Review changes** in the Changes pane or its menu. Select a comparison,
+choose **Preview changes** and check the files before you start. You can use
+the selected file or commit when Changes offers one. The agent can make the
+same choices through its `request_code_review` tool. A focus such as “check
+the retry loop” guides the review within the selected change.
 
-To review the changes yourself, choose **Review changes** in the Changes pane
-(on Android, iPhone and iPad it is in the Changes menu), or run:
+| Choose         | What the reviewer sees                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Card workspace | A Dieter worktree includes commits since it branched from its base, plus local edits. A shared project checkout includes everyone's local edits against HEAD. |
+| Local edits    | The chosen worktree's local edits. Supply a base to include commits since the common ancestor as well.                                                        |
+| Commit         | One commit against its first parent, even for a merge. A root commit is compared with the empty tree.                                                         |
+| Branch         | The changes from the common ancestor of base and head to the head commit. Use the actual PR base, including for stacked PRs.                                  |
+
+Commit and branch comparisons use only committed files. Refs must exist on
+the conversation's machine. Use a commit ID, HEAD, or an unambiguous local
+or remote-tracking branch. Dieter does not fetch. For pending edits in a
+linked Git worktree under the assigned workspace, choose **Local edits** and
+enter the relative worktree path. A preview also suggests linked worktrees.
+Other checkouts outside that root require committing the work or choosing
+a conversation assigned to that checkout.
+
+Use one literal repository-relative file or folder per line to narrow any
+comparison. A rename matches either end. New files allowed by Git are included
+in local edits. The snapshot uses final file contents on disk. If two people
+changed the same file, a file filter includes both people's edits.
+
+### From the CLI
 
 ```sh
-dieter card review CARD_ID --wait            # waits and prints the findings
-dieter card review CARD_ID --focus "the retry loop" --depth thorough
-dieter card reviews CARD_ID                  # every review of the conversation
+dieter card review CARD_ID --preview
+dieter card review CARD_ID --commit HEAD --wait
+dieter chat review CHAT_ID --base origin/parent --head feature --path src --wait
+dieter card review CARD_ID --working --path src --path tests --focus "retry loop" --wait
+dieter card review CARD_ID --working --worktree tmp/my-pr --base origin/main --preview
+dieter card reviews CARD_ID
 ```
 
+Omit the target on a managed worktree to review the card workspace. On a
+shared checkout, omitting it asks you or the agent to choose. Use `--working`
+alone to include everyone's local changes. Add `--preview` to any comparison
+to see a sample of the files and the revision without using a model call.
+Repeat the same options with `--expected-revision REV` in place of `--preview`
+to refuse a changed selection. The apps check this automatically.
+
+## Read the findings
+
+Each review card shows the comparison, reviewer, depth, summary and findings,
+most severe first. Each finding gives the file and lines, an explanation of
+when the problem happens, and often a suggested fix. Select a location for
+a live change to open Changes. Historical comparisons and linked worktrees
+show the location as text.
+
+A follow-up on the same comparison marks findings **still open**, **new** or
+**resolved**. Switching comparisons starts a new series. Files outside this
+round cannot resolve previous findings. If the selection is clean, ignored
+or unmatched, Dieter explains why no reviewer ran. This costs no round.
 The agent sees a review you started with your next message.
 
-## What gets reviewed, and where
-
-A review covers everything that differs from the workspace's base, committed or
-not, including new files that aren't ignored by Git:
-
-- In a **worktree**, the change since the worktree left its base branch.
-- In the **project directory**, the uncommitted work.
+## Where the review runs
 
 The review runs on the conversation's own machine. Dieter takes a snapshot of
 the workspace into a temporary checkout under `DIETER_HOME`, runs the reviewer

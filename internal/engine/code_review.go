@@ -1,15 +1,18 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/dbpprt/dieter/internal/engine/reviewer"
+	"github.com/dbpprt/dieter/internal/git/changeset"
 	"github.com/dbpprt/dieter/internal/harness"
 	"github.com/dbpprt/dieter/internal/model"
 	"github.com/dbpprt/dieter/internal/platform/fault"
@@ -36,6 +39,8 @@ const (
 // message (MessageID), a user review gets a message of its own.
 type CodeReviewRequest struct {
 	Focus, Depth, Trigger     string
+	Target                    model.CodeReviewTarget
+	ExpectedRevision          string
 	TurnID, MessageID, CallID string
 }
 
@@ -56,6 +61,7 @@ type codeReviewJob struct {
 	settings schema.ReviewerSettingsRecord
 	adapter  harness.Adapter
 	model    harness.Model
+	request  CodeReviewRequest
 	previous *model.CodeReview
 	turnID   string
 	timeout  time.Duration
@@ -89,11 +95,17 @@ func (s *Service) StartCodeReview(cardRef string, request CodeReviewRequest) (mo
 // text result.
 func (s *Service) codeReviewToolCall(ctx context.Context, cardID, turnID, messageID string, call harness.ProcessCall) (json.RawMessage, error) {
 	var arguments struct {
-		Focus      string `json:"focus"`
-		ToolCallID string `json:"toolCallId"`
+		Focus            string                 `json:"focus"`
+		Target           model.CodeReviewTarget `json:"target"`
+		Preview          bool                   `json:"preview"`
+		Depth            string                 `json:"depth"`
+		ExpectedRevision string                 `json:"expectedRevision"`
+		ToolCallID       string                 `json:"toolCallId"`
 	}
 	if len(call.Arguments) > 0 {
-		if err := json.Unmarshal(call.Arguments, &arguments); err != nil {
+		decoder := json.NewDecoder(bytes.NewReader(call.Arguments))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&arguments); err != nil || !json.Valid(call.Arguments) {
 			return nil, fault.New(fault.Invalid, "invalid request_code_review arguments")
 		}
 	}
@@ -103,9 +115,18 @@ func (s *Service) codeReviewToolCall(ctx context.Context, cardID, turnID, messag
 	if callID == "" || len(callID) > 128 {
 		callID = call.ID
 	}
-	job, err := s.admitCodeReview(cardID, CodeReviewRequest{
-		Focus: arguments.Focus, Trigger: model.CodeReviewTriggerAgent, TurnID: turnID, MessageID: messageID, CallID: callID,
-	})
+	request := CodeReviewRequest{Focus: arguments.Focus, Trigger: model.CodeReviewTriggerAgent, TurnID: turnID, MessageID: messageID, CallID: callID, Target: arguments.Target, ExpectedRevision: arguments.ExpectedRevision, Depth: arguments.Depth}
+	if arguments.Preview || arguments.Target.Kind == "" {
+		preview, err := s.PreviewCodeReview(ctx, cardID, request)
+		if err != nil {
+			return nil, err
+		}
+		if arguments.Preview || preview.Scope.Reason != "" {
+			return json.Marshal(reviewer.ToolResult(preview))
+		}
+		request.ExpectedRevision = preview.Scope.Revision
+	}
+	job, err := s.admitCodeReview(cardID, request)
 	if err != nil {
 		return nil, err
 	}
@@ -119,6 +140,12 @@ func (s *Service) codeReviewToolCall(ctx context.Context, cardID, turnID, messag
 // admitCodeReview checks the request, resolves the reviewer, records the
 // review as running and registers it as the conversation's one running review.
 func (s *Service) admitCodeReview(cardRef string, request CodeReviewRequest) (*codeReviewJob, error) {
+	if err := reviewer.ValidateTarget(request.Target); err != nil {
+		return nil, err
+	}
+	if len(request.ExpectedRevision) > 128 {
+		return nil, fault.Invalidf("invalid review revision")
+	}
 	detail, err := s.Store.Kanban.CardDetail(cardRef)
 	if err != nil {
 		return nil, err
@@ -163,12 +190,10 @@ func (s *Service) admitCodeReview(cardRef string, request CodeReviewRequest) (*c
 		return nil, err
 	}
 	var previous *model.CodeReview
-	round := 1
 	reviews := conversations.CodeReviews(conversation)
 	for index := len(reviews) - 1; index >= 0; index-- {
-		if reviews[index].Status == model.CodeReviewCompleted {
+		if reviews[index].Status == model.CodeReviewCompleted && reviews[index].FilesChanged > 0 {
 			previous = &reviews[index]
-			round = reviews[index].Round + 1
 			break
 		}
 	}
@@ -179,11 +204,9 @@ func (s *Service) admitCodeReview(cardRef string, request CodeReviewRequest) (*c
 	review := model.CodeReview{
 		ID: newRuntimeID("rev_"), CardID: detail.Card.ID, Status: model.CodeReviewRunning, Trigger: request.Trigger,
 		Harness: adapter.ID, Model: configured.ID, Effort: effort, Depth: depth, StartedAt: home.Timestamp(),
-		Focus: strings.TrimSpace(request.Focus), ToolCallID: request.CallID, Round: round,
+		Focus: strings.TrimSpace(request.Focus), ToolCallID: request.CallID, Round: 1,
 	}
-	if previous != nil {
-		review.PreviousReviewID = previous.ID
-	}
+
 	run := &codeReviewRun{id: review.ID, done: make(chan struct{})}
 	s.mu.Lock()
 	if s.shuttingDown {
@@ -207,7 +230,7 @@ func (s *Service) admitCodeReview(cardRef string, request CodeReviewRequest) (*c
 	review.MessageID = reviewForMessage.MessageID
 	return &codeReviewJob{
 		review: review, detail: detail, settings: settings, adapter: adapter, model: configured,
-		previous: previous, turnID: request.TurnID, timeout: timeout, run: run,
+		previous: previous, request: request, turnID: request.TurnID, timeout: timeout, run: run,
 	}, nil
 }
 
@@ -219,6 +242,8 @@ func (s *Service) executeCodeReview(ctx context.Context, job *codeReviewJob) mod
 	review.FinishedAt = home.Timestamp()
 	review.DurationMS = time.Since(started).Milliseconds()
 	switch {
+	case err == nil && review.Scope != nil && review.Scope.Reason != "":
+		review.Status, review.Round = model.CodeReviewSkipped, 0
 	case err == nil:
 		review.Status = model.CodeReviewCompleted
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
@@ -242,40 +267,36 @@ func (s *Service) executeCodeReview(ctx context.Context, job *codeReviewJob) mod
 // reviewer harness. The returned review carries what is known even on error.
 func (s *Service) reviewChanges(ctx context.Context, job *codeReviewJob) (model.CodeReview, error) {
 	review := job.review
-	directory, base, err := s.codeReviewWorkspace(ctx, job.detail)
-	if err != nil {
-		return review, err
-	}
 	snapshotCtx, cancelSnapshot := context.WithTimeout(ctx, codeReviewSnapshotTimeout)
-	snapshot, err := reviewer.TakeSnapshot(snapshotCtx, directory, filepath.Join(s.Store.RuntimeDir(), "reviews", review.ID))
-	cancelSnapshot()
+	defer cancelSnapshot()
+	snapshot, err := s.selectCodeReview(snapshotCtx, job.detail, job.request, job.settings.IgnoreGlobs, codeReviewDiffBudget, review.ID)
 	if err != nil {
 		return review, err
 	}
 	defer snapshot.Close()
-	from := reviewer.MergeBase(ctx, snapshot.Dir, base, snapshot.Head)
-	change, err := reviewer.ReadChange(ctx, snapshot.Dir, from, snapshot.Tree, job.settings.IgnoreGlobs, codeReviewDiffBudget)
-	if err != nil {
-		return review, err
-	}
-	if from != reviewer.EmptyTree {
-		review.BaseSHA = from
-	}
-	review.SnapshotSHA = snapshot.Commit
-	review.FilesChanged, review.Additions, review.Deletions = len(change.Files), change.Additions, change.Deletions
-	if len(change.Files) == 0 {
-		review.Summary = "There are no changes to review."
-		review.Security = "No"
-		if job.previous != nil {
-			_, review.Resolved = reviewer.CompareRounds(job.previous.Findings, nil)
-		}
+	describeSelection(&review, snapshot)
+	if review.Scope.Reason != "" {
 		return review, nil
 	}
+	if err = snapshot.Checkout(snapshotCtx); err != nil {
+		return review, err
+	}
+	review.SnapshotSHA = snapshot.Commit
+	change := snapshot.Change
+	previous := job.previous
+	if previous != nil && snapshot.Comparable(snapshotCtx, previous.Scope) {
+		review.PreviousReviewID, review.Round = previous.ID, previous.Round+1
+		// Only previously reported files covered by this pass can be resolved.
+		previous.Findings = slices.DeleteFunc(slices.Clone(previous.Findings), func(f model.CodeReviewFinding) bool { return !change.HasFile(f.File) })
+	} else {
+		previous = nil
+	}
+	cancelSnapshot()
 	options := reviewer.Options{
 		Depth: review.Depth, MaxFindings: job.settings.MaxFindings, MinConfidence: job.settings.MinConfidence,
 		Instructions: job.settings.Instructions, Focus: review.Focus,
 	}
-	reply, usage, err := s.runReviewer(ctx, job, snapshot.Dir, reviewer.Instructions(options), reviewer.Prompt(change, options, job.previous))
+	reply, usage, err := s.runReviewer(ctx, job, snapshot.Dir, reviewer.Instructions(options), reviewer.Prompt(change, options, previous))
 	review.InputTokens, review.OutputTokens = usage.input, usage.output
 	if err != nil {
 		return review, err
@@ -285,39 +306,77 @@ func (s *Service) reviewChanges(ctx context.Context, job *codeReviewJob) (model.
 		return review, err
 	}
 	review.Summary, review.Security, review.Findings = answer.Summary, answer.Security, answer.Findings
-	if job.previous != nil {
-		review.Findings, review.Resolved = reviewer.CompareRounds(job.previous.Findings, review.Findings)
+	if previous != nil {
+		review.Findings, review.Resolved = reviewer.CompareRounds(previous.Findings, review.Findings)
 	}
 	return review, nil
 }
 
-// codeReviewWorkspace is the directory a review reads and the base its
-// change is measured from: a worktree's base commit (or branch), or nothing
-// for a project checkout, whose change is its uncommitted work.
-func (s *Service) codeReviewWorkspace(ctx context.Context, detail model.CardDetail) (string, string, error) {
-	value, err := s.Store.Workspaces.Get(detail.Card.ID)
-	if err != nil || value.Path == "" || value.State == model.WorkspaceStateProvisioning {
-		if s.Workspaces == nil {
-			return "", "", fault.New(fault.FailedPrecondition, "this conversation has no workspace yet")
-		}
-		value, err = s.Workspaces.Ensure(ctx, detail.Card.ID)
-		if err != nil {
-			return "", "", err
-		}
-	}
-	if value.Mode == model.WorkspaceModeWorktree {
-		for _, base := range []string{value.CurrentBaseSHA, value.BaseSHA, value.BaseBranch} {
-			if base != "" {
-				return value.Path, base, nil
-			}
-		}
-		return value.Path, "", nil
-	}
-	project, err := s.Store.Kanban.ProjectForCheckout(detail.Project.ID, detail.Card.CheckoutID)
+// PreviewCodeReview never admits a review, invokes a provider, or consumes a round.
+func (s *Service) PreviewCodeReview(ctx context.Context, cardRef string, request CodeReviewRequest) (model.CodeReview, error) {
+	detail, err := s.Store.Kanban.CardDetail(cardRef)
 	if err != nil {
-		return "", "", err
+		return model.CodeReview{}, err
 	}
-	return project.Path, "", nil
+	if err = s.Store.Kanban.RequireLocalCard(detail.Card); err != nil {
+		return model.CodeReview{}, err
+	}
+	entry, err := s.Store.KV.ReviewerSettings()
+	if err != nil {
+		return model.CodeReview{}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, codeReviewSnapshotTimeout)
+	defer cancel()
+	selection, err := s.selectCodeReview(ctx, detail, request, entry.Record.IgnoreGlobs, 0, newRuntimeID("preview_"))
+	if err != nil {
+		return model.CodeReview{}, err
+	}
+	defer selection.Close()
+	review := model.CodeReview{CardID: detail.Card.ID, Status: model.CodeReviewPreview}
+	describeSelection(&review, selection)
+	return review, nil
+}
+
+func (s *Service) selectCodeReview(ctx context.Context, detail model.CardDetail, request CodeReviewRequest, ignore []string, budget int, id string) (reviewer.Selection, error) {
+	if s.Workspaces == nil || detail.Project.ID == "" || detail.Card.Archived {
+		return reviewer.Selection{}, fault.FailedPreconditionf("choose an active conversation with a workspace")
+	}
+	target, err := changeset.New(s.Workspaces).Resolve(ctx, detail.Card.ID, "")
+	if err != nil {
+		return reviewer.Selection{}, err
+	}
+	root := filepath.Join(s.Store.RuntimeDir(), "reviews", id)
+	selection, err := reviewer.Select(ctx, target.Workspace, root, s.Store.Root, request.Target, ignore, budget)
+	if err != nil {
+		if _, ok := fault.KindOf(err); ok {
+			return reviewer.Selection{}, err
+		}
+		return reviewer.Selection{}, fault.Wrap(fault.FailedPrecondition, err)
+	}
+	if request.ExpectedRevision != "" && request.ExpectedRevision != selection.Scope.Revision {
+		selection.Close()
+		return reviewer.Selection{}, fault.FailedPreconditionf("the review selection changed; preview again")
+	}
+	return selection, nil
+}
+
+func describeSelection(review *model.CodeReview, selection reviewer.Selection) {
+	change := selection.Change
+	review.Scope = selection.Scope
+	if change.Base != reviewer.EmptyTree {
+		review.BaseSHA = change.Base
+	}
+	review.FilesChanged, review.Additions, review.Deletions = len(change.Files), change.Additions, change.Deletions
+	switch selection.Scope.Reason {
+	case "needs_target":
+		review.Summary = "Shared checkout. Choose working with paths for local edits, commit for a single change, or branch with base and head for a PR."
+	case "clean":
+		review.Summary = "No changes in this comparison. For committed work choose a commit or branch, or select the linked worktree containing your edits."
+	case "all_ignored":
+		review.Summary = "Every matching change is excluded by review ignore rules."
+	case "no_matching_paths":
+		review.Summary = "No changed paths matched. Check the Git root, paths and comparison."
+	}
 }
 
 type reviewUsage struct{ input, output int64 }

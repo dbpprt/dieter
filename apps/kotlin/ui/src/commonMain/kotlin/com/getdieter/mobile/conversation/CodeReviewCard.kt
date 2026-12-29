@@ -65,6 +65,13 @@ internal fun CodeReviewCard(
                     )
             }
         }
+        if (review.scope_label.isNotEmpty())
+            Text(
+                review.scope_label,
+                Modifier.padding(top = 8.dp),
+                style = type.footnote,
+                color = palette.secondaryLabel,
+            )
         val counts = listOf(review.counts_label, review.change_label).filter { it.isNotEmpty() }
         if (counts.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
@@ -113,7 +120,12 @@ internal fun CodeReviewCard(
             Spacer(Modifier.height(8.dp))
             review.findings.forEach { finding ->
                 Hairline()
-                FindingRow(review.review_id, finding, openUrl, onLocation)
+                FindingRow(
+                    review.review_id,
+                    finding,
+                    openUrl,
+                    if (review.historical) null else onLocation,
+                )
             }
         }
         if (review.resolved.isNotEmpty()) {

@@ -120,9 +120,92 @@ public nonisolated struct Dieter_V1_StartCodeReviewRequest: Sendable {
   /// Optional depth override ("quick" or "thorough").
   public var depth: String = String()
 
+  public var target: Dieter_V1_CodeReviewTarget {
+    get {_target ?? Dieter_V1_CodeReviewTarget()}
+    set {_target = newValue}
+  }
+  /// Returns true if `target` has been explicitly set.
+  public var hasTarget: Bool {self._target != nil}
+  /// Clears the value of `target`. Subsequent reads from it will return its default value.
+  public mutating func clearTarget() {self._target = nil}
+
+  /// Refuse to review anything other than the previewed selection.
+  public var expectedRevision: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _target: Dieter_V1_CodeReviewTarget? = nil
+}
+
+/// Ref names are local to the owner. Paths are literal and relative to the Git root.
+public nonisolated struct Dieter_V1_CodeReviewTarget: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// workspace (the card default), working, commit, or branch.
+  public var kind: String = String()
+
+  public var base: String = String()
+
+  public var head: String = String()
+
+  /// Linked Git worktree under the assigned root, for working only.
+  public var worktree: String = String()
+
+  public var paths: [String] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Dieter_V1_CodeReviewScope: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var target: Dieter_V1_CodeReviewTarget {
+    get {_target ?? Dieter_V1_CodeReviewTarget()}
+    set {_target = newValue}
+  }
+  /// Returns true if `target` has been explicitly set.
+  public var hasTarget: Bool {self._target != nil}
+  /// Clears the value of `target`. Subsequent reads from it will return its default value.
+  public mutating func clearTarget() {self._target = nil}
+
+  public var headSha: String = String()
+
+  public var branch: String = String()
+
+  public var revision: String = String()
+
+  public var label: String = String()
+
+  /// needs_target, clean, all_ignored or no_matching_paths. Empty when ready.
+  public var reason: String = String()
+
+  public var available: Int32 = 0
+
+  public var ignored: Int32 = 0
+
+  /// Bounded sample. Compare with files_changed to detect truncation.
+  public var files: [String] = []
+
+  public var unmatched: [String] = []
+
+  public var worktrees: [String] = []
+
+  /// Only live working changes can open in the current Changes pane.
+  public var live: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _target: Dieter_V1_CodeReviewTarget? = nil
 }
 
 public nonisolated struct Dieter_V1_GetCodeReviewRequest: Sendable {
@@ -178,7 +261,7 @@ public nonisolated struct Dieter_V1_CodeReview: @unchecked Sendable {
     set {_uniqueStorage()._cardID = newValue}
   }
 
-  /// "running", "completed", "failed" or "cancelled".
+  /// "preview", "running", "completed", "skipped", "failed" or "cancelled".
   public var status: String {
     get {_storage._status}
     set {_uniqueStorage()._status = newValue}
@@ -317,6 +400,15 @@ public nonisolated struct Dieter_V1_CodeReview: @unchecked Sendable {
     get {_storage._messageID}
     set {_uniqueStorage()._messageID = newValue}
   }
+
+  public var scope: Dieter_V1_CodeReviewScope {
+    get {_storage._scope ?? Dieter_V1_CodeReviewScope()}
+    set {_uniqueStorage()._scope = newValue}
+  }
+  /// Returns true if `scope` has been explicitly set.
+  public var hasScope: Bool {_storage._scope != nil}
+  /// Clears the value of `scope`. Subsequent reads from it will return its default value.
+  public mutating func clearScope() {_uniqueStorage()._scope = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -531,7 +623,7 @@ nonisolated extension Dieter_V1_SetCardCodeReviewRequest: SwiftProtobuf.Message,
 
 nonisolated extension Dieter_V1_StartCodeReviewRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".StartCodeReviewRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}card_id\0\u{1}focus\0\u{1}depth\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}card_id\0\u{1}focus\0\u{1}depth\0\u{1}target\0\u{3}expected_revision\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -542,12 +634,18 @@ nonisolated extension Dieter_V1_StartCodeReviewRequest: SwiftProtobuf.Message, S
       case 1: try { try decoder.decodeSingularStringField(value: &self.cardID) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.focus) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.depth) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._target) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.expectedRevision) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.cardID.isEmpty {
       try visitor.visitSingularStringField(value: self.cardID, fieldNumber: 1)
     }
@@ -557,6 +655,12 @@ nonisolated extension Dieter_V1_StartCodeReviewRequest: SwiftProtobuf.Message, S
     if !self.depth.isEmpty {
       try visitor.visitSingularStringField(value: self.depth, fieldNumber: 3)
     }
+    try { if let v = self._target {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    if !self.expectedRevision.isEmpty {
+      try visitor.visitSingularStringField(value: self.expectedRevision, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -564,6 +668,147 @@ nonisolated extension Dieter_V1_StartCodeReviewRequest: SwiftProtobuf.Message, S
     if lhs.cardID != rhs.cardID {return false}
     if lhs.focus != rhs.focus {return false}
     if lhs.depth != rhs.depth {return false}
+    if lhs._target != rhs._target {return false}
+    if lhs.expectedRevision != rhs.expectedRevision {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Dieter_V1_CodeReviewTarget: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CodeReviewTarget"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}kind\0\u{1}base\0\u{1}head\0\u{1}worktree\0\u{1}paths\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.kind) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.base) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.head) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.worktree) }()
+      case 5: try { try decoder.decodeRepeatedStringField(value: &self.paths) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.kind.isEmpty {
+      try visitor.visitSingularStringField(value: self.kind, fieldNumber: 1)
+    }
+    if !self.base.isEmpty {
+      try visitor.visitSingularStringField(value: self.base, fieldNumber: 2)
+    }
+    if !self.head.isEmpty {
+      try visitor.visitSingularStringField(value: self.head, fieldNumber: 3)
+    }
+    if !self.worktree.isEmpty {
+      try visitor.visitSingularStringField(value: self.worktree, fieldNumber: 4)
+    }
+    if !self.paths.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.paths, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Dieter_V1_CodeReviewTarget, rhs: Dieter_V1_CodeReviewTarget) -> Bool {
+    if lhs.kind != rhs.kind {return false}
+    if lhs.base != rhs.base {return false}
+    if lhs.head != rhs.head {return false}
+    if lhs.worktree != rhs.worktree {return false}
+    if lhs.paths != rhs.paths {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Dieter_V1_CodeReviewScope: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CodeReviewScope"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}target\0\u{3}head_sha\0\u{1}branch\0\u{1}revision\0\u{1}label\0\u{1}reason\0\u{1}available\0\u{1}ignored\0\u{1}files\0\u{1}unmatched\0\u{1}worktrees\0\u{1}live\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._target) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.headSha) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.branch) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.revision) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.label) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.reason) }()
+      case 7: try { try decoder.decodeSingularInt32Field(value: &self.available) }()
+      case 8: try { try decoder.decodeSingularInt32Field(value: &self.ignored) }()
+      case 9: try { try decoder.decodeRepeatedStringField(value: &self.files) }()
+      case 10: try { try decoder.decodeRepeatedStringField(value: &self.unmatched) }()
+      case 11: try { try decoder.decodeRepeatedStringField(value: &self.worktrees) }()
+      case 12: try { try decoder.decodeSingularBoolField(value: &self.live) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._target {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    if !self.headSha.isEmpty {
+      try visitor.visitSingularStringField(value: self.headSha, fieldNumber: 2)
+    }
+    if !self.branch.isEmpty {
+      try visitor.visitSingularStringField(value: self.branch, fieldNumber: 3)
+    }
+    if !self.revision.isEmpty {
+      try visitor.visitSingularStringField(value: self.revision, fieldNumber: 4)
+    }
+    if !self.label.isEmpty {
+      try visitor.visitSingularStringField(value: self.label, fieldNumber: 5)
+    }
+    if !self.reason.isEmpty {
+      try visitor.visitSingularStringField(value: self.reason, fieldNumber: 6)
+    }
+    if self.available != 0 {
+      try visitor.visitSingularInt32Field(value: self.available, fieldNumber: 7)
+    }
+    if self.ignored != 0 {
+      try visitor.visitSingularInt32Field(value: self.ignored, fieldNumber: 8)
+    }
+    if !self.files.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.files, fieldNumber: 9)
+    }
+    if !self.unmatched.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.unmatched, fieldNumber: 10)
+    }
+    if !self.worktrees.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.worktrees, fieldNumber: 11)
+    }
+    if self.live != false {
+      try visitor.visitSingularBoolField(value: self.live, fieldNumber: 12)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Dieter_V1_CodeReviewScope, rhs: Dieter_V1_CodeReviewScope) -> Bool {
+    if lhs._target != rhs._target {return false}
+    if lhs.headSha != rhs.headSha {return false}
+    if lhs.branch != rhs.branch {return false}
+    if lhs.revision != rhs.revision {return false}
+    if lhs.label != rhs.label {return false}
+    if lhs.reason != rhs.reason {return false}
+    if lhs.available != rhs.available {return false}
+    if lhs.ignored != rhs.ignored {return false}
+    if lhs.files != rhs.files {return false}
+    if lhs.unmatched != rhs.unmatched {return false}
+    if lhs.worktrees != rhs.worktrees {return false}
+    if lhs.live != rhs.live {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -666,7 +911,7 @@ nonisolated extension Dieter_V1_CodeReviewsResponse: SwiftProtobuf.Message, Swif
 
 nonisolated extension Dieter_V1_CodeReview: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CodeReview"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}card_id\0\u{1}status\0\u{1}trigger\0\u{1}harness\0\u{1}model\0\u{1}effort\0\u{1}depth\0\u{3}base_sha\0\u{3}snapshot_sha\0\u{3}started_at\0\u{3}finished_at\0\u{3}duration_ms\0\u{1}summary\0\u{1}security\0\u{1}findings\0\u{1}resolved\0\u{1}round\0\u{3}previous_review_id\0\u{1}error\0\u{3}input_tokens\0\u{3}output_tokens\0\u{3}files_changed\0\u{1}additions\0\u{1}deletions\0\u{1}focus\0\u{3}tool_call_id\0\u{3}message_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}card_id\0\u{1}status\0\u{1}trigger\0\u{1}harness\0\u{1}model\0\u{1}effort\0\u{1}depth\0\u{3}base_sha\0\u{3}snapshot_sha\0\u{3}started_at\0\u{3}finished_at\0\u{3}duration_ms\0\u{1}summary\0\u{1}security\0\u{1}findings\0\u{1}resolved\0\u{1}round\0\u{3}previous_review_id\0\u{1}error\0\u{3}input_tokens\0\u{3}output_tokens\0\u{3}files_changed\0\u{1}additions\0\u{1}deletions\0\u{1}focus\0\u{3}tool_call_id\0\u{3}message_id\0\u{1}scope\0")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -697,6 +942,7 @@ nonisolated extension Dieter_V1_CodeReview: SwiftProtobuf.Message, SwiftProtobuf
     var _focus: String = String()
     var _toolCallID: String = String()
     var _messageID: String = String()
+    var _scope: Dieter_V1_CodeReviewScope? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -735,6 +981,7 @@ nonisolated extension Dieter_V1_CodeReview: SwiftProtobuf.Message, SwiftProtobuf
       _focus = source._focus
       _toolCallID = source._toolCallID
       _messageID = source._messageID
+      _scope = source._scope
     }
   }
 
@@ -781,6 +1028,7 @@ nonisolated extension Dieter_V1_CodeReview: SwiftProtobuf.Message, SwiftProtobuf
         case 26: try { try decoder.decodeSingularStringField(value: &_storage._focus) }()
         case 27: try { try decoder.decodeSingularStringField(value: &_storage._toolCallID) }()
         case 28: try { try decoder.decodeSingularStringField(value: &_storage._messageID) }()
+        case 29: try { try decoder.decodeSingularMessageField(value: &_storage._scope) }()
         default: break
         }
       }
@@ -789,6 +1037,10 @@ nonisolated extension Dieter_V1_CodeReview: SwiftProtobuf.Message, SwiftProtobuf
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
     try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
       if !_storage._id.isEmpty {
         try visitor.visitSingularStringField(value: _storage._id, fieldNumber: 1)
       }
@@ -873,6 +1125,9 @@ nonisolated extension Dieter_V1_CodeReview: SwiftProtobuf.Message, SwiftProtobuf
       if !_storage._messageID.isEmpty {
         try visitor.visitSingularStringField(value: _storage._messageID, fieldNumber: 28)
       }
+      try { if let v = _storage._scope {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 29)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -910,6 +1165,7 @@ nonisolated extension Dieter_V1_CodeReview: SwiftProtobuf.Message, SwiftProtobuf
         if _storage._focus != rhs_storage._focus {return false}
         if _storage._toolCallID != rhs_storage._toolCallID {return false}
         if _storage._messageID != rhs_storage._messageID {return false}
+        if _storage._scope != rhs_storage._scope {return false}
         return true
       }
       if !storagesAreEqual {return false}

@@ -40,6 +40,8 @@ internal fun ReviewScreen(store: MobileStore) {
         CheckoutReview(store, view)
         return
     }
+    var showTarget by remember(view.card_id) { mutableStateOf(false) }
+    if (showTarget) ReviewTargetSheet(store, view) { showTarget = false }
     val changeset = view.changeset
     val operations = view.availability?.allowed.orEmpty()
     val chrome =
@@ -62,7 +64,7 @@ internal fun ReviewScreen(store: MobileStore) {
                         Glyph.MORE_HORIZONTAL,
                         menu =
                             listOfNotNull(
-                                codeReviewSection(store, conversation),
+                                codeReviewSection(conversation) { showTarget = true },
                                 if (
                                     operations.isNotEmpty() ||
                                         view.availability?.allows_merge_flow == true
@@ -401,7 +403,7 @@ internal fun ReviewScreen(store: MobileStore) {
  * "Review changes": the code reviewer reviews the open conversation's changes now; one review at a
  * time. Null until the conversation is known.
  */
-private fun codeReviewSection(store: MobileStore, conversation: ConversationSlice): MenuSection? {
+private fun codeReviewSection(conversation: ConversationSlice, onReview: () -> Unit): MenuSection? {
     val reviewer = conversation.state?.code_review ?: return null
     return MenuSection(
         listOf(
@@ -411,7 +413,7 @@ private fun codeReviewSection(store: MobileStore, conversation: ConversationSlic
                 Glyph.EYE,
                 enabled = reviewer.can_start,
             ) {
-                store.conversation.reviewChanges()
+                onReview()
             }
         )
     )
@@ -424,6 +426,8 @@ private fun codeReviewSection(store: MobileStore, conversation: ConversationSlic
 @Composable
 private fun CheckoutReview(store: MobileStore, review: ReviewSlice) {
     val view = review.checkout ?: ProjectChangesSlice()
+    var showTarget by remember(review.card_id) { mutableStateOf(false) }
+    if (showTarget) ReviewTargetSheet(store, review) { showTarget = false }
     val conversation by store.conversation.slice.collectAsState()
     var operation by remember { mutableStateOf<String?>(null) }
     fun send(value: ProjectChangesCommand) =
@@ -453,7 +457,7 @@ private fun CheckoutReview(store: MobileStore, review: ReviewSlice) {
                         "Git actions",
                         Glyph.MORE_HORIZONTAL,
                         menu =
-                            listOfNotNull(codeReviewSection(store, conversation)) +
+                            listOfNotNull(codeReviewSection(conversation) { showTarget = true }) +
                                 checkoutMenu(view, ::send) { operation = it },
                     )
                 ),

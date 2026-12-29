@@ -3,6 +3,9 @@
 package com.getdieter.mobile.conversation
 
 import androidx.compose.ui.test.*
+import com.getdieter.api.v1.CodeReview
+import com.getdieter.api.v1.CodeReviewScope
+import com.getdieter.api.v1.CodeReviewTarget
 import com.getdieter.api.v1.Harness
 import com.getdieter.api.v1.HarnessCatalog
 import com.getdieter.api.v1.HarnessModel
@@ -135,6 +138,21 @@ class CodeReviewUiTest {
     private fun core() = FakeMobileCore { command ->
         val reviewer = command.code_review
         when {
+            reviewer?.start?.preview == true ->
+                Result(
+                    code_review =
+                        CodeReview(
+                            status = "preview",
+                            files_changed = 1,
+                            scope =
+                                CodeReviewScope(
+                                    revision = "selection-1",
+                                    label = "1 of 3 files",
+                                    files = listOf("src/parser.kt"),
+                                ),
+                        )
+                )
+            reviewer?.start != null -> Result(code_review = CodeReview(status = "running"))
             reviewer?.settings != null -> Result(reviewer_settings = defaults)
             reviewer?.update_settings != null ->
                 Result(
@@ -225,14 +243,34 @@ class CodeReviewUiTest {
     fun changesStartAReviewUnlessOneRuns() = render { store, core ->
         open(store, core)
         store.push(MobileRoute.Pane("ship", CardPane.CHANGES))
+        core.publish(
+            Slice.SLICE_REVIEW,
+            MobileStore.REVIEW_SCOPE,
+            Update(review = ReviewSlice(card_id = "ship", selected_path = "src/parser.kt")),
+        )
         waitForIdle()
         onNodeWithTag("chrome-review-menu").performClick()
         waitForIdle()
         onNodeWithTag("menu-review-changes").performClick()
         waitForIdle()
+        assertTrue(core.sentOf { it.code_review?.start }.isEmpty())
+        onNodeWithText("Use selected file").performClick()
+        waitForIdle()
+        onNodeWithTag("review-submit").performClick()
+        waitForIdle()
+        val preview =
+            CodeReviewStart(
+                card_id = "ship",
+                preview = true,
+                target = CodeReviewTarget(kind = "workspace", paths = listOf("src/parser.kt")),
+            )
+        assertEquals(listOf(preview), core.sentOf { it.code_review?.start })
+        onNodeWithText("1 of 3 files").assertIsDisplayed()
+        onNodeWithText("Start review").performClick()
+        waitForIdle()
         assertEquals(
-            listOf("ship"),
-            core.sentOf { it.code_review?.start }.map { it.card_id },
+            listOf(preview, preview.copy(preview = false, expected_revision = "selection-1")),
+            core.sentOf { it.code_review?.start },
         )
         // While a review runs, another waits.
         core.publish(

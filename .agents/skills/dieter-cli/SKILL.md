@@ -1345,12 +1345,24 @@ mail as from transcripts.
 
 ### Code review
 
-The code reviewer is a separate, Dieter-managed harness that reviews a
-conversation's changes: everything that differs from the workspace's base
-(a worktree's base branch; a project checkout's HEAD), committed or not,
-untracked files included. One account-wide setting picks the harness, model,
-depth and limits; each review runs on the conversation's own machine on a
-disposable snapshot worktree, so it never touches the workspace.
+The reviewer runs on the conversation's machine in a disposable snapshot.
+Choose a target based on where the changes actually are. A managed worktree
+defaults to its branch plus local edits. A shared checkout with no target
+returns a preview and asks you to choose. Focus guides the review within the
+selected files. Preserve the target when falling back from the tool to the CLI.
+
+- For one commit use `target: {kind:"commit",head:"SHA"}` or `--commit SHA`.
+- For a PR use `{kind:"branch",base:"origin/parent",head:"feature"}` or
+  `--base origin/parent --head feature`. Supply the PR's actual base.
+- For local edits use `{kind:"working",paths:["src","tests"]}` or
+  `--working --path src --path tests`. Add `worktree` / `--worktree tmp/my-pr`
+  for a linked worktree under the assigned root. Add `base` / `--base origin/main`
+  to include branch commits. Without paths, working includes all local edits.
+- Refs must already exist on the owner. Paths are literal repository-relative
+  files or directories for any target. Use `preview:true` / `--preview` to
+  check the comparison without spending a round. Repeat it with the returned
+  `expectedRevision` / `--expected-revision REV` to pin the selection. If no
+  reviewer ran, adjust the target before claiming a review.
 
 ```sh
 dieter reviewer show [--format text|json]
@@ -1359,7 +1371,7 @@ dieter reviewer update [--harness H] [--model M] [--effort E] [--account ID|LABE
   [--instructions TEXT | --instructions-file FILE] [--ignore GLOB]... [--clear-ignore]
 dieter card create ... --code-review          # the agent gets request_code_review
 dieter card reviewer <card-id> on|off         # switch later; effective next turn
-dieter card review [--wait] [--focus TEXT] [--depth quick|thorough] [--format text|json] <card-id>
+dieter card review [TARGET] [--path PATH]... [--preview | --wait] [--expected-revision REV] [--focus TEXT] [--depth quick|thorough] [--format text|json] <card-id>
 dieter card reviews [--id REVIEW] [--format text|json] <card-id>
 ```
 

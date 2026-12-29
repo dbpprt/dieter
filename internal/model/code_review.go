@@ -7,6 +7,8 @@ const CodeReviewPartType = "data-code-review"
 
 // Code review statuses, triggers and depths.
 const (
+	CodeReviewPreview   = "preview"
+	CodeReviewSkipped   = "skipped"
 	CodeReviewRunning   = "running"
 	CodeReviewCompleted = "completed"
 	CodeReviewFailed    = "failed"
@@ -30,8 +32,36 @@ const (
 	FindingStatusResolved = "resolved"
 )
 
+// CodeReviewTarget names one comparison within the conversation's Git repository.
+type CodeReviewTarget struct {
+	Kind     string   `json:"kind"`
+	Base     string   `json:"base,omitempty"`
+	Head     string   `json:"head,omitempty"`
+	Worktree string   `json:"worktree,omitempty"`
+	Paths    []string `json:"paths,omitempty"`
+}
+
+// CodeReviewScope records what the owner resolved, including a bounded path sample.
+// Series groups comparable rounds. Revision pins the actual content for a preview.
+type CodeReviewScope struct {
+	Target    CodeReviewTarget `json:"target"`
+	HeadSHA   string           `json:"headSha,omitempty"`
+	Branch    string           `json:"branch,omitempty"`
+	Revision  string           `json:"revision"`
+	Series    string           `json:"series"`
+	Label     string           `json:"label"`
+	Reason    string           `json:"reason,omitempty"`
+	Available int              `json:"available,omitempty"`
+	Ignored   int              `json:"ignored,omitempty"`
+	Files     []string         `json:"files,omitempty"`
+	Unmatched []string         `json:"unmatched,omitempty"`
+	Worktrees []string         `json:"worktrees,omitempty"`
+	Live      bool             `json:"live,omitempty"`
+}
+
 // CodeReview is one review of a conversation's changes (dieter.v1.CodeReview).
 type CodeReview struct {
+	Scope            *CodeReviewScope    `json:"scope,omitempty"`
 	ID               string              `json:"id"`
 	CardID           string              `json:"cardId"`
 	Status           string              `json:"status"`

@@ -302,9 +302,14 @@ final class ConversationModel {
 
     /// Asks the code reviewer to review the shown conversation's changes now;
     /// the review shows in its transcript.
-    func startCodeReview() async throws {
-        guard let core, let cardID = observedCardID else { return }
-        try await core.dispatch { $0.codeReview.start = .with { $0.cardID = cardID } }
+    @discardableResult
+    func startCodeReview(_ request: ClientCodeReviewStart = .init()) async throws -> ClientResult? {
+        guard let core, let cardID = observedCardID, request.cardID.isEmpty || request.cardID == cardID else {
+            return nil
+        }
+        var start = request
+        start.cardID = cardID
+        return try await core.dispatch { $0.codeReview.start = start }
     }
 
     /// Switches the shown conversation's agent memory; the agent recalls and

@@ -68,7 +68,7 @@ test("the bridge times out and can be disposed", async () => {
   assert.equal(input.listenerCount("line"), 0);
 });
 
-test("the tool forwards its focus and the SDK tool call ID, nothing else", async () => {
+test("the tool forwards the target, focus, preview and SDK tool call ID", async () => {
   const calls = [];
   const tools = createCodeReviewTool(
     {},
@@ -87,8 +87,18 @@ test("the tool forwards its focus and the SDK tool call ID, nothing else", async
     await reviewTool.execute({ focus: "errors" }, { toolCallId: "call_1" }),
     "review text",
   );
+  const selection = {
+    target: { kind: "branch", base: "origin/main", head: "feature", paths: ["src"] },
+    preview: true,
+  };
+  assert.deepEqual(reviewTool.inputSchema.parse(selection), selection);
+  await reviewTool.execute(selection, {});
+  assert.equal(
+    reviewTool.inputSchema.safeParse({ target: { kind: "working", cardId: "other" } }).success,
+    false,
+  );
   await reviewTool.execute({}, {});
-  assert.deepEqual(calls, [{ focus: "errors", toolCallId: "call_1" }, {}]);
+  assert.deepEqual(calls, [{ focus: "errors", toolCallId: "call_1" }, selection, {}]);
 });
 
 test("instructions name the tool, the CLI fallback and the round limit", () => {
@@ -158,7 +168,9 @@ test("the mock harness answers reviewer turns and calls the tool for mock-code-r
     bridge: { call: async (args) => (calls.push(args), "Code review rev_1: no findings") },
   });
   assert.equal(agent, true);
-  assert.deepEqual(calls, [{ toolCallId: "tool-review" }]);
+  assert.deepEqual(calls, [
+    { target: { kind: "working", paths: ["mock-review.txt"] }, toolCallId: "tool-review" },
+  ]);
   const chunks = sent.map((frame) => frame.chunk);
   assert.equal(
     chunks.find((chunk) => chunk.type === "tool-input-available").toolName,
