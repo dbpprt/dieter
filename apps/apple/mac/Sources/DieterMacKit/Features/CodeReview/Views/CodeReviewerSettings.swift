@@ -96,7 +96,7 @@ struct CodeReviewerSettingsForm: View {
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .accessibilityIdentifier("code-reviewer-on-by-default")
-                .e2eTarget("code-reviewer-on-by-default")
+                .e2eTarget("code-reviewer-on-by-default", text: draft.onByDefault ? "On" : "Off")
             }
         }
         SettingsPanel(title: "Depth") {

@@ -323,9 +323,10 @@
                 let deadline = Date().addingTimeInterval(timeout)
                 while selector.resolve(in: window) == nil {
                     guard Date() < deadline else { throw Failure("No visible after scrolling: \(selector)") }
-                    // Sheets are key while open; small steps keep the target
-                    // from scrolling past the visible area.
-                    try wheel(up ? 240 : -240, in: NSApp.keyWindow ?? window)
+                    // A sheet blocks its parent even before it becomes key.
+                    // Send small steps to the sheet while it is attached.
+                    let host = window.attachedSheet ?? NSApp.keyWindow ?? window
+                    try wheel(up ? 240 : -240, in: host)
                     try await Task.sleep(nanoseconds: 300_000_000)
                 }
                 // centerElement: what follows the element shows too.

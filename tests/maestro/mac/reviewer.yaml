@@ -70,21 +70,44 @@ tags: [smoke]
     timeout: 30000
 - assertVisible:
     id: code-reviewer-on-by-default
+    text: "Off"
 - takeScreenshot: mac-code-reviewer-settings
 - tapOn:
     id: code-reviewer-on-by-default
+- assertVisible:
+    id: code-reviewer-on-by-default
+    text: "On"
 - tapOn:
     id: code-reviewer-depth-thorough
+- scrollUntilVisible:
+    element:
+      id: code-reviewer-save
+    centerElement: true
 - tapOn:
     id: code-reviewer-save
 - extendedWaitUntil:
     visible:
       id: code-reviewer-saved
     timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: code-reviewer-on-by-default
+    direction: UP
+    centerElement: true
+- assertVisible:
+    id: code-reviewer-on-by-default
+    text: "On"
 - tapOn:
     id: code-reviewer-on-by-default
+- assertVisible:
+    id: code-reviewer-on-by-default
+    text: "Off"
 - tapOn:
     id: code-reviewer-depth-quick
+- scrollUntilVisible:
+    element:
+      id: code-reviewer-save
+    centerElement: true
 - assertNotVisible:
     id: code-reviewer-saved
 - tapOn:
