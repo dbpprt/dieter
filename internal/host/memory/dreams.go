@@ -362,6 +362,8 @@ func (s *Service) StartDream(ctx context.Context, projectID string) (Dream, erro
 		Project: project.ID, Title: "Memory dream · " + s.now().Format("2006-01-02"),
 		Provider: settings.Harness, Model: settings.Model, Effort: settings.Effort, AccountID: settings.AccountID,
 		WorkspaceMode: model.WorkspaceModeWorktree, Memory: &enabled, MemoryRole: engine.MemoryRoleDreamer,
+		// A dream changes memories, not code.
+		CodeReview: new(false),
 	}
 	// A dream is a card labelled Memory on the project's first board, whose
 	// label carries the procedure; a project without boards gets a chat

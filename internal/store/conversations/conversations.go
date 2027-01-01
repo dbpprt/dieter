@@ -66,11 +66,7 @@ func (s *Store) InitializeFork(targetRef string, messages []model.UIMessage) (mo
 
 // ForkChat creates a provider-neutral transcript fork. The target gets its
 // own card ID, workspace, runtime lease, and harness lifecycle.
-func (s *Store) ForkChat(sourceRef, messageID, title string) (model.Card, error) {
-	source, err := s.kanban.CardDetail(sourceRef)
-	if err != nil {
-		return model.Card{}, err
-	}
+func (s *Store) ForkChat(source model.CardDetail, messageID, title string, codeReview bool) (model.Card, error) {
 	conversation, err := s.Get(source.Card.ID)
 	if err != nil {
 		return model.Card{}, err
@@ -104,7 +100,7 @@ func (s *Store) ForkChat(sourceRef, messageID, title string) (model.Card, error)
 		WorkspaceMode:   source.Card.WorkspaceMode, WorkspaceBaseRemote: source.Card.WorkspaceBaseRemote,
 		RemotePublishMode: source.Card.RemotePublishMode,
 		// A fork keeps the agent memory switch, never a dream's role.
-		Memory: source.Card.Memory,
+		Memory: source.Card.Memory, CodeReview: codeReview,
 	})
 	if err != nil {
 		return model.Card{}, err

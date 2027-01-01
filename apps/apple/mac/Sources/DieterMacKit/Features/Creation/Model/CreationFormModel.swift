@@ -114,6 +114,14 @@ package final class CreationFormModel {
         set { intent.memory = newValue }
     }
 
+    /// Whether the conversation gets the code reviewer: the chosen value, else
+    /// the reviewer setting's default the core previews. Never remembered
+    /// between forms.
+    package var codeReview: Bool {
+        get { intent.hasCodeReview ? intent.codeReview : preview.intent.codeReview }
+        set { intent.codeReview = newValue }
+    }
+
     /// Creates the conversation from the choices and attachments through
     /// `submit` (the intent, whether it is a chat, and the submission ID);
     /// a success starts a new submission.

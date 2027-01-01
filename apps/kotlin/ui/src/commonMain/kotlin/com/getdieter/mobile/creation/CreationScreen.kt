@@ -425,7 +425,7 @@ internal fun CreationScreen(store: MobileStore, chat: Boolean) {
                                 "The agent can ask a separate reviewer model to check its changes",
                             trailing = {
                                 DSwitch(
-                                    intent.code_review,
+                                    store.creation.codeReview(intent, preview),
                                     { store.creation.update(intent.copy(code_review = it)) },
                                     Modifier.testTag("code-review"),
                                 )

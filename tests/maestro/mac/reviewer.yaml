@@ -68,7 +68,11 @@ tags: [smoke]
     visible:
       id: code-reviewer-depth-thorough
     timeout: 30000
+- assertVisible:
+    id: code-reviewer-on-by-default
 - takeScreenshot: mac-code-reviewer-settings
+- tapOn:
+    id: code-reviewer-on-by-default
 - tapOn:
     id: code-reviewer-depth-thorough
 - tapOn:
@@ -77,6 +81,8 @@ tags: [smoke]
     visible:
       id: code-reviewer-saved
     timeout: 30000
+- tapOn:
+    id: code-reviewer-on-by-default
 - tapOn:
     id: code-reviewer-depth-quick
 - assertNotVisible:

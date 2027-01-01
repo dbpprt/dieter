@@ -17,6 +17,8 @@ struct CodeReviewerDraft: Equatable, Sendable {
     var instructions = ""
     var ignoreGlobs: [String] = []
     var maxRounds = 0
+    /// New conversations get the reviewer unless their form switches it off.
+    var onByDefault = false
     /// False while nobody saved the setting; the values are then the defaults.
     var configured = false
     /// The record revision the values were read at; a save is compare-and-set on it.

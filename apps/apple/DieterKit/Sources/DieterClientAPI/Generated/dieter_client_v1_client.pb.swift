@@ -4236,12 +4236,17 @@ public nonisolated struct ClientCreationIntent: @unchecked Sendable {
   }
 
   /// Give the conversation's agent turns the code reviewer (request_code_review).
+  /// The preview sets the reviewer setting's on_by_default; absent follows it.
   /// Switchable later (CodeReviewCommand.set_enabled); never remembered
   /// between forms.
   public var codeReview: Bool {
-    get {_storage._codeReview}
+    get {_storage._codeReview ?? false}
     set {_uniqueStorage()._codeReview = newValue}
   }
+  /// Returns true if `codeReview` has been explicitly set.
+  public var hasCodeReview: Bool {_storage._codeReview != nil}
+  /// Clears the value of `codeReview`. Subsequent reads from it will return its default value.
+  public mutating func clearCodeReview() {_uniqueStorage()._codeReview = nil}
 
   /// Agent memory for the conversation. The preview sets the project's
   /// default; absent while the project has memory off. Switchable later
@@ -23863,7 +23868,7 @@ nonisolated extension ClientCreationIntent: SwiftProtobuf.Message, SwiftProtobuf
     var _remotePublishMode: String = String()
     var _vaultAccess: Bool = false
     var _mailAccess: Bool = false
-    var _codeReview: Bool = false
+    var _codeReview: Bool? = nil
     var _memory: Bool? = nil
 
       // This property is used as the initial default value for new instances of the type.
@@ -23989,9 +23994,9 @@ nonisolated extension ClientCreationIntent: SwiftProtobuf.Message, SwiftProtobuf
       if _storage._mailAccess != false {
         try visitor.visitSingularBoolField(value: _storage._mailAccess, fieldNumber: 16)
       }
-      if _storage._codeReview != false {
-        try visitor.visitSingularBoolField(value: _storage._codeReview, fieldNumber: 17)
-      }
+      try { if let v = _storage._codeReview {
+        try visitor.visitSingularBoolField(value: v, fieldNumber: 17)
+      } }()
       try { if let v = _storage._memory {
         try visitor.visitSingularBoolField(value: v, fieldNumber: 18)
       } }()

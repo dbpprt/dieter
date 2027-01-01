@@ -446,9 +446,10 @@ type ScheduleDraft struct {
 	VaultAccess     bool                   `protobuf:"varint,41,opt,name=vault_access,json=vaultAccess,proto3" json:"vault_access,omitempty"`
 	MailAccess      bool                   `protobuf:"varint,42,opt,name=mail_access,json=mailAccess,proto3" json:"mail_access,omitempty"`
 	AccountId       string                 `protobuf:"bytes,43,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	CodeReview      bool                   `protobuf:"varint,44,opt,name=code_review,json=codeReview,proto3" json:"code_review,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Omit on creation to use the account's reviewer default.
+	CodeReview    *bool `protobuf:"varint,44,opt,name=code_review,json=codeReview,proto3,oneof" json:"code_review,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ScheduleDraft) Reset() {
@@ -636,8 +637,8 @@ func (x *ScheduleDraft) GetAccountId() string {
 }
 
 func (x *ScheduleDraft) GetCodeReview() bool {
-	if x != nil {
-		return x.CodeReview
+	if x != nil && x.CodeReview != nil {
+		return *x.CodeReview
 	}
 	return false
 }
@@ -1219,7 +1220,7 @@ const file_dieter_v1_schedules_proto_rawDesc = "" +
 	"codeReview\x1aB\n" +
 	"\x14ProviderOptionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x12\x10\x13\"\xd9\x06\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x12\x10\x13\"\xee\x06\n" +
 	"\rScheduleDraft\x12\x1f\n" +
 	"\vcheckout_id\x18( \x01(\tR\n" +
 	"checkoutId\x12\x1d\n" +
@@ -1247,12 +1248,13 @@ const file_dieter_v1_schedules_proto_rawDesc = "" +
 	"\vmail_access\x18* \x01(\bR\n" +
 	"mailAccess\x12\x1d\n" +
 	"\n" +
-	"account_id\x18+ \x01(\tR\taccountId\x12\x1f\n" +
-	"\vcode_review\x18, \x01(\bR\n" +
-	"codeReview\x1aB\n" +
+	"account_id\x18+ \x01(\tR\taccountId\x12$\n" +
+	"\vcode_review\x18, \x01(\bH\x00R\n" +
+	"codeReview\x88\x01\x01\x1aB\n" +
 	"\x14ProviderOptionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x11\x10\x12\"l\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x0e\n" +
+	"\f_code_reviewJ\x04\b\x11\x10\x12\"l\n" +
 	"\x13SaveScheduleRequest\x12\x1f\n" +
 	"\vschedule_id\x18\x01 \x01(\tR\n" +
 	"scheduleId\x124\n" +
@@ -1380,6 +1382,7 @@ func file_dieter_v1_schedules_proto_init() {
 	if File_dieter_v1_schedules_proto != nil {
 		return
 	}
+	file_dieter_v1_schedules_proto_msgTypes[3].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

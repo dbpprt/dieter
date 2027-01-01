@@ -16,6 +16,7 @@ import com.getdieter.core.providers.AgentAccounts
 import com.getdieter.core.providers.OmpAccounts
 import com.getdieter.core.providers.ProviderKinds
 import com.getdieter.core.providers.ProvidersView
+import com.getdieter.core.reviews.ReviewerForm
 import com.getdieter.core.runtime.CoreLogger
 import com.getdieter.core.selection.AgentControls
 import com.getdieter.core.selection.Selections
@@ -92,8 +93,8 @@ data class CreationInput(
     val vaultAccess: Boolean = false,
     /** The conversation's agent turns may send the user mail. */
     val mailAccess: Boolean = false,
-    /** The conversation's agent turns get the code reviewer; switchable later. */
-    val codeReview: Boolean = false,
+    /** A null choice follows the account default until [Creation.plan] resolves it. */
+    val codeReview: Boolean? = null,
     /**
      * Agent memory for the conversation ([Creation.memory]); null follows the project. Switchable
      * later.
@@ -128,6 +129,7 @@ data class CreationDestinations(
     val catalogs: Map<String, List<Harness>> = emptyMap(),
     /** The account's provider accounts and where each is signed in. */
     val providers: ProvidersView = ProvidersView(),
+    val codeReviewByDefault: Boolean = ReviewerForm.DEFAULT_ON,
 )
 
 /** A new task or chat checked against its destination ([Creation.plan]). */
@@ -495,7 +497,17 @@ object Creation {
             !input.chat &&
                 AgentControls(input.selection, harnesses).harness?.workspace == WORKTREE_ONLY
         return CreationPlan(
-            input = if (worktreeOnly) input.copy(workspaceMode = WorkspaceMode.WORKTREE) else input,
+            input =
+                input.copy(
+                    workspaceMode =
+                        if (worktreeOnly) WorkspaceMode.WORKTREE else input.workspaceMode,
+                    codeReview =
+                        ReviewerForm.newConversation(
+                            input.codeReview,
+                            input.selection.provider,
+                            destinations.codeReviewByDefault,
+                        ),
+                ),
             checkout = checkout,
             daemonId = daemonId,
             machineOnline = online,

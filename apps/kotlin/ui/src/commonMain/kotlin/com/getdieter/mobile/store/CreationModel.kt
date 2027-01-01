@@ -87,7 +87,7 @@ internal constructor(
                                 )
                                 .creation_preview
                         ensureActive()
-                        resolvedIntent = response?.intent ?: resolvedIntent
+                        resolvedIntent = (response?.intent ?: resolvedIntent).withOwnChoices(intent)
                     }
                     ensureActive()
                     if (response != null) {
@@ -97,7 +97,9 @@ internal constructor(
                         if (choices.isNotEmpty()) agentSelection = null
                         // Previews leave attachments out; the form keeps its own.
                         this@CreationModel.intent.value =
-                            (response.intent ?: intent).copy(attachments = intent.attachments)
+                            (response.intent ?: intent)
+                                .withOwnChoices(intent)
+                                .copy(attachments = intent.attachments)
                         repeat(choices.size) {
                             if (pendingAgentChoices.isNotEmpty()) pendingAgentChoices.removeAt(0)
                         }
@@ -134,6 +136,20 @@ internal constructor(
                 }
             }
     }
+
+    /**
+     * Whether the conversation gets the code reviewer: the form's choice, else the reviewer
+     * setting's default the core previews for its agent.
+     */
+    fun codeReview(intent: CreationIntent, preview: CreationPreview): Boolean =
+        intent.code_review ?: preview.intent?.code_review ?: false
+
+    /**
+     * [this] preview's intent with the form's own code review choice: unset keeps following the
+     * reviewer setting's default (as the agent or the setting changes) rather than freezing it.
+     */
+    private fun CreationIntent.withOwnChoices(form: CreationIntent): CreationIntent =
+        copy(code_review = form.code_review)
 
     suspend fun submit(intent: CreationIntent): String {
         previewJob?.join()

@@ -69,8 +69,9 @@ message CreateConversationRequest {
   bool mail_access = 26;
   // Provider account for the first turn; empty uses the provider default.
   string account_id = 27;
-  // Give this conversation's agent turns the code reviewer (ReviewService).
-  bool code_review = 28;
+  // Give this conversation's agent turns the code reviewer (ReviewService);
+  // absent follows the reviewer setting's on_by_default.
+  optional bool code_review = 28;
   // Agent memory for this conversation; absent follows the project.
   optional bool memory = 29;
 }

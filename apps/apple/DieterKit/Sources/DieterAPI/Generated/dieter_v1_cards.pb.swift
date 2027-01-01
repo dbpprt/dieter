@@ -163,11 +163,16 @@ public nonisolated struct Dieter_V1_CreateConversationRequest: @unchecked Sendab
     set {_uniqueStorage()._accountID = newValue}
   }
 
-  /// Give this conversation's agent turns the code reviewer (ReviewService).
+  /// Give this conversation's agent turns the code reviewer (ReviewService);
+  /// absent follows the reviewer setting's on_by_default.
   public var codeReview: Bool {
-    get {_storage._codeReview}
+    get {_storage._codeReview ?? false}
     set {_uniqueStorage()._codeReview = newValue}
   }
+  /// Returns true if `codeReview` has been explicitly set.
+  public var hasCodeReview: Bool {_storage._codeReview != nil}
+  /// Clears the value of `codeReview`. Subsequent reads from it will return its default value.
+  public mutating func clearCodeReview() {_uniqueStorage()._codeReview = nil}
 
   /// Agent memory for this conversation; absent follows the project.
   public var memory: Bool {
@@ -485,7 +490,7 @@ nonisolated extension Dieter_V1_CreateConversationRequest: SwiftProtobuf.Message
     var _vaultAccess: Bool = false
     var _mailAccess: Bool = false
     var _accountID: String = String()
-    var _codeReview: Bool = false
+    var _codeReview: Bool? = nil
     var _memory: Bool? = nil
 
       // This property is used as the initial default value for new instances of the type.
@@ -651,9 +656,9 @@ nonisolated extension Dieter_V1_CreateConversationRequest: SwiftProtobuf.Message
       if !_storage._accountID.isEmpty {
         try visitor.visitSingularStringField(value: _storage._accountID, fieldNumber: 27)
       }
-      if _storage._codeReview != false {
-        try visitor.visitSingularBoolField(value: _storage._codeReview, fieldNumber: 28)
-      }
+      try { if let v = _storage._codeReview {
+        try visitor.visitSingularBoolField(value: v, fieldNumber: 28)
+      } }()
       try { if let v = _storage._memory {
         try visitor.visitSingularBoolField(value: v, fieldNumber: 29)
       } }()

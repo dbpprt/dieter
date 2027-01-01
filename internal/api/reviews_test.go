@@ -35,15 +35,22 @@ func TestReviewServiceSettingsSwitchAndAgentScope(t *testing.T) {
 	ctx := t.Context()
 
 	defaults, err := client.GetReviewerSettings(ctx, &emptypb.Empty{})
-	if err != nil || defaults.GetConfigured() || defaults.GetDepth() != "quick" || defaults.GetMaxFindings() != 6 || defaults.GetMaxRounds() != 3 {
+	if err != nil || defaults.GetConfigured() || !defaults.GetOnByDefault() || defaults.GetDepth() != "quick" || defaults.GetMaxFindings() != 6 || defaults.GetMaxRounds() != 3 {
 		t.Fatalf("defaults=%v err=%v", defaults, err)
 	}
 	saved, err := client.UpdateReviewerSettings(ctx, &dieterv1.UpdateReviewerSettingsRequest{Settings: &dieterv1.ReviewerSettings{Harness: "mock", Depth: "thorough", IgnoreGlobs: []string{" gen/** ", ""}}, ExpectedRevision: defaults.GetRevision()})
 	if err != nil || !saved.GetConfigured() || saved.GetHarness() != "mock" || saved.GetModel() == "" || saved.GetDepth() != "thorough" || saved.GetMaxFindings() != 6 || len(saved.GetIgnoreGlobs()) != 1 || saved.GetIgnoreGlobs()[0] != "gen/**" {
 		t.Fatalf("saved=%v err=%v", saved, err)
 	}
-	if _, err := client.UpdateReviewerSettings(ctx, &dieterv1.UpdateReviewerSettingsRequest{Settings: &dieterv1.ReviewerSettings{Harness: "mock", Depth: "thorough", MinConfidence: 2}, ExpectedRevision: saved.GetRevision()}); err != nil {
-		t.Fatal(err)
+	if saved.GetOnByDefault() {
+		t.Fatalf("explicit opt-out lost: %v", saved)
+	}
+	on, err := client.UpdateReviewerSettings(ctx, &dieterv1.UpdateReviewerSettingsRequest{Settings: &dieterv1.ReviewerSettings{Harness: "mock", Depth: "thorough", MinConfidence: 2, OnByDefault: true}, ExpectedRevision: saved.GetRevision()})
+	if err != nil || !on.GetOnByDefault() {
+		t.Fatalf("on by default=%v err=%v", on, err)
+	}
+	if read, err := client.GetReviewerSettings(ctx, &emptypb.Empty{}); err != nil || !read.GetOnByDefault() || read.GetMinConfidence() != 2 {
+		t.Fatalf("read back=%v err=%v", read, err)
 	}
 	_, err = client.UpdateReviewerSettings(ctx, &dieterv1.UpdateReviewerSettingsRequest{Settings: &dieterv1.ReviewerSettings{Harness: "mock", Depth: "quick"}, ExpectedRevision: saved.GetRevision()})
 	wantCode(t, err, connect.CodeAborted, "stale revision")

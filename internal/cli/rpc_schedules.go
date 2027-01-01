@@ -246,7 +246,8 @@ Options:
   --open-card skip_if_open|always
   --vault=true|false                 Cards it creates may use the account vault
   --mail=true|false                  Cards it creates may send you mail (dieter mail --help)
-  --code-review=true|false           Cards it creates get the code reviewer (dieter reviewer --help)
+  --code-review=true|false           Give scheduled cards the reviewer. New schedules use the
+                                     account default. Updates keep the existing choice.
 `, actionName, map[bool]string{true: " SCHEDULE"}[updating])
 	defaults := &dieterv1.Schedule{Enabled: true, Cron: "0 9 * * 1-5", Timezone: "UTC", Action: "draft", OpenCardPolicy: "skip_if_open", MisfirePolicy: "latest", WorkspaceMode: "worktree"}
 	if current != nil && current.GetId() != "" {
@@ -317,15 +318,25 @@ Options:
 	if err != nil {
 		return err
 	}
+	// Only new schedules can inherit the account default.
+	var reviewChoice *bool
+	if updating {
+		reviewChoice = codeReview
+	}
 	// Only a given --account is resolved; an unchanged one stays as saved.
 	accountID, accountGiven := *account, false
-	set.Visit(func(item *flag.Flag) { accountGiven = accountGiven || item.Name == "account" })
+	set.Visit(func(item *flag.Flag) {
+		accountGiven = accountGiven || item.Name == "account"
+		if item.Name == "code-review" {
+			reviewChoice = codeReview
+		}
+	})
 	if accountGiven {
 		if accountID, err = providerAccountID(rpcCtx, client, *account); err != nil {
 			return err
 		}
 	}
-	draft := &dieterv1.ScheduleDraft{CheckoutId: *checkout, ProjectId: projectValue.GetId(), BoardId: boardValue.GetId(), Name: *name, Description: *description, Cron: *expression, Timezone: *timezone, Enabled: *enabled, Action: *action, TitleTemplate: *title, PromptTemplate: promptValue, Provider: *provider, Model: *modelName, Effort: *effort, LabelIds: splitCSV(*labels), OpenCardPolicy: *openCard, MisfirePolicy: "latest", ProviderOptions: map[string]string(providerOptions), WorkspaceMode: *workspaceMode, VaultAccess: *vaultAccess, MailAccess: *mailAccess, CodeReview: *codeReview, AccountId: accountID}
+	draft := &dieterv1.ScheduleDraft{CheckoutId: *checkout, ProjectId: projectValue.GetId(), BoardId: boardValue.GetId(), Name: *name, Description: *description, Cron: *expression, Timezone: *timezone, Enabled: *enabled, Action: *action, TitleTemplate: *title, PromptTemplate: promptValue, Provider: *provider, Model: *modelName, Effort: *effort, LabelIds: splitCSV(*labels), OpenCardPolicy: *openCard, MisfirePolicy: "latest", ProviderOptions: map[string]string(providerOptions), WorkspaceMode: *workspaceMode, VaultAccess: *vaultAccess, MailAccess: *mailAccess, CodeReview: reviewChoice, AccountId: accountID}
 	request := &dieterv1.SaveScheduleRequest{Schedule: draft}
 	var value *dieterv1.Schedule
 	if updating {

@@ -381,7 +381,11 @@ func TestForkChatCopiesPrefixWithoutSharingSession(t *testing.T) {
 	if _, err := s.Conversations.SetSession(source.ID, "", json.RawMessage(`{"type":"resume-session","data":{"threadId":"source"}}`)); err != nil {
 		t.Fatal(err)
 	}
-	fork, err := s.Conversations.ForkChat(source.ID, "assistant-1", "Alternative")
+	detail, err := s.Kanban.CardDetail(source.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fork, err := s.Conversations.ForkChat(detail, "assistant-1", "Alternative", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,7 +402,7 @@ func TestForkChatCopiesPrefixWithoutSharingSession(t *testing.T) {
 	if len(conversation.Session) != 0 {
 		t.Fatalf("fork shared session: %s", conversation.Session)
 	}
-	if fork.InitialPromptSentAt == "" || fork.Provider != source.Provider || fork.Model != source.Model || fork.Effort != source.Effort {
+	if !fork.CodeReview || fork.InitialPromptSentAt == "" || fork.Provider != source.Provider || fork.Model != source.Model || fork.Effort != source.Effort {
 		t.Fatalf("fork settings = %#v", fork)
 	}
 }

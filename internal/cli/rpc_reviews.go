@@ -17,16 +17,16 @@ const reviewerHelp = `Usage: dieter reviewer <action>
 
 Actions:
   show     Print the account's code reviewer setting
-  update   Change the harness, model, depth or limits of the code reviewer
+  update   Change the code reviewer and the default for new work
 
 The code reviewer is a separate, Dieter-managed harness that reviews a
 commit, branch comparison or working changes. In a shared checkout choose
 the target explicitly. One setting covers all machines. Each review
 runs on the conversation's own machine, on a disposable snapshot of its
-workspace. Give a conversation the reviewer with --code-review on card or chat
-create (or dieter card reviewer CARD on); its agent then gets a
-request_code_review tool. Review a conversation yourself with
-dieter card review CARD --preview.
+workspace. When code review is on, the agent gets a request_code_review tool.
+Use dieter reviewer update --on-by-default on|off for all projects, or
+--code-review=true|false when creating a card, chat or schedule.
+Preview a review with dieter card review CARD --preview.
 `
 
 // codeReviewPollInterval is how often review --wait asks for the result
@@ -106,6 +106,8 @@ Options:
   --ignore GLOB              Leave matching paths out of reviews; repeat. Lock
                              files and generated code are always left out
   --clear-ignore             Remove every --ignore glob
+  --on-by-default on|off     Set the code review default for new cards, chats
+                             and schedules in all projects
   --format text|json         Output format
 
 Agent turns cannot change the setting.
@@ -124,6 +126,7 @@ Agent turns cannot change the setting.
 	var ignore repeatedStrings
 	set.Var(&ignore, "ignore", "ignored path glob")
 	clearIgnore := set.Bool("clear-ignore", false, "remove every ignore glob")
+	onByDefault := set.String("on-by-default", "", "on or off")
 	format := set.String("format", "text", "text or json")
 	help, err := parse(set, args, usage, c.Out)
 	if help || err != nil {
@@ -134,6 +137,9 @@ Agent turns cannot change the setting.
 	}
 	given := map[string]bool{}
 	set.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	if given["on-by-default"] && *onByDefault != "on" && *onByDefault != "off" {
+		return errors.New("--on-by-default must be on or off")
+	}
 	ctx, cancel := c.commandContext()
 	defer cancel()
 	client, rpcCtx, err := c.rpc(ctx)
@@ -148,6 +154,7 @@ Agent turns cannot change the setting.
 		Harness: current.GetHarness(), Model: current.GetModel(), Effort: current.GetEffort(), AccountId: current.GetAccountId(),
 		Depth: current.GetDepth(), MaxFindings: current.GetMaxFindings(), MinConfidence: current.GetMinConfidence(),
 		Instructions: current.GetInstructions(), IgnoreGlobs: append([]string(nil), current.GetIgnoreGlobs()...), MaxRounds: current.GetMaxRounds(),
+		OnByDefault: current.GetOnByDefault(),
 	}
 	if given["harness"] {
 		next.Harness = *harnessName
@@ -177,6 +184,9 @@ Agent turns cannot change the setting.
 	}
 	if given["max-rounds"] {
 		next.MaxRounds = int32(*maxRounds)
+	}
+	if given["on-by-default"] {
+		next.OnByDefault = *onByDefault == "on"
 	}
 	if given["instructions"] || given["instructions-file"] {
 		if next.Instructions, err = textValue(*instructions, *instructionsFile, c.In); err != nil {
@@ -209,6 +219,11 @@ func writeReviewerSettings(out io.Writer, value *dieterv1.ReviewerSettings) {
 		account = "provider default"
 	}
 	fmt.Fprintf(out, "Account:\t%s\nDepth:\t%s\nMax findings:\t%d\nMin confidence:\t%d\nMax rounds:\t%d\n", account, value.GetDepth(), value.GetMaxFindings(), value.GetMinConfidence(), value.GetMaxRounds())
+	onByDefault := "off"
+	if value.GetOnByDefault() {
+		onByDefault = "on"
+	}
+	fmt.Fprintf(out, "On by default:\t%s\n", onByDefault)
 	if globs := value.GetIgnoreGlobs(); len(globs) > 0 {
 		fmt.Fprintf(out, "Ignore:\t%s\n", strings.Join(globs, ", "))
 	}

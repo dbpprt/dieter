@@ -10,6 +10,17 @@ copy the **Unreleased** notes into a section named after that exact version
 
 No unreleased changes.
 
+## 0.7.484
+
+### Changed
+
+- Code review starts on for new tasks, chats and schedules in all projects.
+  Change **Settings › Code reviewer › Enable code review by default** or run
+  `dieter reviewer update --on-by-default off`. Existing work keeps its
+  current setting. You can also opt out once with `--code-review=false`.
+- The minimum app and daemon version is 0.7.484. Earlier daemons reject
+  the new reviewer setting during sync.
+
 ## 0.7.483
 
 ### Added

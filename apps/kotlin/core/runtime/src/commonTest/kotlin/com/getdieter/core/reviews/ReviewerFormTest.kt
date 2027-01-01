@@ -5,6 +5,7 @@ import com.getdieter.api.v1.EffortOption
 import com.getdieter.api.v1.Harness
 import com.getdieter.api.v1.HarnessCatalog
 import com.getdieter.api.v1.HarnessModel
+import com.getdieter.api.v1.KVEntry
 import com.getdieter.api.v1.ProviderOption
 import com.getdieter.api.v1.ReviewerSettings
 import com.getdieter.client.v1.AgentChoice
@@ -13,8 +14,11 @@ import com.getdieter.client.v1.MachineEntry
 import com.getdieter.client.v1.MachineMetadata
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import okio.ByteString
+import okio.ByteString.Companion.encodeUtf8
 
 /** The code reviewer's settings form and the labels of its reviews. */
 class ReviewerFormTest {
@@ -162,12 +166,53 @@ class ReviewerFormTest {
                     updated_at = "now",
                     instructions = "  Focus on SQL.  ",
                     ignore_globs = listOf(" docs/** ", ""),
+                    on_by_default = true,
                 )
             )
+        assertTrue(saved.on_by_default, "a save keeps the default for new conversations")
         assertEquals("", saved.revision)
         assertEquals("", saved.updated_at)
         assertEquals("Focus on SQL.", saved.instructions)
         assertEquals(listOf("docs/**"), saved.ignore_globs)
+    }
+
+    @Test
+    fun newConversationsFollowTheSavedDefaultUnlessChosen() {
+        fun kv(json: String?, deleted: Boolean = false) =
+            mapOf(
+                ReviewerForm.NAMESPACE to
+                    mapOf(
+                        ReviewerForm.KEY to
+                            KVEntry(
+                                namespace = ReviewerForm.NAMESPACE,
+                                key = ReviewerForm.KEY,
+                                value_json = json?.encodeUtf8() ?: ByteString.EMPTY,
+                                deleted = deleted,
+                            )
+                    )
+            )
+        val on =
+            kv(
+                """{"harness":"codex","depth":"quick","maxFindings":6,"maxRounds":3,"onByDefault":true}"""
+            )
+        val previous = kv("""{"harness":"codex","depth":"quick","maxFindings":6,"maxRounds":3}""")
+        val off = kv("""{"harness":"codex","onByDefault":false}""")
+        assertTrue(ReviewerForm.onByDefault(on))
+        assertTrue(ReviewerForm.onByDefault(previous), "an existing account inherits the default")
+        assertFalse(ReviewerForm.onByDefault(off))
+        assertTrue(ReviewerForm.onByDefault(emptyMap()), "nobody saved the setting")
+        assertTrue(ReviewerForm.onByDefault(kv(null, deleted = true)))
+        assertFalse(ReviewerForm.onByDefault(kv("not json")))
+
+        assertTrue(ReviewerForm.newConversation(null, "codex", true))
+        assertFalse(ReviewerForm.newConversation(false, "codex", true), "the form switched it off")
+        assertTrue(ReviewerForm.newConversation(true, "codex", false), "the form switched it on")
+        assertFalse(ReviewerForm.newConversation(null, "codex", false))
+        assertFalse(
+            ReviewerForm.newConversation(null, "strix", true),
+            "Strix never gets the reviewer",
+        )
+        assertFalse(ReviewerForm.newConversation(true, "strix", false), "not even when chosen")
     }
 
     @Test

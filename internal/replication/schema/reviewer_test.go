@@ -23,6 +23,17 @@ func reviewerKV(t *testing.T, key string, value any) crdt.Record {
 func TestReviewerSettingsAreValidatedOnIngest(t *testing.T) {
 	t.Parallel()
 	valid := DefaultReviewerSettings()
+	if !valid.OnByDefault {
+		t.Fatal("new accounts should start with the reviewer enabled")
+	}
+	valid.OnByDefault = false
+	raw, err := json.Marshal(valid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved, err := DecodeReviewerSettings(ReviewerSettingsKey, raw); err != nil || saved.OnByDefault {
+		t.Fatalf("explicit opt-out lost: %#v, %v", saved, err)
+	}
 	valid.Instructions, valid.IgnoreGlobs, valid.MinConfidence = "Mind lock ordering.", []string{"gen/**", "*.pb.go"}, 4
 	if err := Validate(reviewerKV(t, ReviewerSettingsKey, valid)); err != nil {
 		t.Fatalf("valid setting refused: %v", err)
@@ -67,7 +78,7 @@ func TestReviewerSettingsAreValidatedOnIngest(t *testing.T) {
 		t.Fatal("an oversized record was accepted")
 	}
 	decoded, err := DecodeReviewerSettings(ReviewerSettingsKey, []byte(`{"harness":"codex","model":"gpt-5.5","depth":"thorough","maxFindings":10,"maxRounds":2}`))
-	if err != nil || decoded.Harness != "codex" || decoded.Depth != "thorough" || decoded.MaxFindings != 10 {
+	if err != nil || decoded.Harness != "codex" || decoded.Depth != "thorough" || decoded.MaxFindings != 10 || !decoded.OnByDefault {
 		t.Fatalf("decoded=%#v err=%v", decoded, err)
 	}
 }

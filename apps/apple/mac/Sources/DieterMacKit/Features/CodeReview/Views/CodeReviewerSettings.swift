@@ -79,6 +79,26 @@ struct CodeReviewerSettingsForm: View {
                 .accessibilityIdentifier("code-reviewer-agent")
             }
         }
+        SettingsPanel(title: "All projects") {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(CodeReviewerRules.defaultTitle).font(.system(size: 12))
+                    Text(CodeReviewerRules.defaultDetail)
+                        .font(.caption).foregroundStyle(DieterTheme.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Toggle(
+                    CodeReviewerRules.defaultTitle,
+                    isOn: Binding(get: { draft.onByDefault }, set: { model.draft?.onByDefault = $0 })
+                )
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .accessibilityIdentifier("code-reviewer-on-by-default")
+                .e2eTarget("code-reviewer-on-by-default")
+            }
+        }
         SettingsPanel(title: "Depth") {
             DieterSegmentedPicker(title: "Depth", selection: depth(draft), options: CodeReviewerRules.depths) {
                 Text(CodeReviewerRules.depthTitle($0)).e2eTarget("code-reviewer-depth-\($0)")

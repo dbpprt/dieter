@@ -134,7 +134,7 @@ struct NewConversationSheet: View {
                         HStack(spacing: 8) {
                             Text("Let the agent ask a reviewer to check its changes")
                             // The switch alone carries the target, so a flow's click lands on it.
-                            Toggle("Code review", isOn: $form.intent.codeReview)
+                            Toggle("Code review", isOn: $form.codeReview)
                                 .labelsHidden()
                                 .toggleStyle(.switch)
                                 .controlSize(.small)

@@ -94,6 +94,27 @@ internal fun CodeReviewerScreen(store: MobileStore) {
                 }
                 if (!current.configured) SectionFooter(ReviewerForm.DEFAULTS)
             }
+            item("on-by-default") {
+                SectionHeader("All projects")
+                Group(listOf(0)) { _, position ->
+                    ListRow(
+                        ReviewerForm.ON_BY_DEFAULT,
+                        position = position,
+                        subtitle = ReviewerForm.ON_BY_DEFAULT_DETAIL,
+                        titleMaxLines = 2,
+                        subtitleMaxLines = 3,
+                        trailing = {
+                            DSwitch(
+                                current.on_by_default,
+                                { draft = current.copy(on_by_default = it) },
+                                Modifier.testTag("code-reviewer-on-by-default").semantics {
+                                    contentDescription = ReviewerForm.ON_BY_DEFAULT
+                                },
+                            )
+                        },
+                    )
+                }
+            }
             item("depth") {
                 SectionHeader("Depth")
                 Column(
