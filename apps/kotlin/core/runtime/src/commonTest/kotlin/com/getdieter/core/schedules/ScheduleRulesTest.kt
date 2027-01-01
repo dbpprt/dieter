@@ -301,6 +301,7 @@ class ScheduleRulesTest {
                 provider_options = mapOf("personality" to "pragmatic"),
                 vault_access = true,
                 mail_access = true,
+                code_review = false,
             )
         val agents =
             listOf(
@@ -342,8 +343,19 @@ class ScheduleRulesTest {
                 workspace_mode = "project",
                 vault_access = true,
                 mail_access = true,
+                code_review = false,
             )
         assertEquals(expected, draft, "a saved agent is kept even when the machine offers others")
+        val reviewed =
+            ScheduleDrafts.make(
+                schedule.copy(code_review = true),
+                "project",
+                "UTC",
+                listOf(Board(id = "board")),
+                null,
+                agents,
+            )
+        assertEquals(expected.copy(code_review = true), reviewed)
         assertTrue(
             ScheduleDrafts.normalized(draft, "project", "c1").mail_access,
             "a saved schedule keeps its mail access",
