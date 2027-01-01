@@ -51,6 +51,7 @@ func (api *schedulesAPI) CreateSchedule(ctx context.Context, request *dieterv1.S
 			return nil, err
 		}
 	}
+	input.CodeReview = api.server.app.NewConversationCodeReview(request.GetSchedule().CodeReview, input.Provider)
 	value, err := api.server.schedules.Create(input)
 	if err != nil {
 		return nil, err

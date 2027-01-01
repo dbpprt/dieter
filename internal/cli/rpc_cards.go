@@ -218,9 +218,9 @@ Options:
                             vault (fixed at creation; see dieter vault --help)
   --mail                    Let this conversation's agent turns send you mail
                             (fixed at creation; see dieter mail --help)
-  --code-review             Give this conversation's agent turns the code
-                            reviewer (switch later with dieter card reviewer;
-                            see dieter reviewer --help)
+  --code-review[=false]     Override the account's code review default for
+                            this conversation. Change it later with
+                            dieter card reviewer (see dieter reviewer --help).
   --memory on|off           Agent memory for this conversation (default: the
                             project's setting; see dieter memory --help)
   --format json|id          Output format
@@ -259,7 +259,7 @@ before the command to create on another enrolled machine.
 	remotePublish := set.String("remote-publish", "", "manual, pull_request, or push_base")
 	vaultAccess := set.Bool("vault", false, "grant agent turns access to the account vault")
 	mailAccess := set.Bool("mail", false, "let agent turns send the user mail")
-	codeReview := set.Bool("code-review", false, "give agent turns the code reviewer")
+	codeReview := set.Bool("code-review", false, "give agent turns the code reviewer (default: the reviewer setting)")
 	memorySwitch := set.String("memory", "", "on or off (default: the project's setting)")
 	format := set.String("format", "json", "json or id")
 	help, err := parse(set, args, c.scoped(usage), c.Out)
@@ -315,8 +315,13 @@ before the command to create on another enrolled machine.
 		ClientId: "dieter-cli", CommandId: commandID, WorkspaceMode: *workspaceMode,
 		WorkspaceBranch: *branch, WorkspaceBaseBranch: *baseBranch, AutoGenerateTitle: *autoTitle,
 		WorkspaceBaseRemote: *baseRemote, RemotePublishMode: *remotePublish, VaultAccess: *vaultAccess, MailAccess: *mailAccess,
-		CodeReview: *codeReview,
 	}
+	// Left out, the daemon applies the reviewer setting's on-by-default.
+	set.Visit(func(f *flag.Flag) {
+		if f.Name == "code-review" {
+			request.CodeReview = codeReview
+		}
+	})
 	switch strings.TrimSpace(*memorySwitch) {
 	case "":
 	case "on":

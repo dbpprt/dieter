@@ -89,12 +89,13 @@ func assertReviewerCLI(t *testing.T, client *CLI, output *bytes.Buffer, data *st
 		}, "review bookkeeping to settle")
 	})
 	var settings struct {
+		OnByDefault bool   `json:"onByDefault"`
 		Harness     string `json:"harness"`
 		Depth       string `json:"depth"`
 		MaxFindings int    `json:"maxFindings"`
 		Configured  bool   `json:"configured"`
 	}
-	if err := json.Unmarshal([]byte(runDaemonCLI(t, client, output, "reviewer", "show", "--format", "json")), &settings); err != nil || settings.Configured {
+	if err := json.Unmarshal([]byte(runDaemonCLI(t, client, output, "reviewer", "show", "--format", "json")), &settings); err != nil || settings.Configured || !settings.OnByDefault {
 		t.Fatalf("defaults=%+v err=%v", settings, err)
 	}
 	if err := json.Unmarshal([]byte(runDaemonCLI(t, client, output, "reviewer", "update", "--harness", "mock", "--max-findings", "4", "--format", "json")), &settings); err != nil ||
@@ -108,7 +109,7 @@ func assertReviewerCLI(t *testing.T, client *CLI, output *bytes.Buffer, data *st
 		t.Fatal(err)
 	}
 	chat := strings.TrimSpace(runDaemonCLI(t, client, output, "chat", "create", "--project", project.ID, "--title", "Notes",
-		"--prompt", "Write notes", "--workspace", "project", "--provider", "mock", "--model", "mock", "--code-review", "--format", "id"))
+		"--prompt", "Write notes", "--workspace", "project", "--provider", "mock", "--model", "mock", "--format", "id"))
 	card, err := data.Kanban.ResolveCard(chat)
 	if err != nil || !card.CodeReview {
 		t.Fatalf("created chat=%+v err=%v", card, err)
@@ -157,5 +158,45 @@ func assertReviewerCLI(t *testing.T, client *CLI, output *bytes.Buffer, data *st
 		if out := runDaemonCLI(t, client, output, cmd...); !strings.Contains(out, "notes.txt:1") || !strings.Contains(out, "round 1") {
 			t.Fatalf("%v review=%s", args, out)
 		}
+	}
+
+	// With the reviewer on by default, a card created without --code-review
+	// gets it and one created with --code-review=false does not.
+	if out := runDaemonCLI(t, client, output, "reviewer", "update", "--on-by-default", "on"); !strings.Contains(out, "On by default:\ton") {
+		t.Fatalf("on by default=%q", out)
+	}
+	board, err := data.Kanban.CreateBoard(kanban.CreateBoardInput{Project: project.ID, Name: "Tasks"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		setting string
+		flags   []string
+		want    bool
+	}{
+		{"on", nil, true},
+		{"on", []string{"--code-review=false"}, false},
+		{"off", nil, false},
+		{"off", []string{"--code-review"}, true},
+	} {
+		runDaemonCLI(t, client, output, "reviewer", "update", "--on-by-default", test.setting)
+		args := append([]string{"card", "create", "--project", project.ID, "--board", board.ID, "--title", "Task", "--workspace", "project",
+			"--provider", "mock", "--model", "mock", "--lane", "todo", "--format", "id"}, test.flags...)
+		created, err := data.Kanban.ResolveCard(strings.TrimSpace(runDaemonCLI(t, client, output, args...)))
+		if err != nil || created.CodeReview != test.want {
+			t.Fatalf("card create %v: code review=%v, want %v (err=%v)", test.flags, created.CodeReview, test.want, err)
+		}
+		args = append([]string{"schedule", "create", "--project", project.ID, "--board", board.ID, "--name", created.ID,
+			"--title", "Task", "--prompt", "Work", "--provider", "mock", "--model", "mock"}, test.flags...)
+		var scheduled struct {
+			ID         string
+			CodeReview bool
+		}
+		if err := json.Unmarshal([]byte(runDaemonCLI(t, client, output, args...)), &scheduled); err != nil || scheduled.ID == "" || scheduled.CodeReview != test.want {
+			t.Fatalf("schedule create %v: schedule=%+v want review=%v err=%v", test.flags, scheduled, test.want, err)
+		}
+	}
+	if original, err := data.Kanban.ResolveCard(chat); err != nil || !original.CodeReview {
+		t.Fatalf("changing the default altered a prior chat: %+v, %v", original, err)
 	}
 }

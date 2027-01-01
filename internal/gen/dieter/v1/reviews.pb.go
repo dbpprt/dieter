@@ -48,8 +48,12 @@ type ReviewerSettings struct {
 	// False while no setting has been saved; the values are then the defaults.
 	Configured bool `protobuf:"varint,11,opt,name=configured,proto3" json:"configured,omitempty"`
 	// The record revision, for UpdateReviewerSettingsRequest.expected_revision.
-	Revision      string `protobuf:"bytes,12,opt,name=revision,proto3" json:"revision,omitempty"`
-	UpdatedAt     string `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Revision  string `protobuf:"bytes,12,opt,name=revision,proto3" json:"revision,omitempty"`
+	UpdatedAt string `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// New conversations get the reviewer unless their creator switches it off
+	// (CreateConversationRequest.code_review). Forms show it as their switch's
+	// starting position.
+	OnByDefault   bool `protobuf:"varint,14,opt,name=on_by_default,json=onByDefault,proto3" json:"on_by_default,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -173,6 +177,13 @@ func (x *ReviewerSettings) GetUpdatedAt() string {
 		return x.UpdatedAt
 	}
 	return ""
+}
+
+func (x *ReviewerSettings) GetOnByDefault() bool {
+	if x != nil {
+		return x.OnByDefault
+	}
+	return false
 }
 
 type UpdateReviewerSettingsRequest struct {
@@ -1117,7 +1128,7 @@ var File_dieter_v1_reviews_proto protoreflect.FileDescriptor
 
 const file_dieter_v1_reviews_proto_rawDesc = "" +
 	"\n" +
-	"\x17dieter/v1/reviews.proto\x12\tdieter.v1\x1a\x16dieter/v1/common.proto\x1a\x1bgoogle/protobuf/empty.proto\"\x9a\x03\n" +
+	"\x17dieter/v1/reviews.proto\x12\tdieter.v1\x1a\x16dieter/v1/common.proto\x1a\x1bgoogle/protobuf/empty.proto\"\xbe\x03\n" +
 	"\x10ReviewerSettings\x12\x18\n" +
 	"\aharness\x18\x01 \x01(\tR\aharness\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x16\n" +
@@ -1137,7 +1148,8 @@ const file_dieter_v1_reviews_proto_rawDesc = "" +
 	"configured\x12\x1a\n" +
 	"\brevision\x18\f \x01(\tR\brevision\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\r \x01(\tR\tupdatedAt\"\x85\x01\n" +
+	"updated_at\x18\r \x01(\tR\tupdatedAt\x12\"\n" +
+	"\ron_by_default\x18\x0e \x01(\bR\vonByDefault\"\x85\x01\n" +
 	"\x1dUpdateReviewerSettingsRequest\x127\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1b.dieter.v1.ReviewerSettingsR\bsettings\x12+\n" +
 	"\x11expected_revision\x18\x02 \x01(\tR\x10expectedRevision\"M\n" +

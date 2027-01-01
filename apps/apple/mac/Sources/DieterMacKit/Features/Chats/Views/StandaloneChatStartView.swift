@@ -295,8 +295,8 @@ struct StandaloneChatStartView: View {
                 .accessibilityIdentifier("chats.new.mail-access")
                 .accessibilityValue(form.intent.mailAccess ? "Allowed" : "Not allowed")
                 .e2eTarget("chats.new.mail-access")
-                Toggle(isOn: $form.intent.codeReview) {
-                    Label("Review", systemImage: form.intent.codeReview ? "eye.fill" : "eye")
+                Toggle(isOn: $form.codeReview) {
+                    Label("Review", systemImage: form.codeReview ? "eye.fill" : "eye")
                 }
                 .toggleStyle(.button)
                 .help(
@@ -305,7 +305,7 @@ struct StandaloneChatStartView: View {
                 )
                 .accessibilityLabel("Code review")
                 .accessibilityIdentifier("code-review")
-                .accessibilityValue(form.intent.codeReview ? "On" : "Off")
+                .accessibilityValue(form.codeReview ? "On" : "Off")
                 .e2eTarget("code-review")
                 // Agent memory shows only for projects that have it on.
                 if preview.memoryAvailable {

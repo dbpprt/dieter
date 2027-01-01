@@ -95,7 +95,8 @@ message ScheduleDraft {
   bool vault_access = 41;
   bool mail_access = 42;
   string account_id = 43;
-  bool code_review = 44;
+  // Omit on creation to use the account's reviewer default.
+  optional bool code_review = 44;
 }
 
 message SaveScheduleRequest {

@@ -16,7 +16,12 @@ and you can start one yourself at any time.
 
 ## Choose the reviewer
 
-One setting covers all your machines and apps:
+**Enable code review by default** starts on for every project, including
+projects you add later. To change it for your account, use **Code reviewer**
+in Settings and choose **Save**, or run `dieter reviewer update --on-by-default off`.
+Use `on` to turn it back on.
+
+The setting syncs across your machines and apps.
 
 - **Mac:** **Settings › Code reviewer**.
 - **Android, iPhone and iPad:** **Settings › Conversations › Code reviewer**.
@@ -28,6 +33,7 @@ dieter reviewer update --harness claude-code --model opus --depth quick
 dieter reviewer update --harness codex --model gpt-5.5 --account Work
 dieter reviewer update --instructions "We care about lock ordering and error paths."
 dieter reviewer update --ignore "gen/**" --ignore "*.snap"
+dieter reviewer update --on-by-default on
 ```
 
 The setting holds:
@@ -52,11 +58,11 @@ reported problems that did not exist.
 
 ## Give a task the reviewer
 
-- **Mac:** switch on **Code review** in the New Card sheet, or **Review** when
+- **Mac:** use **Code review** in the New Card sheet, or **Review** when
   you start a standalone chat, or later choose **Code review** in the **More**
   (⋯) menu of the conversation's header. A **Code review** badge shows next to
   the conversation's title while it is on.
-- **Android, iPhone and iPad:** switch on **Code review** under **Access** when
+- **Android, iPhone and iPad:** use **Code review** under **Access** when
   you create a task or chat, or later choose **Code review** in the
   conversation's menu. Schedules have the same switch.
 - **CLI:**
@@ -67,6 +73,12 @@ dieter chat create --project P --title "Fix the parser" --workspace project --co
 dieter card reviewer CARD_ID on      # or off; takes effect at the next turn
 dieter schedule create ... --code-review
 ```
+
+New tasks, chats and schedules follow the account default, including those
+created by agents and the CLI. You can override it for one item with the
+creation switch or `--code-review=true` or `--code-review=false`. Existing
+conversations and schedules keep their own switch. Scheduled cards follow
+their schedule. Memory dreams and Strix scans run without the reviewer.
 
 With the reviewer on, the agent gets a `request_code_review` tool and short
 instructions: request a review when a change is complete and before reporting

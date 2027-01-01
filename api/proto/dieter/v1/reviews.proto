@@ -63,6 +63,10 @@ message ReviewerSettings {
   // The record revision, for UpdateReviewerSettingsRequest.expected_revision.
   string revision = 12;
   string updated_at = 13;
+  // New conversations get the reviewer unless their creator switches it off
+  // (CreateConversationRequest.code_review). Forms show it as their switch's
+  // starting position.
+  bool on_by_default = 14;
 }
 
 message UpdateReviewerSettingsRequest {

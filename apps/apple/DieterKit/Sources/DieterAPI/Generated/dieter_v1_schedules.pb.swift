@@ -333,10 +333,15 @@ public nonisolated struct Dieter_V1_ScheduleDraft: @unchecked Sendable {
     set {_uniqueStorage()._accountID = newValue}
   }
 
+  /// Omit on creation to use the account's reviewer default.
   public var codeReview: Bool {
-    get {_storage._codeReview}
+    get {_storage._codeReview ?? false}
     set {_uniqueStorage()._codeReview = newValue}
   }
+  /// Returns true if `codeReview` has been explicitly set.
+  public var hasCodeReview: Bool {_storage._codeReview != nil}
+  /// Clears the value of `codeReview`. Subsequent reads from it will return its default value.
+  public mutating func clearCodeReview() {_uniqueStorage()._codeReview = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -872,7 +877,7 @@ nonisolated extension Dieter_V1_ScheduleDraft: SwiftProtobuf.Message, SwiftProto
     var _vaultAccess: Bool = false
     var _mailAccess: Bool = false
     var _accountID: String = String()
-    var _codeReview: Bool = false
+    var _codeReview: Bool? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -955,6 +960,10 @@ nonisolated extension Dieter_V1_ScheduleDraft: SwiftProtobuf.Message, SwiftProto
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
     try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
       if !_storage._projectID.isEmpty {
         try visitor.visitSingularStringField(value: _storage._projectID, fieldNumber: 1)
       }
@@ -1021,9 +1030,9 @@ nonisolated extension Dieter_V1_ScheduleDraft: SwiftProtobuf.Message, SwiftProto
       if !_storage._accountID.isEmpty {
         try visitor.visitSingularStringField(value: _storage._accountID, fieldNumber: 43)
       }
-      if _storage._codeReview != false {
-        try visitor.visitSingularBoolField(value: _storage._codeReview, fieldNumber: 44)
-      }
+      try { if let v = _storage._codeReview {
+        try visitor.visitSingularBoolField(value: v, fieldNumber: 44)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }

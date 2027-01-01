@@ -67,7 +67,7 @@ func (f reviewFixture) worktreeChat(t *testing.T, prompt string, codeReview bool
 	t.Helper()
 	card, err := f.service.CreateChat(context.Background(), CardInput{
 		Project: f.project.ID, Title: "Reviewed chat", Prompt: prompt, Provider: "mock", Model: "mock",
-		WorkspaceMode: model.WorkspaceModeWorktree, DeferStart: true, CodeReview: codeReview,
+		WorkspaceMode: model.WorkspaceModeWorktree, DeferStart: true, CodeReview: &codeReview,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -327,7 +327,7 @@ func TestReviewedCardTurnsGetTheTool(t *testing.T) {
 	runner := &testkit.FakeRunner{}
 	fixture := reviewSetup(t, fakeHarness(runner))
 	for _, reviewed := range []bool{true, false} {
-		card, err := fixture.service.CreateChat(context.Background(), CardInput{Project: fixture.project.ID, Title: "Turn", Prompt: "work", Provider: "mock", WorkspaceMode: model.WorkspaceModeProject, CodeReview: reviewed})
+		card, err := fixture.service.CreateChat(context.Background(), CardInput{Project: fixture.project.ID, Title: "Turn", Prompt: "work", Provider: "mock", WorkspaceMode: model.WorkspaceModeProject, CodeReview: &reviewed})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -347,6 +347,43 @@ func TestReviewedCardTurnsGetTheTool(t *testing.T) {
 		if !reviewed && request.ReviewCommand != "" {
 			t.Fatalf("unreviewed request has a review command %q", request.ReviewCommand)
 		}
+	}
+}
+
+func TestNewConversationsFollowTheReviewerDefaultUnlessChosen(t *testing.T) {
+	t.Parallel()
+	fixture := reviewSetup(t, fakeHarness(&testkit.FakeRunner{}))
+	board, err := fixture.data.Kanban.CreateBoard(kanban.CreateBoardInput{Project: fixture.project.ID, Name: "Tasks"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	on, off := true, false
+	create := func(chosen *bool) bool {
+		t.Helper()
+		card, err := fixture.service.CreateCard(context.Background(), CardInput{Project: fixture.project.ID, Board: board.ID, Title: "Task", Provider: "mock", WorkspaceMode: model.WorkspaceModeProject, DeferStart: true, CodeReview: chosen})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return card.CodeReview
+	}
+	if create(nil) || !create(&on) {
+		t.Fatal("with the default off, a new conversation must follow its creator, else stay off")
+	}
+	if _, err := fixture.data.KV.PutReviewerSettings(schema.ReviewerSettingsRecord{Harness: "mock", Depth: "quick", MaxFindings: 6, MaxRounds: 3, OnByDefault: true}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !create(nil) || create(&off) {
+		t.Fatal("with the default on, a new conversation must follow its creator, else be on")
+	}
+	another, err := fixture.data.Kanban.CreateProject(kanban.CreateProjectInput{Name: "Added later", Path: testkit.GitRepo(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	chat, err := fixture.service.CreateChat(t.Context(), CardInput{
+		Project: another.ID, Title: "Chat", Provider: "mock", WorkspaceMode: model.WorkspaceModeProject, DeferStart: true,
+	})
+	if err != nil || !chat.CodeReview {
+		t.Fatalf("new project did not inherit the reviewer: chat=%v err=%v", chat, err)
 	}
 }
 
@@ -434,7 +471,7 @@ func TestSharedReviewRequiresATargetAndCannotResolveByCommitting(t *testing.T) {
 	t.Parallel()
 	runner := &testkit.FakeRunner{Reply: func(harness.Request) string { return mockFindingJSON("feature.go") }}
 	fixture := reviewSetup(t, fakeHarness(runner))
-	card, err := fixture.service.CreateChat(t.Context(), CardInput{Project: fixture.project.ID, Title: "Shared", Prompt: "work", Provider: "mock", WorkspaceMode: model.WorkspaceModeProject, DeferStart: true, CodeReview: true})
+	card, err := fixture.service.CreateChat(t.Context(), CardInput{Project: fixture.project.ID, Title: "Shared", Prompt: "work", Provider: "mock", WorkspaceMode: model.WorkspaceModeProject, DeferStart: true, CodeReview: new(true)})
 	if err != nil {
 		t.Fatal(err)
 	}

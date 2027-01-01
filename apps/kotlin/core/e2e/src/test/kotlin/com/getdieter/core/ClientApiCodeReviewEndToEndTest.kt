@@ -11,6 +11,8 @@ import com.getdieter.client.v1.Command
 import com.getdieter.client.v1.ConversationSlice
 import com.getdieter.client.v1.CreateConversation
 import com.getdieter.client.v1.CreationIntent
+import com.getdieter.client.v1.CreationPreview
+import com.getdieter.client.v1.CreationPreviewCommand
 import com.getdieter.client.v1.SendMessage
 import com.getdieter.client.v1.Slice
 import com.getdieter.client.v1.TimelineCodeReview
@@ -262,6 +264,107 @@ class ClientApiCodeReviewEndToEndTest : EndToEnd() {
             assertEquals(agentReview.review_id, asked.state!!.code_review!!.latest?.review_id)
         } finally {
             watch.close()
+        }
+    }
+
+    @Test
+    fun newConversationsStartWithTheReviewerWhileItIsOnByDefault() = e2e {
+        val fixture = fixture()
+        val runtime = runtime(fixture)
+        runtime.awaitConnected()
+        runtime.awaitLoaded(fixture)
+        val api = ClientApi(runtime)
+
+        // An open task form previews the account default, including changes while open.
+        val previews = MutableStateFlow<CreationPreview?>(null)
+        val previewWatch =
+            api.observe(Slice.SLICE_CREATION_PREVIEW, "reviewer-default") {
+                previews.value = it.creation_preview
+            }
+        try {
+            val form =
+                CreationIntent(
+                    project_id = fixture.projectId,
+                    board_id = fixture.boardId,
+                    title = "Reviewed by default",
+                    selection = HarnessSelection("mock", "mock", "low"),
+                    workspace_mode = "project",
+                    lane = "todo",
+                )
+            val first =
+                api.dispatch(
+                        Command(
+                            creation_preview =
+                                CreationPreviewCommand(scope = "reviewer-default", intent = form)
+                        )
+                    )
+                    .creation_preview!!
+            assertEquals(true, first.intent?.code_review, "on before the first save")
+
+            val defaults =
+                api.review(CodeReviewCommand(settings = CodeReviewMachine())).reviewer_settings!!
+            val saved =
+                api.review(
+                        CodeReviewCommand(
+                            update_settings =
+                                CodeReviewSettingsUpdate(
+                                    settings =
+                                        defaults.copy(
+                                            harness = "mock",
+                                            model = "mock",
+                                            effort = "",
+                                            on_by_default = false,
+                                        )
+                                )
+                        )
+                    )
+                    .reviewer_settings!!
+            assertFalse(saved.on_by_default)
+
+            // A change in either direction reaches the form through the account replica.
+            previews.await(30.seconds, describe = { "default shown: ${previews.value?.intent}" }) {
+                it?.intent?.code_review == false
+            }
+            api.review(
+                CodeReviewCommand(
+                    update_settings =
+                        CodeReviewSettingsUpdate(settings = saved.copy(on_by_default = true))
+                )
+            )
+            previews.await(30.seconds, describe = { "default shown: ${previews.value?.intent}" }) {
+                it?.intent?.code_review == true
+            }
+            val reviewed =
+                api.dispatch(Command(create_conversation = CreateConversation(intent = form)))
+                    .card!!
+            assertTrue(reviewed.code_review, "a form left alone takes the default")
+            val declined =
+                api.dispatch(
+                        Command(
+                            create_conversation =
+                                CreateConversation(
+                                    intent = form.copy(title = "Declined", code_review = false)
+                                )
+                        )
+                    )
+                    .card!!
+            assertFalse(declined.code_review, "the form switched it off")
+            runtime.workspace.state.await(30.seconds, describe = { "created cards synced" }) { view
+                ->
+                val cards = view.cards[fixture.projectId].orEmpty()
+                cards.any {
+                    OutboxPolicy.isServerBacked(it.id) &&
+                        it.title == "Reviewed by default" &&
+                        it.code_review
+                } &&
+                    cards.any {
+                        OutboxPolicy.isServerBacked(it.id) &&
+                            it.title == "Declined" &&
+                            !it.code_review
+                    }
+            }
+        } finally {
+            previewWatch.close()
         }
     }
 }

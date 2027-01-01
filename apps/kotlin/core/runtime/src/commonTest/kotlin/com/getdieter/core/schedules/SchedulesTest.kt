@@ -3,6 +3,7 @@ package com.getdieter.core.schedules
 import com.getdieter.api.v1.Board
 import com.getdieter.api.v1.Checkout
 import com.getdieter.api.v1.Project
+import com.getdieter.core.reviews.ReviewerForm
 import com.getdieter.core.runtime.CoreException
 import com.getdieter.core.store.WorkspaceStore
 import com.getdieter.core.sync.DirectoryProjection
@@ -46,8 +47,13 @@ class SchedulesTest {
             )
         }
 
-    private fun schedules(scope: CoroutineScope): Schedules =
-        store().let { Schedules(offlineSessions(), it, unreachableChoice(it), scope) }
+    private fun schedules(
+        scope: CoroutineScope,
+        reviewByDefault: Boolean = ReviewerForm.DEFAULT_ON,
+    ): Schedules =
+        store().let {
+            Schedules(offlineSessions(), it, unreachableChoice(it), scope) { reviewByDefault }
+        }
 
     @Test
     fun aNewDraftStartsOnTheProjectsBoardAndCheckout() = runTest {
@@ -83,6 +89,14 @@ class SchedulesTest {
             listOf(fallback.checkout_id, fallback.board_id, fallback.timezone),
             "the only checkout, the first board, and UTC",
         )
+        assertEquals(true, draft.code_review, "no reviewer setting saved")
+    }
+
+    @Test
+    fun aNewDraftsCodeReviewFollowsTheReviewerDefault() = runTest {
+        val schedules = schedules(backgroundScope, reviewByDefault = false)
+        schedules.bind("p")
+        assertEquals(false, schedules.draft(null, null, null, "UTC").code_review)
     }
 
     @Test

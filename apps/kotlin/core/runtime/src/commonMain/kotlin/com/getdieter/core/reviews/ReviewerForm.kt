@@ -2,6 +2,7 @@ package com.getdieter.core.reviews
 
 import com.getdieter.api.v1.Harness
 import com.getdieter.api.v1.HarnessSelection
+import com.getdieter.api.v1.KVEntry
 import com.getdieter.api.v1.ReviewerSettings
 import com.getdieter.client.v1.AgentChoice
 import com.getdieter.client.v1.AgentControlsState
@@ -10,6 +11,10 @@ import com.getdieter.client.v1.MachineMetadata
 import com.getdieter.core.client.agentControlsState
 import com.getdieter.core.client.choosing
 import com.getdieter.core.selection.AgentControls
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 /**
  * The code reviewer's settings form, worded and checked once for every client: which machine it
@@ -34,6 +39,43 @@ object ReviewerForm {
 
     /** The title of a settings screen that shows the defaults nobody saved yet. */
     const val DEFAULTS = "Defaults"
+
+    /** The switch for [ReviewerSettings.on_by_default], and what it does. */
+    const val DEFAULT_ON = true
+    const val ON_BY_DEFAULT = "Enable code review by default"
+    const val ON_BY_DEFAULT_DETAIL =
+        "Start new tasks, chats and schedules with code review on in all projects."
+
+    /** The account replica's reviewer setting: one record in this KV namespace, at [KEY]. */
+    const val NAMESPACE = "reviewer-settings"
+    const val KEY = "default"
+
+    /** Strix runs security scans; its turns never get the reviewer. */
+    private const val STRIX = "strix"
+
+    /**
+     * Whether a new conversation on [provider] starts with the reviewer: never for Strix, else
+     * [chosen] when its form set it, else the setting's on_by_default, as the daemon decides.
+     */
+    fun newConversation(
+        chosen: Boolean?,
+        provider: String,
+        default: Boolean,
+    ): Boolean = provider != STRIX && (chosen ?: default)
+
+    /**
+     * The setting's on_by_default from the account replica's [kv] (namespace → key → entry, as
+     * AccountSnapshot.kv holds it). Both new accounts and settings saved before the switch existed
+     * start with code review on.
+     */
+    fun onByDefault(kv: Map<String, Map<String, KVEntry>>): Boolean {
+        val entry = kv[NAMESPACE]?.get(KEY)?.takeUnless { it.deleted } ?: return DEFAULT_ON
+        val value =
+            runCatching { Json.parseToJsonElement(entry.value_json.utf8()) as? JsonObject }
+                .getOrNull() ?: return false
+        val field = value["onByDefault"] ?: return DEFAULT_ON
+        return field is JsonPrimitive && !field.isString && field.booleanOrNull == true
+    }
 
     fun depthTitle(depth: String): String =
         when (depth) {
@@ -166,5 +208,6 @@ object ReviewerForm {
             instructions = settings.instructions.trim(),
             ignore_globs = settings.ignore_globs.map { it.trim() }.filter { it.isNotEmpty() },
             max_rounds = settings.max_rounds,
+            on_by_default = settings.on_by_default,
         )
 }

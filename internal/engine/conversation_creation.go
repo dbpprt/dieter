@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -66,7 +67,9 @@ type CardInput struct {
 	LabelIDs                                                     []string
 	ProviderOptions                                              map[string]string
 	DeferStart, AutoGenerateTitle, VaultAccess, MailAccess       bool
-	CodeReview                                                   bool
+	// CodeReview gives the conversation's agent turns the code reviewer; nil
+	// follows the reviewer setting's OnByDefault.
+	CodeReview *bool
 	// Memory is the conversation's agent memory switch; nil follows the
 	// project. MemoryRole is set only by Dieter (dream conversations).
 	Memory     *bool
@@ -98,7 +101,11 @@ func (s *Service) CreateChat(ctx context.Context, input CardInput) (model.Card, 
 // boundary. Provider lifecycle state and workspace state are intentionally not
 // shared with the source conversation.
 func (s *Service) ForkChat(sourceRef, messageID, title string) (model.Card, error) {
-	return s.Store.Conversations.ForkChat(sourceRef, messageID, title)
+	source, err := s.Store.Kanban.CardDetail(sourceRef)
+	if err != nil {
+		return model.Card{}, err
+	}
+	return s.Store.Conversations.ForkChat(source, messageID, title, s.NewConversationCodeReview(nil, source.Card.Provider))
 }
 
 func (s *Service) createConversation(ctx context.Context, input CardInput, scope string) (model.Card, error) {
@@ -151,7 +158,8 @@ func (s *Service) createConversation(ctx context.Context, input CardInput, scope
 			return model.Card{}, err
 		}
 	}
-	createInput := kanban.CreateCardInput{CheckoutID: input.CheckoutID, Project: project.ID, Board: input.Board, ID: input.ID, Lane: input.Lane, Title: input.Title, Prompt: input.Prompt, Provider: provider, Model: input.Model, Effort: input.Effort, ProviderOptions: input.ProviderOptions, LabelIDs: input.LabelIDs, Origin: input.Origin, WorkspaceMode: input.WorkspaceMode, WorkspaceBranch: input.WorkspaceBranch, WorkspaceBaseBranch: input.WorkspaceBaseBranch, WorkspaceBaseRemote: input.WorkspaceBaseRemote, RemotePublishMode: input.RemotePublishMode, VaultAccess: input.VaultAccess, MailAccess: input.MailAccess, CodeReview: input.CodeReview, Memory: project.MemoryEnabled, MemoryRole: input.MemoryRole, ProviderAccountID: input.AccountID}
+	codeReview := s.NewConversationCodeReview(input.CodeReview, provider)
+	createInput := kanban.CreateCardInput{CheckoutID: input.CheckoutID, Project: project.ID, Board: input.Board, ID: input.ID, Lane: input.Lane, Title: input.Title, Prompt: input.Prompt, Provider: provider, Model: input.Model, Effort: input.Effort, ProviderOptions: input.ProviderOptions, LabelIDs: input.LabelIDs, Origin: input.Origin, WorkspaceMode: input.WorkspaceMode, WorkspaceBranch: input.WorkspaceBranch, WorkspaceBaseBranch: input.WorkspaceBaseBranch, WorkspaceBaseRemote: input.WorkspaceBaseRemote, RemotePublishMode: input.RemotePublishMode, VaultAccess: input.VaultAccess, MailAccess: input.MailAccess, CodeReview: codeReview, Memory: project.MemoryEnabled, MemoryRole: input.MemoryRole, ProviderAccountID: input.AccountID}
 	if input.Memory != nil {
 		createInput.Memory = *input.Memory
 	}
@@ -187,6 +195,25 @@ func (s *Service) createConversation(ctx context.Context, input CardInput, scope
 		go drainTurnUpdates(updates)
 	}
 	return s.Store.Kanban.ResolveCard(card.ID)
+}
+
+// NewConversationCodeReview is a new conversation's reviewer switch: the
+// creator's choice, else the reviewer setting's OnByDefault. Strix turns never
+// get the reviewer, so a Strix conversation is never switched on. A setting
+// that cannot be read leaves the reviewer off rather than failing the creation.
+func (s *Service) NewConversationCodeReview(chosen *bool, provider string) bool {
+	if s.IsStrixProvider(provider) {
+		return false
+	}
+	if chosen != nil {
+		return *chosen
+	}
+	entry, err := s.Store.KV.ReviewerSettings()
+	if err != nil {
+		slog.Warn("reviewer setting unavailable; new conversation without the reviewer", "error", err)
+		return false
+	}
+	return entry.Record.OnByDefault
 }
 
 func (s *Service) generateQuickTaskTitle(ctx context.Context, story string) (string, error) {

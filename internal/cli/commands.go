@@ -68,7 +68,7 @@ func commandTable() []command {
 		},
 		{
 			name:        "reviewer",
-			summary:     "Show or change the account's code reviewer: harness, model, depth, limits",
+			summary:     "Show or change the account's code reviewer and defaults",
 			run:         (*CLI).rpcReviewer,
 			subcommands: []string{"show", "update"},
 		},

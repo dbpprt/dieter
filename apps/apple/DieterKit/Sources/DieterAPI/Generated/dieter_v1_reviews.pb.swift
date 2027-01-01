@@ -64,6 +64,11 @@ public nonisolated struct Dieter_V1_ReviewerSettings: Sendable {
 
   public var updatedAt: String = String()
 
+  /// New conversations get the reviewer unless their creator switches it off
+  /// (CreateConversationRequest.code_review). Forms show it as their switch's
+  /// starting position.
+  public var onByDefault: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -459,7 +464,7 @@ fileprivate nonisolated let _protobuf_package = "dieter.v1"
 
 nonisolated extension Dieter_V1_ReviewerSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ReviewerSettings"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}harness\0\u{1}model\0\u{1}effort\0\u{3}account_id\0\u{1}depth\0\u{3}max_findings\0\u{3}min_confidence\0\u{1}instructions\0\u{3}ignore_globs\0\u{3}max_rounds\0\u{1}configured\0\u{1}revision\0\u{3}updated_at\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}harness\0\u{1}model\0\u{1}effort\0\u{3}account_id\0\u{1}depth\0\u{3}max_findings\0\u{3}min_confidence\0\u{1}instructions\0\u{3}ignore_globs\0\u{3}max_rounds\0\u{1}configured\0\u{1}revision\0\u{3}updated_at\0\u{3}on_by_default\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -480,6 +485,7 @@ nonisolated extension Dieter_V1_ReviewerSettings: SwiftProtobuf.Message, SwiftPr
       case 11: try { try decoder.decodeSingularBoolField(value: &self.configured) }()
       case 12: try { try decoder.decodeSingularStringField(value: &self.revision) }()
       case 13: try { try decoder.decodeSingularStringField(value: &self.updatedAt) }()
+      case 14: try { try decoder.decodeSingularBoolField(value: &self.onByDefault) }()
       default: break
       }
     }
@@ -525,6 +531,9 @@ nonisolated extension Dieter_V1_ReviewerSettings: SwiftProtobuf.Message, SwiftPr
     if !self.updatedAt.isEmpty {
       try visitor.visitSingularStringField(value: self.updatedAt, fieldNumber: 13)
     }
+    if self.onByDefault != false {
+      try visitor.visitSingularBoolField(value: self.onByDefault, fieldNumber: 14)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -542,6 +551,7 @@ nonisolated extension Dieter_V1_ReviewerSettings: SwiftProtobuf.Message, SwiftPr
     if lhs.configured != rhs.configured {return false}
     if lhs.revision != rhs.revision {return false}
     if lhs.updatedAt != rhs.updatedAt {return false}
+    if lhs.onByDefault != rhs.onByDefault {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

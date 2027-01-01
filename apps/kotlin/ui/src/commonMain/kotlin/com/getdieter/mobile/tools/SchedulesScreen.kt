@@ -572,7 +572,7 @@ private fun ScheduleEditor(store: MobileStore, scheduleId: String, onDismiss: ()
                         subtitle = "Its agents can ask a reviewer model to check their changes",
                         trailing = {
                             DSwitch(
-                                value.code_review,
+                                value.code_review == true,
                                 { draft = value.copy(code_review = it) },
                                 Modifier.testTag("schedule-code-review"),
                             )

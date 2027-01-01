@@ -75,6 +75,7 @@ struct CodeReviewModelTests {
             $0.minConfidence = 4
             $0.maxRounds = 3
             $0.ignoreGlobs = ["*.lock"]
+            $0.onByDefault = true
             $0.configured = configured
             $0.revision = "r1"
         }
@@ -150,6 +151,7 @@ struct CodeReviewModelTests {
         await model.load(daemonID: "here")
         model.draft?.depth = "thorough"
         model.draft?.maxFindings = 9
+        model.draft?.onByDefault = false
         model.draft?.instructions = "Mind the locks."
         #expect(model.canSave && model.draftProblem == nil && !model.showsSaved)
         #expect(await model.save())
@@ -157,6 +159,7 @@ struct CodeReviewModelTests {
         #expect(update?.daemonID == "here")
         #expect(update?.settings.revision == "r1", "compare-and-set on the revision the form read")
         #expect(update?.settings.depth == "thorough" && update?.settings.maxFindings == 9)
+        #expect(update?.settings.onByDefault == false && model.saved?.onByDefault == false)
         #expect(update?.settings.instructions == "Mind the locks.")
         #expect(update?.settings.ignoreGlobs == ["*.lock"] && update?.settings.accountID == "pa_work")
         #expect(model.saved?.revision == "r2" && model.draft == model.saved)
@@ -188,6 +191,19 @@ struct CodeReviewModelTests {
         #expect(core.commands.isEmpty)
         await model.load(daemonID: "box")
         #expect(model.problem == "box is offline." && model.draft == nil)
+    }
+
+    @Test func theCreationFormFollowsTheReviewerDefaultUntilTheUserChooses() async {
+        let core = ScriptedCoreClient()
+        core.handler = { _ in .with { $0.creationPreview = .with { $0.intent = .with { $0.codeReview = true } } } }
+        let form = CreationFormModel(chat: false)
+        #expect(!form.codeReview, "no preview yet: the default is unknown")
+        form.attach(core)
+        await form.refresh()
+        #expect(form.codeReview && !form.intent.hasCodeReview, "the previewed default is not a choice")
+        #expect(!core.commands.last!.creationPreview.intent.hasCodeReview, "the form leaves it to the core")
+        form.codeReview = false
+        #expect(form.intent.hasCodeReview && !form.codeReview, "the user's choice wins")
     }
 
     @Test func thePickersOfferAgentModelAndEffortAndAnotherAgentTakesItsDefaults() {

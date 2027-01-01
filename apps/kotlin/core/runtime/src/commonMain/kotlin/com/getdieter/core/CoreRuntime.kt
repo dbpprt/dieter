@@ -83,6 +83,7 @@ import com.getdieter.core.providers.ProviderRecords
 import com.getdieter.core.providers.ProviderSignIn
 import com.getdieter.core.providers.providerMachines
 import com.getdieter.core.reviews.CodeReviewCalls
+import com.getdieter.core.reviews.ReviewerForm
 import com.getdieter.core.routing.RouteKind
 import com.getdieter.core.routing.RouteSelector
 import com.getdieter.core.routing.RoutingPolicy
@@ -286,7 +287,10 @@ class CoreRuntime(val platform: Platform, val config: RuntimeConfig) {
     val drafts = ConversationDrafts(platform.clock, platform.logger, scope)
     val captures = TaskCaptures(platform.clock, platform.logger, scope)
     val creation = CreationMemory(storage, platform.logger)
-    val schedules = Schedules(sessions, workspace, choice, scope, metadata)
+    val schedules =
+        Schedules(sessions, workspace, choice, scope, metadata) {
+            ReviewerForm.onByDefault(accountSync.snapshot.value.kv)
+        }
     val telemetry = MachineTelemetry(sessions, scope)
     val projectWorkspaces = ProjectWorkspaces(sessions, workspace, choice)
     /** Claude and ChatGPT accounts, their sign-ins on each machine and their usage. */
@@ -738,6 +742,7 @@ class CoreRuntime(val platform: Platform, val config: RuntimeConfig) {
                     .mapNotNull { (id, machine) -> machine.harnesses?.let { id to it.harnesses } }
                     .toMap(),
             providers = providers.view.value,
+            codeReviewByDefault = ReviewerForm.onByDefault(accountSync.snapshot.value.kv),
         )
 
     /**

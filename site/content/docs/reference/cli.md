@@ -40,7 +40,7 @@ Commands:
   inbox        What needs you and which agents run now, across every machine and project
   harness      List target daemon harnesses, models (per signed-in account), and options
   provider     Add Claude and ChatGPT accounts, sign in on machines, read plan usage and models
-  reviewer     Show or change the account's code reviewer: harness, model, depth, limits
+  reviewer     Show or change the account's code reviewer and defaults
   memory       Agent memory: recall, save, forget, settings and dreams
   project      Create, browse, configure archive cleanup, relocate, and restore projects
   board        Manage boards, retirement/restore, hostnames, workflows, and labels
@@ -583,16 +583,16 @@ Usage: dieter reviewer <action>
 
 Actions:
   show     Print the account's code reviewer setting
-  update   Change the harness, model, depth or limits of the code reviewer
+  update   Change the code reviewer and the default for new work
 
 The code reviewer is a separate, Dieter-managed harness that reviews a
 commit, branch comparison or working changes. In a shared checkout choose
 the target explicitly. One setting covers all machines. Each review
 runs on the conversation's own machine, on a disposable snapshot of its
-workspace. Give a conversation the reviewer with --code-review on card or chat
-create (or dieter card reviewer CARD on); its agent then gets a
-request_code_review tool. Review a conversation yourself with
-dieter card review CARD --preview.
+workspace. When code review is on, the agent gets a request_code_review tool.
+Use dieter reviewer update --on-by-default on|off for all projects, or
+--code-review=true|false when creating a card, chat or schedule.
+Preview a review with dieter card review CARD --preview.
 ```
 
 ### dieter reviewer show
@@ -628,6 +628,8 @@ Options:
   --ignore GLOB              Leave matching paths out of reviews; repeat. Lock
                              files and generated code are always left out
   --clear-ignore             Remove every --ignore glob
+  --on-by-default on|off     Set the code review default for new cards, chats
+                             and schedules in all projects
   --format text|json         Output format
 
 Agent turns cannot change the setting.
@@ -1324,9 +1326,9 @@ Options:
                             vault (fixed at creation; see dieter vault --help)
   --mail                    Let this conversation's agent turns send you mail
                             (fixed at creation; see dieter mail --help)
-  --code-review             Give this conversation's agent turns the code
-                            reviewer (switch later with dieter card reviewer;
-                            see dieter reviewer --help)
+  --code-review[=false]     Override the account's code review default for
+                            this conversation. Change it later with
+                            dieter card reviewer (see dieter reviewer --help).
   --memory on|off           Agent memory for this conversation (default: the
                             project's setting; see dieter memory --help)
   --format json|id          Output format
@@ -1641,9 +1643,9 @@ Options:
                             vault (fixed at creation; see dieter vault --help)
   --mail                    Let this conversation's agent turns send you mail
                             (fixed at creation; see dieter mail --help)
-  --code-review             Give this conversation's agent turns the code
-                            reviewer (switch later with dieter chat reviewer;
-                            see dieter reviewer --help)
+  --code-review[=false]     Override the account's code review default for
+                            this conversation. Change it later with
+                            dieter chat reviewer (see dieter reviewer --help).
   --memory on|off           Agent memory for this conversation (default: the
                             project's setting; see dieter memory --help)
   --format json|id          Output format
@@ -2812,7 +2814,8 @@ Options:
   --open-card skip_if_open|always
   --vault=true|false                 Cards it creates may use the account vault
   --mail=true|false                  Cards it creates may send you mail (dieter mail --help)
-  --code-review=true|false           Cards it creates get the code reviewer (dieter reviewer --help)
+  --code-review=true|false           Give scheduled cards the reviewer. New schedules use the
+                                     account default. Updates keep the existing choice.
 ```
 
 ### dieter schedule list
@@ -2851,7 +2854,8 @@ Options:
   --open-card skip_if_open|always
   --vault=true|false                 Cards it creates may use the account vault
   --mail=true|false                  Cards it creates may send you mail (dieter mail --help)
-  --code-review=true|false           Cards it creates get the code reviewer (dieter reviewer --help)
+  --code-review=true|false           Give scheduled cards the reviewer. New schedules use the
+                                     account default. Updates keep the existing choice.
 ```
 
 ### dieter schedule run

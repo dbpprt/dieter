@@ -289,6 +289,10 @@ object SharedRules {
     /** The title of a form that shows the defaults nobody saved yet. */
     fun reviewerDefaultsLabel(): String = ReviewerForm.DEFAULTS
 
+    fun reviewerDefaultTitle(): String = ReviewerForm.ON_BY_DEFAULT
+
+    fun reviewerDefaultDetail(): String = ReviewerForm.ON_BY_DEFAULT_DETAIL
+
     /** The fewest and most findings a review may report. */
     fun reviewerMinFindings(): Int = ReviewerForm.MAX_FINDINGS.first
 

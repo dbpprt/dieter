@@ -1368,15 +1368,19 @@ selected files. Preserve the target when falling back from the tool to the CLI.
 dieter reviewer show [--format text|json]
 dieter reviewer update [--harness H] [--model M] [--effort E] [--account ID|LABEL] \
   [--depth quick|thorough] [--max-findings N] [--min-confidence N] [--max-rounds N] \
-  [--instructions TEXT | --instructions-file FILE] [--ignore GLOB]... [--clear-ignore]
+  [--instructions TEXT | --instructions-file FILE] [--ignore GLOB]... [--clear-ignore] \
+  [--on-by-default on|off]
 dieter card create ... --code-review          # the agent gets request_code_review
+dieter card create ... --code-review=false    # opt out for this card
 dieter card reviewer <card-id> on|off         # switch later; effective next turn
 dieter card review [TARGET] [--path PATH]... [--preview | --wait] [--expected-revision REV] [--focus TEXT] [--depth quick|thorough] [--format text|json] <card-id>
 dieter card reviews [--id REVIEW] [--format text|json] <card-id>
 ```
 
 Chats take the same actions (`dieter chat review|reviews|reviewer`); schedules
-take `--code-review=true|false`. In a conversation with the reviewer, call the
+take `--code-review=true|false`. New cards, chats and schedules in every project
+follow the account setting (on by default) unless `--code-review` is supplied. Existing work keeps
+its switch. In a conversation with the reviewer, call the
 `request_code_review` tool when a change is complete (or run the
 `... review <id> --wait` command its instructions name): it blocks until the
 review finishes (quick about a minute, thorough several) and returns the

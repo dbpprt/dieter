@@ -119,7 +119,7 @@ func TestReviewerShowAndUpdateKeepUnchangedFields(t *testing.T) {
 	if err := c.Run([]string{"reviewer", "show"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Harness:\tclaude-code", "Model:\topus (high)", "Account:\tprovider default", "Depth:\tquick", "Ignore:\tgen/**", "(defaults: no reviewer setting saved yet)"} {
+	for _, want := range []string{"Harness:\tclaude-code", "Model:\topus (high)", "Account:\tprovider default", "Depth:\tquick", "On by default:\toff", "Ignore:\tgen/**", "(defaults: no reviewer setting saved yet)"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("show lacks %q:\n%s", want, out.String())
 		}
@@ -140,8 +140,24 @@ func TestReviewerShowAndUpdateKeepUnchangedFields(t *testing.T) {
 	if err := c.Run([]string{"reviewer", "update", "--clear-ignore", "--format", "json"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(fake.updated.GetSettings().GetIgnoreGlobs()) != 0 || fake.updated.GetSettings().GetHarness() != "codex" {
+	if len(fake.updated.GetSettings().GetIgnoreGlobs()) != 0 || fake.updated.GetSettings().GetHarness() != "codex" || fake.updated.GetSettings().GetOnByDefault() {
 		t.Fatalf("clear-ignore request=%v", fake.updated)
+	}
+	out.Reset()
+	if err := c.Run([]string{"reviewer", "update", "--on-by-default", "on"}); err != nil {
+		t.Fatal(err)
+	}
+	if !fake.updated.GetSettings().GetOnByDefault() || fake.updated.GetSettings().GetDepth() != "thorough" || !strings.Contains(out.String(), "On by default:\ton") {
+		t.Fatalf("on-by-default request=%v output:\n%s", fake.updated, out.String())
+	}
+	if err := c.Run([]string{"reviewer", "update", "--max-rounds", "4"}); err != nil {
+		t.Fatal(err)
+	}
+	if !fake.updated.GetSettings().GetOnByDefault() {
+		t.Fatalf("an unrelated update dropped on-by-default: %v", fake.updated)
+	}
+	if err := c.Run([]string{"reviewer", "update", "--on-by-default", "yes"}); err == nil {
+		t.Fatal("--on-by-default yes was accepted")
 	}
 	if err := c.Run([]string{"reviewer", "update", "extra"}); err == nil {
 		t.Fatal("arguments were accepted")

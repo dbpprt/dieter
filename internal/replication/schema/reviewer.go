@@ -27,6 +27,7 @@ const (
 	reviewerGlobBytes         = 256
 	reviewerNameBytes         = 128
 
+	ReviewerOnByDefault        = true
 	ReviewerDefaultHarness     = "claude-code"
 	ReviewerDefaultModel       = "opus"
 	ReviewerDefaultDepth       = "quick"
@@ -48,14 +49,17 @@ type ReviewerSettingsRecord struct {
 	Instructions  string   `json:"instructions,omitempty"`
 	IgnoreGlobs   []string `json:"ignoreGlobs,omitempty"`
 	MaxRounds     int      `json:"maxRounds"`
-	UpdatedAt     string   `json:"updatedAt,omitempty"`
+	// OnByDefault gives new conversations the reviewer unless their creator
+	// switches it off.
+	OnByDefault bool   `json:"onByDefault"`
+	UpdatedAt   string `json:"updatedAt,omitempty"`
 }
 
 // DefaultReviewerSettings is the setting a daemon uses until someone saves one.
 func DefaultReviewerSettings() ReviewerSettingsRecord {
 	return ReviewerSettingsRecord{
 		Harness: ReviewerDefaultHarness, Model: ReviewerDefaultModel, Depth: ReviewerDefaultDepth,
-		MaxFindings: ReviewerDefaultMaxFindings, MaxRounds: ReviewerDefaultMaxRounds,
+		MaxFindings: ReviewerDefaultMaxFindings, MaxRounds: ReviewerDefaultMaxRounds, OnByDefault: ReviewerOnByDefault,
 	}
 }
 
@@ -64,7 +68,8 @@ func ReviewerNamespaceKind(ns string) bool { return ns == ReviewerSettingsNamesp
 
 // DecodeReviewerSettings strictly decodes and validates a reviewer setting.
 func DecodeReviewerSettings(key string, raw []byte) (ReviewerSettingsRecord, error) {
-	var record ReviewerSettingsRecord
+	// Records saved before the switch existed follow the account default.
+	record := ReviewerSettingsRecord{OnByDefault: ReviewerOnByDefault}
 	if key != ReviewerSettingsKey {
 		return record, fault.New(fault.Invalid, "invalid reviewer setting key")
 	}

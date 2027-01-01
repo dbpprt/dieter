@@ -2,6 +2,7 @@
 
 package com.getdieter.mobile.conversation
 
+import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.*
 import com.getdieter.api.v1.CodeReview
 import com.getdieter.api.v1.CodeReviewScope
@@ -11,13 +12,17 @@ import com.getdieter.api.v1.HarnessCatalog
 import com.getdieter.api.v1.HarnessModel
 import com.getdieter.api.v1.ReviewerSettings
 import com.getdieter.client.v1.*
+import com.getdieter.core.reviews.ReviewerForm
 import com.getdieter.mobile.app.MobileApp
 import com.getdieter.mobile.desktop.DesktopFixture
 import com.getdieter.mobile.navigation.CardPane
 import com.getdieter.mobile.navigation.MobileRoute
 import com.getdieter.mobile.store.*
+import java.io.File
+import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 
@@ -132,6 +137,7 @@ class CodeReviewUiTest {
             depth = "quick",
             max_findings = 6,
             max_rounds = 3,
+            on_by_default = true,
             revision = "r1",
         )
 
@@ -165,9 +171,11 @@ class CodeReviewUiTest {
         }
     }
 
-    private fun render(block: DesktopComposeUiTest.(MobileStore, FakeMobileCore) -> Unit) =
+    private fun render(
+        core: FakeMobileCore = core(),
+        block: DesktopComposeUiTest.(MobileStore, FakeMobileCore) -> Unit,
+    ) =
         runDesktopComposeUiTest(width = 600, height = 1600) {
-            val core = core()
             val store = MobileStore(core, Dispatchers.Unconfined)
             DesktopFixture.publish(core)
             setContent { MobileApp(store, desktopHost = false) }
@@ -292,11 +300,54 @@ class CodeReviewUiTest {
         onNodeWithTag("creation-form").performScrollToNode(hasTestTag("code-review"))
         onNodeWithText("The agent can ask a separate reviewer model to check its changes")
             .assertIsDisplayed()
-        assertTrue(!store.creation.intent.value.code_review, "off unless chosen")
+        assertTrue(store.creation.intent.value.code_review != true, "off unless chosen")
         onNodeWithTag("code-review").performClick()
         waitForIdle()
-        assertTrue(store.creation.intent.value.code_review)
+        assertEquals(true, store.creation.intent.value.code_review)
     }
+
+    @Test
+    fun aNewConversationFollowsTheReviewerDefaultUntilChosen() =
+        render(
+            // The core previews the reviewer setting's default for a form that leaves it unset.
+            FakeMobileCore { command ->
+                command.creation_preview?.let { bind ->
+                    val intent = bind.intent ?: CreationIntent()
+                    Result(
+                        creation_preview =
+                            CreationPreview(
+                                intent = intent.copy(code_review = intent.code_review ?: true)
+                            )
+                    )
+                } ?: Result(done = Done())
+            }
+        ) { store, core ->
+            store.newConversation()
+            waitUntil(timeoutMillis = 5_000) {
+                store.creation.preview.value.intent?.code_review == true
+            }
+            waitForIdle()
+            onNodeWithTag("creation-form").performScrollToNode(hasTestTag("code-review"))
+            onNodeWithTag("code-review").assertIsOn()
+            assertNull(store.creation.intent.value.code_review, "the default is not a choice")
+            // The default can change while the form is open, e.g. for another agent.
+            core.publish(
+                Slice.SLICE_CREATION_PREVIEW,
+                MobileStore.FORM_SCOPE,
+                Update(
+                    creation_preview =
+                        CreationPreview(
+                            intent = store.creation.intent.value.copy(code_review = false)
+                        )
+                ),
+            )
+            waitForIdle()
+            onNodeWithTag("code-review").assertIsOff()
+            onNodeWithTag("code-review").performClick()
+            waitForIdle()
+            assertEquals(true, store.creation.intent.value.code_review, "now the user's choice")
+            onNodeWithTag("code-review").assertIsOn()
+        }
 
     @Test
     fun theReviewerSettingsSaveWhatWasRead() = render { store, core ->
@@ -345,6 +396,15 @@ class CodeReviewUiTest {
         onAllNodesWithText("Defaults").onFirst().assertExists()
         onNodeWithTag("picker-model").assertIsDisplayed()
         onNodeWithText("Opus").assertIsDisplayed()
+        onNodeWithTag("code-reviewer-on-by-default").assertIsDisplayed().assertIsOn()
+        System.getProperty("dieter.screenshots")?.let { directory ->
+            File(directory).mkdirs()
+            ImageIO.write(
+                onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(),
+                "png",
+                File(directory, "code-reviewer-settings.png"),
+            )
+        }
         onNodeWithTag("code-reviewer-depth-1").performClick()
         onNodeWithText(
                 "Every finding is confirmed in the code first. Slower.",
@@ -356,6 +416,10 @@ class CodeReviewUiTest {
         onNodeWithTag("code-reviewer-findings-plus").performClick()
         onNodeWithTag("code-reviewer-findings-value", useUnmergedTree = true).assertTextEquals("7")
         onNodeWithTag("code-reviewer-settings")
+            .performScrollToNode(hasTestTag("code-reviewer-on-by-default"))
+        onNodeWithText(ReviewerForm.ON_BY_DEFAULT_DETAIL).assertIsDisplayed()
+        onNodeWithTag("code-reviewer-on-by-default").performClick().assertIsOff()
+        onNodeWithTag("code-reviewer-settings")
             .performScrollToNode(hasTestTag("code-reviewer-save"))
         onNodeWithTag("code-reviewer-save").performClick()
         waitForIdle()
@@ -363,6 +427,7 @@ class CodeReviewUiTest {
         assertEquals("mini", saved.daemon_id)
         assertEquals("thorough", saved.settings?.depth)
         assertEquals(7, saved.settings?.max_findings)
+        assertEquals(false, saved.settings?.on_by_default, "the account opt-out survives a save")
         assertEquals("r1", saved.settings?.revision, "a save checks the revision it read")
         assertEquals(
             listOf("mini"),

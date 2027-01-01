@@ -225,6 +225,7 @@ object TaskDrafts {
                 labelIds = it.label_ids,
                 workspaceMode = workspaceMode(draft),
                 vaultAccess = it.vault_access,
+                codeReview = it.code_review,
             )
         }
 

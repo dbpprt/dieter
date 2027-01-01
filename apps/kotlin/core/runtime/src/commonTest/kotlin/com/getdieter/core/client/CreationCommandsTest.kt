@@ -105,10 +105,18 @@ class CreationCommandsTest {
     @Test
     fun theFormsIntentCarriesTheCodeReviewer() {
         val input = CreationInput(project = project, board = board, codeReview = true)
-        assertTrue(creationIntent(input).code_review)
-        assertTrue(Creation.request(input).code_review)
-        assertFalse(creationIntent(CreationInput(project = project)).code_review, "off by default")
-        assertFalse(Creation.request(CreationInput(project = project)).code_review)
+        assertEquals(true, creationIntent(input).code_review)
+        assertEquals(true, Creation.request(input).code_review)
+        val unspecified = input.copy(codeReview = null)
+        assertEquals(null, Creation.request(unspecified).code_review)
+        for (default in listOf(true, false)) {
+            val destinations = CreationDestinations(codeReviewByDefault = default)
+            for (chosen in listOf(null, true, false)) {
+                val plan = Creation.plan(input.copy(codeReview = chosen), destinations)
+                assertEquals(chosen ?: default, creationIntent(plan.input).code_review)
+                assertEquals(chosen ?: default, Creation.request(plan.input).code_review)
+            }
+        }
     }
 
     @Test

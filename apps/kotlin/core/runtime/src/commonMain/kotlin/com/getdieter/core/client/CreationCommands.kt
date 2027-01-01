@@ -27,6 +27,7 @@ import com.getdieter.core.metadata.MachineMetadata
 import com.getdieter.core.providers.AgentAccountRules
 import com.getdieter.core.providers.OmpAccounts
 import com.getdieter.core.providers.ProvidersView
+import com.getdieter.core.reviews.ReviewerForm
 import com.getdieter.core.selection.AgentControls
 import com.getdieter.core.selection.ModelGroups
 import com.getdieter.core.selection.ProviderOptionKind
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -187,8 +189,9 @@ internal fun creationIntent(input: CreationInput): CreationIntent =
 
 /**
  * One creation form's preview (SLICE_CREATION_PREVIEW): the intent the form binds, previewed again
- * whenever the workspace, a machine's catalog, presence or route, or the remembered choices change,
- * so a catalog that arrives late updates the form. Confined to the core dispatcher.
+ * whenever the workspace, a machine's catalog, presence or route, the remembered choices, or the
+ * reviewer setting's default change, so a catalog that arrives late updates the form. Confined to
+ * the core dispatcher.
  */
 internal class CreationPreviewSurface(private val runtime: CoreRuntime) {
     private data class Form(val intent: CreationIntent, val chat: Boolean)
@@ -205,8 +208,12 @@ internal class CreationPreviewSurface(private val runtime: CoreRuntime) {
                     runtime.sessions.routes,
                     runtime.creation.state,
                     runtime.providers.view,
-                    ::Triple,
-                ),
+                    runtime.accountSync.snapshot
+                        .map { ReviewerForm.onByDefault(it.kv) }
+                        .distinctUntilChanged(),
+                ) { _, _, _, _ ->
+                    Unit
+                },
             ) { bound, _, _, _, _ ->
                 preview(bound)
             }

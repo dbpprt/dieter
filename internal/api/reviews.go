@@ -45,7 +45,7 @@ func (api *reviewsAPI) UpdateReviewerSettings(ctx context.Context, request *diet
 		Effort: strings.TrimSpace(value.GetEffort()), AccountID: strings.TrimSpace(value.GetAccountId()),
 		Depth: strings.TrimSpace(value.GetDepth()), MaxFindings: int(value.GetMaxFindings()),
 		MinConfidence: int(value.GetMinConfidence()), Instructions: strings.TrimSpace(value.GetInstructions()),
-		MaxRounds: int(value.GetMaxRounds()),
+		MaxRounds: int(value.GetMaxRounds()), OnByDefault: value.GetOnByDefault(),
 	}
 	for _, glob := range value.GetIgnoreGlobs() {
 		if glob = strings.TrimSpace(glob); glob != "" {
@@ -212,7 +212,8 @@ func protoReviewerSettings(entry kv.ReviewerSettingsEntry) *dieterv1.ReviewerSet
 		Harness: record.Harness, Model: record.Model, Effort: record.Effort, AccountId: record.AccountID,
 		Depth: record.Depth, MaxFindings: int32(record.MaxFindings), MinConfidence: int32(record.MinConfidence),
 		Instructions: record.Instructions, IgnoreGlobs: append([]string(nil), record.IgnoreGlobs...),
-		MaxRounds: int32(record.MaxRounds), Configured: entry.Configured, Revision: entry.Revision, UpdatedAt: record.UpdatedAt,
+		MaxRounds: int32(record.MaxRounds), OnByDefault: record.OnByDefault,
+		Configured: entry.Configured, Revision: entry.Revision, UpdatedAt: record.UpdatedAt,
 	}
 }
 

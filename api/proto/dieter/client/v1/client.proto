@@ -676,9 +676,10 @@ message CreationIntent {
   // creation; never remembered between forms.
   bool mail_access = 16;
   // Give the conversation's agent turns the code reviewer (request_code_review).
+  // The preview sets the reviewer setting's on_by_default; absent follows it.
   // Switchable later (CodeReviewCommand.set_enabled); never remembered
   // between forms.
-  bool code_review = 17;
+  optional bool code_review = 17;
   // Agent memory for the conversation. The preview sets the project's
   // default; absent while the project has memory off. Switchable later
   // (MemoryCommand.set_enabled); never remembered between forms.

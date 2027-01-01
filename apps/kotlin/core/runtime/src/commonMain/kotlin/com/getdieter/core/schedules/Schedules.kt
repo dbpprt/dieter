@@ -15,6 +15,7 @@ import com.getdieter.client.v1.ScheduleRunRow
 import com.getdieter.core.composition.Creation
 import com.getdieter.core.machines.MachineChoice
 import com.getdieter.core.metadata.MachineMetadataStore
+import com.getdieter.core.reviews.ReviewerForm
 import com.getdieter.core.runtime.CoreException
 import com.getdieter.core.runtime.Deadlines
 import com.getdieter.core.runtime.FailureKind
@@ -91,6 +92,7 @@ class Schedules(
     private val choice: MachineChoice,
     private val scope: CoroutineScope,
     private val metadata: MachineMetadataStore? = null,
+    private val codeReviewByDefault: () -> Boolean = { ReviewerForm.DEFAULT_ON },
 ) {
     private val mutableView = MutableStateFlow(SchedulesView())
     val view: StateFlow<SchedulesView> = mutableView.asStateFlow()
@@ -282,7 +284,7 @@ class Schedules(
      * its owner, or a new schedule in [timezone] (UTC when blank) on [checkoutId] (else the
      * project's only checkout), with the project's boards and the agents of the machine that runs
      * it. The agents are those the machine reported within 5 s; otherwise the draft starts without
-     * one.
+     * one. A new schedule's code review follows the reviewer setting's default.
      */
     suspend fun draft(
         scheduleId: String?,
@@ -320,7 +322,13 @@ class Schedules(
                 agents,
             )
         return if (existing != null) draft
-        else draft.copy(checkout_id = checkout?.id ?: checkoutId.orEmpty())
+        else
+            draft.copy(
+                checkout_id = checkout?.id ?: checkoutId.orEmpty(),
+                // The cards a new schedule creates start with the reviewer setting's default.
+                code_review =
+                    ReviewerForm.newConversation(null, draft.provider, codeReviewByDefault()),
+            )
     }
 
     /** [daemonId]'s agents once its metadata has loaded, waiting up to [CATALOG_WAIT]. */

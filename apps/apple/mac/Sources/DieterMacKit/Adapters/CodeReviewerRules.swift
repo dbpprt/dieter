@@ -10,7 +10,7 @@ extension CodeReviewerDraft {
             harness: settings.harness, model: settings.model, effort: settings.effort, accountID: settings.accountID,
             depth: settings.depth, maxFindings: Int(settings.maxFindings), minConfidence: Int(settings.minConfidence),
             instructions: settings.instructions, ignoreGlobs: settings.ignoreGlobs, maxRounds: Int(settings.maxRounds),
-            configured: settings.configured, revision: settings.revision)
+            onByDefault: settings.onByDefault, configured: settings.configured, revision: settings.revision)
     }
 
     /// What a save sends: the edited values at the revision they were read at.
@@ -26,6 +26,7 @@ extension CodeReviewerDraft {
             $0.instructions = instructions
             $0.ignoreGlobs = ignoreGlobs
             $0.maxRounds = Int32(clamping: maxRounds)
+            $0.onByDefault = onByDefault
             $0.configured = configured
             $0.revision = revision
         }
@@ -84,6 +85,10 @@ enum CodeReviewerRules {
 
     /// The note a form shows while nobody saved the setting yet.
     static var defaultsLabel: String { SharedRules.shared.reviewerDefaultsLabel() }
+
+    static var defaultTitle: String { SharedRules.shared.reviewerDefaultTitle() }
+
+    static var defaultDetail: String { SharedRules.shared.reviewerDefaultDetail() }
 
     static var findings: ClosedRange<Int> {
         Int(SharedRules.shared.reviewerMinFindings())...Int(SharedRules.shared.reviewerMaxFindings())
